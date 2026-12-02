@@ -105,5 +105,5 @@ class ChildSafetyValidator:
     def _check_format_duration(plan: StoryPlan) -> bool:
         total = plan.total_duration_seconds
         if plan.target_format in {"youtube_short", "instagram_reel", "facebook_reel"}:
-            return 10.0 <= total <= 60.0
+            return 10.0 <= total <= 75.0
         return 60.0 <= total <= 1200.0

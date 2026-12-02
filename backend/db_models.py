@@ -41,10 +41,15 @@ class ProductionJob(Base):
 
     output_video_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     thumbnail_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    contact_sheet_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    narration_wav_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    captions_srt_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     content_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    story_fingerprint: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     rendering_mode: Mapped[str] = mapped_column(
-        String(64), default="layered_2d_motion_fallback"
+        String(64), default="procedural_layered_2d_animation"
     )
+    generation_logs_json: Mapped[str] = mapped_column(Text, default="[]")
 
     approval_status: Mapped[str] = mapped_column(String(32), default="pending")
     approved_by: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)

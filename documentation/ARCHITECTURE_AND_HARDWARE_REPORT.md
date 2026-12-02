@@ -12,9 +12,9 @@
 
 ## 2. Production Mode on Current Hardware vs. Remote GPU
 
-Because this workstation has no NVIDIA CUDA GPU and 22.78 GB free disk space:
-- **Local Workstation Runs:** FastAPI backend, SQLite persistence, Next.js dashboard, AI Content Brain (structured JSON planning & child-safety checks), Piper/Kokoro/Faster-Whisper CPU tools, Procedural 2D Illustrator (`Pillow`), and **FFmpeg** (`layered_2d_motion_fallback` Ken Burns pan/zoom, audio mixing, `loudnorm`, ASS/SRT captions, thumbnail generation).
-- **Honesty Policy:** The local visual pipeline is explicitly labeled `layered_2d_motion_fallback` (`is_ai_video_generation=false`) and is never represented as neural diffusion video.
+Because this workstation has no NVIDIA CUDA GPU and ~21–22 GB free disk space:
+- **Local Workstation Runs:** FastAPI backend, SQLite persistence (with automatic startup column migration), Next.js dashboard, deterministic Content Brain (`deterministic_story_composer` when no free local LLM is running and paid APIs remain disabled), **Piper TTS ONNX** (`en_US-ljspeech-medium`, Public Domain, CPU RTF ~0.27), **Procedural Layered 2D Character Animator** (`engines/layered_animator.py`, 24 fps body/head/ears/eyes/limbs/expression layers + 3-plane parallax), and **FFmpeg** (sidechain music ducking, narration-synced SRT/ASS captions, `loudnorm`, H.264/AAC MP4 & contact sheets).
+- **Honesty Policy:** The local visual pipeline is explicitly labeled `procedural_layered_2d_animation` (`is_ai_video_generation=false`) and is never represented as neural diffusion video. Similarly, deterministic story composition is explicitly labeled `deterministic_story_composer` with `llm_blocker_reason` documented whenever a live LLM is unavailable or unauthorized.
 - **Remote GPU Expansion:** `ComfyUIRemoteImageEngine` and `RemoteAIVideoEngine` are architected as clean provider interfaces ready to target a remote GPU worker running **FLUX.1-schnell** (Apache 2.0), **Wan2.1/Wan2.2** (Apache 2.0), **ACE-Step 1.5** (MIT), and **Indic Parler-TTS** (Apache 2.0 for English, Telugu, Hindi).
 
 ## 3. Licensing Rules

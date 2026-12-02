@@ -5,13 +5,15 @@ from __future__ import annotations
 import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from agents.story_brain import compute_story_fingerprint
 from analytics.service import AnalyticsService
 from backend.config import Settings, load_settings
 from backend.database import DatabaseManager
@@ -45,7 +47,11 @@ def _serialize_job_summary(job: ProductionJob) -> JobSummaryResponse:
         approved_by=job.approved_by,
         output_video_path=job.output_video_path,
         thumbnail_path=job.thumbnail_path,
+        contact_sheet_path=job.contact_sheet_path,
+        narration_wav_path=job.narration_wav_path,
+        captions_srt_path=job.captions_srt_path,
         content_hash=job.content_hash,
+        story_fingerprint=job.story_fingerprint,
         error_message=job.error_message,
         created_at=job.created_at,
         updated_at=job.updated_at,
@@ -57,6 +63,7 @@ def _serialize_job_detail(job: ProductionJob) -> JobDetailResponse:
     return JobDetailResponse(
         **base.model_dump(),
         state_history=json.loads(job.state_history_json or "[]"),
+        generation_logs=json.loads(job.generation_logs_json or "[]"),
         story_plan=json.loads(job.story_plan_json) if job.story_plan_json else None,
         safety_report=json.loads(job.safety_report_json) if job.safety_report_json else None,
         render_manifest=json.loads(job.render_manifest_json) if job.render_manifest_json else None,
@@ -81,7 +88,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        version="0.1.0",
+        version="0.2.0",
         description="Private autonomous animated children's story creation and publishing system.",
         lifespan=lifespan,
     )
@@ -131,11 +138,37 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             raise HTTPException(
                 status_code=422, detail="user_prompt is required when mode='user_prompt'."
             )
+
+        cleaned_prompt = payload.user_prompt.strip() if payload.user_prompt else None
+        fingerprint = None
+        if payload.mode == "user_prompt" and cleaned_prompt:
+            fingerprint = compute_story_fingerprint(
+                cleaned_prompt, payload.language, payload.target_format, cleaned_prompt
+            )
+            if not payload.allow_duplicate:
+                dup = (
+                    db.query(ProductionJob)
+                    .filter(
+                        ProductionJob.user_prompt == cleaned_prompt,
+                        ProductionJob.language == payload.language,
+                        ProductionJob.target_format == payload.target_format,
+                        ProductionJob.state.notin_(["FAILED", "REJECTED", "SAFETY_REJECTED", "ARCHIVED"]),
+                    )
+                    .first()
+                )
+                if dup is not None:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Duplicate story detected (existing job {dup.id} in state {dup.state}). Pass allow_duplicate=true to override.",
+                    )
+
         job = ProductionJob(
             mode=payload.mode,
             language=payload.language,
             target_format=payload.target_format,
-            user_prompt=payload.user_prompt.strip() if payload.user_prompt else None,
+            user_prompt=cleaned_prompt,
+            story_fingerprint=fingerprint,
+            rendering_mode="procedural_layered_2d_animation",
         )
         db.add(job)
         db.flush()
@@ -155,10 +188,23 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         job = db.get(ProductionJob, job_id)
         if not job:
             raise HTTPException(status_code=404, detail="Job not found.")
-        if job.state != JobState.CREATED.value:
+        if job.state not in {JobState.CREATED.value, JobState.FAILED.value}:
             raise HTTPException(
                 status_code=409,
-                detail=f"Job is in state '{job.state}'; only CREATED jobs can be executed.",
+                detail=f"Job is in state '{job.state}'; duplicate execution blocked (only CREATED or FAILED jobs can run).",
+            )
+        runner.run_job(db, job)
+        return _serialize_job_detail(job)
+
+    @app.post("/api/jobs/{job_id}/retry", response_model=JobDetailResponse)
+    def retry_job(job_id: str, db: Session = Depends(get_db)) -> JobDetailResponse:
+        job = db.get(ProductionJob, job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found.")
+        if job.state != JobState.FAILED.value:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Only FAILED jobs can be retried (current state: {job.state}).",
             )
         runner.run_job(db, job)
         return _serialize_job_detail(job)
@@ -263,18 +309,42 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         }
 
     @app.get("/api/jobs/{job_id}/video")
-    def stream_job_video(job_id: str, db: Session = Depends(get_db)):
+    def stream_job_video(
+        job_id: str, download: bool = Query(default=False), db: Session = Depends(get_db)
+    ):
         job = db.get(ProductionJob, job_id)
-        if not job or not job.output_video_path:
+        if not job or not job.output_video_path or not Path(job.output_video_path).exists():
             raise HTTPException(status_code=404, detail="Rendered video not found.")
-        return FileResponse(job.output_video_path, media_type="video/mp4")
+        filename = f"{job.id}.mp4" if download else None
+        return FileResponse(job.output_video_path, media_type="video/mp4", filename=filename)
 
     @app.get("/api/jobs/{job_id}/thumbnail")
     def get_job_thumbnail(job_id: str, db: Session = Depends(get_db)):
         job = db.get(ProductionJob, job_id)
-        if not job or not job.thumbnail_path:
+        if not job or not job.thumbnail_path or not Path(job.thumbnail_path).exists():
             raise HTTPException(status_code=404, detail="Thumbnail not found.")
         return FileResponse(job.thumbnail_path, media_type="image/png")
+
+    @app.get("/api/jobs/{job_id}/contact-sheet")
+    def get_job_contact_sheet(job_id: str, db: Session = Depends(get_db)):
+        job = db.get(ProductionJob, job_id)
+        if not job or not job.contact_sheet_path or not Path(job.contact_sheet_path).exists():
+            raise HTTPException(status_code=404, detail="Contact sheet not found.")
+        return FileResponse(job.contact_sheet_path, media_type="image/png")
+
+    @app.get("/api/jobs/{job_id}/narration")
+    def get_job_narration(job_id: str, db: Session = Depends(get_db)):
+        job = db.get(ProductionJob, job_id)
+        if not job or not job.narration_wav_path or not Path(job.narration_wav_path).exists():
+            raise HTTPException(status_code=404, detail="Narration WAV not found.")
+        return FileResponse(job.narration_wav_path, media_type="audio/wav", filename=f"{job.id}_narration.wav")
+
+    @app.get("/api/jobs/{job_id}/captions")
+    def get_job_captions(job_id: str, db: Session = Depends(get_db)):
+        job = db.get(ProductionJob, job_id)
+        if not job or not job.captions_srt_path or not Path(job.captions_srt_path).exists():
+            raise HTTPException(status_code=404, detail="Caption SRT not found.")
+        return FileResponse(job.captions_srt_path, media_type="text/plain", filename=f"{job.id}_captions.srt")
 
     @app.get("/api/analytics/summary")
     def analytics_summary(db: Session = Depends(get_db)) -> Dict[str, Any]:

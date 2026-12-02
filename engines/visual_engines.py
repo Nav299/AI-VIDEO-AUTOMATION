@@ -158,8 +158,8 @@ class Procedural2DIllustratorEngine(ImageGeneratorEngine):
                 width=4,
             )
 
-        # Top scene badge (ASCII-safe badge label so default font never drops Indic glyphs)
-        badge_text = f"SCENE {scene.scene_number}  |  {scene.background_mood.replace('_', ' ').upper()}"
+        # Top scene badge (clean minimal corner tag)
+        badge_text = f"SCENE {scene.scene_number}  |  {scene.forest_backdrop.replace('_', ' ').upper()}"
         font = ImageFont.load_default()
         draw.rounded_rectangle([32, 32, 460, 76], radius=12, fill=(15, 23, 42))
         draw.text((48, 46), badge_text, fill=(248, 250, 252), font=font)
@@ -173,7 +173,7 @@ class Procedural2DIllustratorEngine(ImageGeneratorEngine):
             license_name="MIT (NEXUS Original Code)",
             commercial_use_allowed=True,
             is_fallback=True,
-            fallback_disclosure="Procedural 2D illustration fallback used (no local CUDA GPU for FLUX/SDXL).",
+            fallback_disclosure="Procedural 2D scene keyframe illustration (used for thumbnails & remote GPU prompt reference).",
             metadata={"width": width, "height": height, "scene": scene.scene_number},
         )
 

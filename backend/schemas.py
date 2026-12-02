@@ -20,6 +20,7 @@ class JobCreateRequest(BaseModel):
     target_format: TargetFormat = "youtube_short"
     user_prompt: Optional[str] = Field(default=None, max_length=1500)
     auto_run: bool = False
+    allow_duplicate: bool = False
 
 
 class JobApprovalRequest(BaseModel):
@@ -47,7 +48,11 @@ class JobSummaryResponse(BaseModel):
     approved_by: Optional[str]
     output_video_path: Optional[str]
     thumbnail_path: Optional[str]
+    contact_sheet_path: Optional[str] = None
+    narration_wav_path: Optional[str] = None
+    captions_srt_path: Optional[str] = None
     content_hash: Optional[str]
+    story_fingerprint: Optional[str] = None
     error_message: Optional[str]
     created_at: datetime
     updated_at: datetime
@@ -55,6 +60,7 @@ class JobSummaryResponse(BaseModel):
 
 class JobDetailResponse(JobSummaryResponse):
     state_history: List[Dict[str, Any]]
+    generation_logs: List[str] = Field(default_factory=list)
     story_plan: Optional[Dict[str, Any]]
     safety_report: Optional[Dict[str, Any]]
     render_manifest: Optional[Dict[str, Any]]

@@ -9,6 +9,26 @@ from pydantic import BaseModel, Field, model_validator
 LanguageCode = Literal["en", "te", "hi"]
 StoryMode = Literal["autonomous", "user_prompt"]
 TargetFormat = Literal["youtube_short", "youtube_long", "instagram_reel", "facebook_reel"]
+RigType = Literal[
+    "rabbit",
+    "elephant",
+    "bird",
+    "squirrel",
+    "turtle",
+    "fox",
+    "firefly",
+    "storybook_character",
+]
+ExpressionType = Literal["happy", "sad", "curious", "hopeful", "celebrating"]
+CharacterActionType = Literal[
+    "walk_in",
+    "walk_together",
+    "look_around",
+    "comfort",
+    "search",
+    "celebrate",
+    "wave",
+]
 
 
 class TopicCandidate(BaseModel):
@@ -26,6 +46,7 @@ class CharacterProfile(BaseModel):
     character_id: str
     name: str
     species_or_role: str
+    rig_type: RigType = "storybook_character"
     age_group: str = "child"
     visual_traits: List[str] = Field(min_length=2)
     color_palette: List[str] = Field(min_length=2)
@@ -47,8 +68,16 @@ class ScenePlan(BaseModel):
     title: str
     duration_seconds: float = Field(ge=2.0, le=60.0)
     visual_prompt: str
-    camera_motion: Literal["slow_zoom_in", "slow_zoom_out", "pan_left", "pan_right", "gentle_float"]
-    background_mood: Literal["sunny_meadow", "starry_night", "cozy_forest", "river_village", "golden_dawn"]
+    camera_motion: Literal[
+        "slow_zoom_in", "slow_zoom_out", "pan_left", "pan_right", "gentle_float"
+    ]
+    background_mood: Literal[
+        "sunny_meadow", "starry_night", "cozy_forest", "river_village", "golden_dawn"
+    ]
+    forest_backdrop: str = "sunlit_clearing"
+    character_action: CharacterActionType = "walk_in"
+    expression: ExpressionType = "happy"
+    parallax_speed: float = Field(default=1.0, ge=0.2, le=2.5)
     characters_present: List[str]
     narration_text: str = Field(min_length=5)
     dialogue_lines: List[DialogueLine] = Field(default_factory=list)
@@ -73,6 +102,12 @@ class StoryPlan(BaseModel):
     made_for_kids: bool = True
     ai_disclosure_text: str
     tags: List[str] = Field(default_factory=list)
+    generation_mode: Literal["live_llm", "deterministic_story_composer"] = (
+        "deterministic_story_composer"
+    )
+    llm_provider_used: str = "deterministic_story_composer"
+    llm_blocker_reason: Optional[str] = None
+    story_fingerprint: Optional[str] = None
 
     @model_validator(mode="after")
     def validate_durations(self) -> "StoryPlan":

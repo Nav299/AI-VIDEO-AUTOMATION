@@ -35,10 +35,29 @@ class DatabaseManager:
         return cls(database_url=settings.database_url, storage_dir=settings.storage_dir)
 
     def create_tables(self) -> None:
-        """Create all tables defined on Base metadata."""
+        """Create all tables defined on Base metadata and apply idempotent SQLite column migrations."""
         import backend.db_models  # noqa: F401
+        from sqlalchemy import text
 
         Base.metadata.create_all(bind=self.engine)
+        if self.database_url.startswith("sqlite"):
+            expected_cols = {
+                "contact_sheet_path": "TEXT",
+                "narration_wav_path": "TEXT",
+                "captions_srt_path": "TEXT",
+                "story_fingerprint": "VARCHAR(64)",
+                "generation_logs_json": "TEXT DEFAULT '[]'",
+            }
+            with self.engine.begin() as conn:
+                existing = {
+                    row[1]
+                    for row in conn.execute(text("PRAGMA table_info(production_jobs)")).fetchall()
+                }
+                for col_name, col_type in expected_cols.items():
+                    if col_name not in existing:
+                        conn.execute(
+                            text(f"ALTER TABLE production_jobs ADD COLUMN {col_name} {col_type}")
+                        )
 
     def dispose(self) -> None:
         """Dispose connection pool (closes open SQLite file handles cleanly on Windows)."""

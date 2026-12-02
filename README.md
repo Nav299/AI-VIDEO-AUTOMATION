@@ -21,12 +21,12 @@ Private, independent AI-powered autonomous animated children's story creation an
 ## Quick Start
 
 ```bash
-# 1. Start FastAPI backend
-uvicorn backend.main:app --host 127.0.0.1 --port 8000
+# 1. Start FastAPI backend (using isolated .venv)
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 
 # 2. Start Next.js dashboard (in frontend/)
-npm run dev
+npm run build && npm run start -- -p 3000
 
 # 3. Run verification tests
-python -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```

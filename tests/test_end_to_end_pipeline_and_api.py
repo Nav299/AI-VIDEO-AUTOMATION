@@ -1,4 +1,4 @@
-"""End-to-end integration tests: FastAPI endpoints + real FFmpeg rendering + provenance."""
+"""End-to-end integration tests: FastAPI endpoints + Piper TTS + Layered 2D animation + FFmpeg + provenance."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from backend.config import Settings
+from backend.db_models import ProductionJob
 from backend.main import create_app
 
 
@@ -26,9 +27,9 @@ def _build_isolated_settings(storage_dir: Path) -> Settings:
         llm_model="",
         llm_api_key="",
         image_provider="procedural_2d_illustrator",
-        video_provider="layered_2d_motion_fallback",
+        video_provider="procedural_layered_2d_animation",
         comfyui_url="",
-        tts_provider="piper_or_fallback",
+        tts_provider="piper_tts_onnx",
         music_provider="procedural_chime_music",
         sfx_provider="procedural_sfx",
         captions_provider="ass_subtitle_generator",
@@ -49,7 +50,7 @@ def _build_isolated_settings(storage_dir: Path) -> Settings:
 
 
 class TestEndToEndPipelineAndAPI(unittest.TestCase):
-    def test_full_video_production_and_api_flow(self) -> None:
+    def test_full_english_piper_layered_2d_and_api_flow(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             storage = Path(tmp)
             app = create_app(_build_isolated_settings(storage))
@@ -66,38 +67,70 @@ class TestEndToEndPipelineAndAPI(unittest.TestCase):
                 self.assertFalse(sec["auto_publish_enabled"])
                 self.assertTrue(sec["require_human_approval"])
 
-                # 2. Run a real end-to-end Telugu YouTube Short job (real Pillow + WAV + FFmpeg render!)
+                # 2. Run a real English 8-scene YouTube Short job (real Piper TTS + 24fps layered 2D + FFmpeg!)
                 resp = client.post(
                     "/api/jobs",
                     json={
-                        "mode": "autonomous",
-                        "language": "te",
+                        "mode": "user_prompt",
+                        "language": "en",
                         "target_format": "youtube_short",
+                        "user_prompt": "The Clever Squirrel and the Acorn Bridge",
                         "auto_run": True,
                     },
                 )
                 self.assertEqual(resp.status_code, 201, resp.text)
                 job = resp.json()
                 self.assertEqual(job["state"], "READY_FOR_REVIEW", job.get("error_message"))
-                self.assertEqual(job["rendering_mode"], "layered_2d_motion_fallback")
+                self.assertEqual(job["rendering_mode"], "procedural_layered_2d_animation")
                 self.assertFalse(job["render_manifest"]["is_ai_video_generation"])
-                self.assertTrue(Path(job["output_video_path"]).exists())
-                self.assertGreater(Path(job["output_video_path"]).stat().st_size, 10_000)
-                self.assertTrue(Path(job["thumbnail_path"]).exists())
+                self.assertEqual(job["render_manifest"]["tts_provider"], "piper_tts_onnx")
+                self.assertEqual(job["render_manifest"]["scene_count"], 8)
+                self.assertEqual(job["story_plan"]["generation_mode"], "deterministic_story_composer")
+                self.assertIsNotNone(job["story_plan"]["llm_blocker_reason"])
 
-                # 3. Provenance check
+                self.assertTrue(Path(job["output_video_path"]).exists())
+                self.assertGreater(Path(job["output_video_path"]).stat().st_size, 100_000)
+                self.assertTrue(Path(job["thumbnail_path"]).exists())
+                self.assertTrue(Path(job["contact_sheet_path"]).exists())
+                self.assertTrue(Path(job["narration_wav_path"]).exists())
+                self.assertTrue(Path(job["captions_srt_path"]).exists())
+
+                # Verify downloadable endpoints return 200
+                self.assertEqual(client.get(f"/api/jobs/{job['id']}/video").status_code, 200)
+                self.assertEqual(client.get(f"/api/jobs/{job['id']}/thumbnail").status_code, 200)
+                self.assertEqual(client.get(f"/api/jobs/{job['id']}/contact-sheet").status_code, 200)
+                self.assertEqual(client.get(f"/api/jobs/{job['id']}/narration").status_code, 200)
+                self.assertEqual(client.get(f"/api/jobs/{job['id']}/captions").status_code, 200)
+
+                # 3. Duplicate prompt & duplicate run protection
+                dup_create = client.post(
+                    "/api/jobs",
+                    json={
+                        "mode": "user_prompt",
+                        "language": "en",
+                        "target_format": "youtube_short",
+                        "user_prompt": "The Clever Squirrel and the Acorn Bridge",
+                        "auto_run": False,
+                    },
+                )
+                self.assertEqual(dup_create.status_code, 409)
+
+                dup_run = client.post(f"/api/jobs/{job['id']}/run")
+                self.assertEqual(dup_run.status_code, 409)
+
+                # 4. Provenance check
                 prov = client.get(f"/api/jobs/{job['id']}/provenance").json()
-                self.assertGreaterEqual(prov["count"], 8)
+                self.assertGreaterEqual(prov["count"], 18)
                 self.assertTrue(all(item["commercial_use_allowed"] for item in prov["items"]))
 
-                # 4. Publish blocked before approval
+                # 5. Publish blocked before approval
                 pub_blocked = client.post(
                     f"/api/jobs/{job['id']}/publish",
                     json={"platform": "youtube", "execute_live_api": False},
                 ).json()
                 self.assertEqual(pub_blocked["status"], "blocked_approval")
 
-                # 5. Approve and dry-run publish, then check duplicate prevention
+                # 6. Approve and dry-run publish, then check duplicate publish prevention
                 app_resp = client.post(
                     f"/api/jobs/{job['id']}/approve",
                     json={"reviewer": "qa_lead", "notes": "Looks great"},
@@ -117,7 +150,7 @@ class TestEndToEndPipelineAndAPI(unittest.TestCase):
                 ).json()
                 self.assertEqual(pub_dup["status"], "blocked_duplicate")
 
-                # 6. Unsafe story prompt rejected by safety gate
+                # 7. Unsafe story prompt rejected by safety gate
                 unsafe_resp = client.post(
                     "/api/jobs",
                     json={
@@ -130,9 +163,26 @@ class TestEndToEndPipelineAndAPI(unittest.TestCase):
                 ).json()
                 self.assertEqual(unsafe_resp["state"], "SAFETY_REJECTED")
 
-                # 7. Analytics & Scheduler status
+                # 8. Failed job recovery & safe retry
+                with app.state.db_manager.session() as db:
+                    failed_job = ProductionJob(
+                        mode="autonomous",
+                        language="en",
+                        target_format="youtube_short",
+                        state="FAILED",
+                        error_message="Simulated transient error",
+                    )
+                    db.add(failed_job)
+                    db.flush()
+                    failed_id = failed_job.id
+
+                retry_resp = client.post(f"/api/jobs/{failed_id}/retry")
+                self.assertEqual(retry_resp.status_code, 200)
+                self.assertEqual(retry_resp.json()["state"], "READY_FOR_REVIEW")
+
+                # 9. Analytics & Scheduler status
                 summary = client.get("/api/analytics/summary").json()
-                self.assertEqual(summary["total_jobs"], 2)
+                self.assertEqual(summary["total_jobs"], 3)
                 self.assertTrue(summary["provenance"]["all_clear_for_commercial"])
                 sched = client.get("/api/scheduler/status").json()
                 self.assertFalse(sched["enabled"])

@@ -56,6 +56,39 @@ class NeuralBenchmarkPlanRequest(BaseModel):
     aspect_ratio: Literal["9:16", "16:9"] = "9:16"
 
 
+class FreeNeuralRunCreateRequest(BaseModel):
+    title: str = Field(
+        default="The Baby Monkey and the Frightened Lion Cub",
+        min_length=2,
+        max_length=200,
+    )
+    provider: Literal["hf_public_space", "kaggle_free_notebook", "colab_free_notebook"] = "hf_public_space"
+    visual_style: str = "anthropomorphic_animals"
+    premise: str = (
+        "A small realistic baby monkey wearing a simple cream cloth shirt gently comforts "
+        "a frightened lion cub beside mossy forest roots in warm morning sunlight."
+    )
+    narration_text: Optional[str] = Field(
+        default=(
+            "In the quiet morning woods, a kind little monkey in a soft shirt "
+            "gently comforts a frightened lion cub until it feels safe."
+        ),
+        max_length=1500,
+    )
+    scene_count: int = Field(default=1, ge=1, le=4)
+    aspect_ratio: Literal["9:16", "16:9"] = "9:16"
+
+
+class FreeNeuralComposeRequest(BaseModel):
+    target_width: int = Field(default=720, ge=360, le=1080)
+    target_height: int = Field(default=1280, ge=480, le=1920)
+
+
+class FreeHFPauseToggleRequest(BaseModel):
+    paused: bool
+    reason: Optional[str] = None
+
+
 class JobApprovalRequest(BaseModel):
     reviewer: str = Field(default="studio_operator", min_length=1, max_length=120)
     notes: str = Field(default="", max_length=500)

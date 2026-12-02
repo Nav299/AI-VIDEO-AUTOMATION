@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.database import Base
@@ -152,3 +152,38 @@ class CharacterAsset(Base):
     source_url: Mapped[str] = mapped_column(Text)
     is_verified_ready: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class FreeNeuralRun(Base):
+    """Tracks zero-cost neural video workflows across Kaggle, Colab, and Hugging Face."""
+
+    __tablename__ = "free_neural_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    title: Mapped[str] = mapped_column(String(200), default="Zero-Cost Neural Run")
+    provider: Mapped[str] = mapped_column(String(48), default="hf_public_space", index=True)
+    visual_style: Mapped[str] = mapped_column(String(64), default="anthropomorphic_animals")
+    aspect_ratio: Mapped[str] = mapped_column(String(16), default="9:16")
+    resolution: Mapped[str] = mapped_column(String(32), default="480x832")
+    scene_count: Mapped[int] = mapped_column(Integer, default=1)
+    premise: Mapped[str] = mapped_column(Text)
+    narration_text: Mapped[str] = mapped_column(Text, default="")
+    state: Mapped[str] = mapped_column(String(48), default="PACKAGE_READY", index=True)
+    prompt_bundle_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    notebook_package_zip_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    kaggle_notebook_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    colab_notebook_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    ref_image_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    ref_image_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    imported_video_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    imported_video_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    composed_video_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    composed_video_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    thumbnail_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    captions_srt_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    narration_wav_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    provenance_json: Mapped[str] = mapped_column(Text, default="{}")
+    logs_json: Mapped[str] = mapped_column(Text, default="[]")
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)

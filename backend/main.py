@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import uuid
 from contextlib import asynccontextmanager
@@ -9,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -20,8 +21,11 @@ from agents.story_brain import compute_story_fingerprint
 from analytics.service import AnalyticsService
 from backend.config import Settings, load_settings
 from backend.database import DatabaseManager
-from backend.db_models import AssetProvenance, ProductionJob, PublishRecord
+from backend.db_models import AssetProvenance, FreeNeuralRun, ProductionJob, PublishRecord
 from backend.schemas import (
+    FreeHFPauseToggleRequest,
+    FreeNeuralComposeRequest,
+    FreeNeuralRunCreateRequest,
     JobApprovalRequest,
     JobCreateRequest,
     JobDetailResponse,
@@ -42,6 +46,7 @@ from models.registry import load_model_catalog
 from publishing.publishers import PublishingOrchestrator
 from scheduler.daemon import AutonomousScheduler
 from workflows.cinematic_neural_pipeline import CinematicNeuralPipeline
+from workflows.free_execution import FreeExecutionManager
 from workflows.production_pipeline import ProductionWorkflowRunner
 
 
@@ -600,6 +605,130 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     @app.post("/api/scheduler/tick")
     def scheduler_tick(force: bool = False, db: Session = Depends(get_db)) -> Dict[str, Any]:
         return scheduler.tick(db, force=force)
+
+    # ---------------- Zero-Cost Free Neural Execution Workflow ---------------- #
+
+    free_exec = FreeExecutionManager(settings)
+
+    async def _extract_uploaded_bytes(request: Request, default_name: str) -> tuple[str, bytes]:
+        ctype = (request.headers.get("content-type") or "").lower()
+        fname = request.headers.get("x-filename") or request.query_params.get("filename") or default_name
+        if "application/json" in ctype:
+            body = await request.json()
+            fname = body.get("filename") or fname
+            b64 = body.get("content_base64") or ""
+            return str(fname), base64.b64decode(b64)
+        return str(fname), await request.body()
+
+    @app.get("/api/free-workflow/quotas")
+    def free_workflow_quotas() -> Dict[str, Any]:
+        return free_exec.get_quota_and_provider_status()
+
+    @app.post("/api/free-workflow/quotas/hf-pause")
+    def toggle_hf_pause(payload: FreeHFPauseToggleRequest) -> Dict[str, Any]:
+        return free_exec.set_hf_pause(paused=payload.paused, reason=payload.reason)
+
+    @app.get("/api/free-workflow/jobs")
+    def list_free_workflow_jobs(db: Session = Depends(get_db)) -> Dict[str, Any]:
+        rows = db.query(FreeNeuralRun).order_by(FreeNeuralRun.created_at.desc()).limit(30).all()
+        return {"count": len(rows), "runs": [free_exec.serialize_run(r) for r in rows]}
+
+    @app.post("/api/free-workflow/jobs")
+    def create_free_workflow_job(
+        payload: FreeNeuralRunCreateRequest, db: Session = Depends(get_db)
+    ) -> Dict[str, Any]:
+        run = free_exec.create_run(
+            db=db,
+            title=payload.title,
+            premise=payload.premise,
+            visual_style=payload.visual_style,
+            provider=payload.provider,
+            aspect_ratio=payload.aspect_ratio,
+            scene_count=payload.scene_count,
+            narration_text=payload.narration_text,
+        )
+        return free_exec.serialize_run(run)
+
+    @app.post("/api/free-workflow/jobs/{run_id}/run-hf")
+    def run_free_workflow_hf(run_id: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
+        try:
+            run = free_exec.execute_hf_zero_gpu(db, run_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return free_exec.serialize_run(run)
+
+    @app.post("/api/free-workflow/jobs/{run_id}/import-reference-image")
+    async def import_free_workflow_ref_image(
+        run_id: str, request: Request, db: Session = Depends(get_db)
+    ) -> Dict[str, Any]:
+        try:
+            fname, raw = await _extract_uploaded_bytes(request, "ref_scene_01.png")
+            run = free_exec.import_reference_image(db, run_id, fname, raw)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return free_exec.serialize_run(run)
+
+    @app.post("/api/free-workflow/jobs/{run_id}/import-video")
+    async def import_free_workflow_video(
+        run_id: str, request: Request, db: Session = Depends(get_db)
+    ) -> Dict[str, Any]:
+        try:
+            fname, raw = await _extract_uploaded_bytes(request, "clip_scene_01.mp4")
+            run = free_exec.import_neural_video(db, run_id, fname, raw)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return free_exec.serialize_run(run)
+
+    @app.post("/api/free-workflow/jobs/{run_id}/compose")
+    def compose_free_workflow_video(
+        run_id: str,
+        payload: FreeNeuralComposeRequest = FreeNeuralComposeRequest(),
+        db: Session = Depends(get_db),
+    ) -> Dict[str, Any]:
+        try:
+            run = free_exec.compose_final_video(
+                db=db,
+                run_id=run_id,
+                target_width=payload.target_width,
+                target_height=payload.target_height,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return free_exec.serialize_run(run)
+
+    @app.get("/api/free-workflow/jobs/{run_id}/download/{artifact}")
+    def download_free_workflow_artifact(
+        run_id: str,
+        artifact: str,
+        download: bool = Query(default=False),
+        db: Session = Depends(get_db),
+    ):
+        run = db.get(FreeNeuralRun, run_id)
+        if not run:
+            raise HTTPException(status_code=404, detail="Free neural run not found.")
+        mapping = {
+            "package_zip": (run.notebook_package_zip_path, "application/zip", f"nexus_free_package_{run_id[:8]}.zip"),
+            "kaggle_notebook": (run.kaggle_notebook_path, "application/x-ipynb+json", f"nexus_kaggle_480p_{run_id[:8]}.ipynb"),
+            "colab_notebook": (run.colab_notebook_path, "application/x-ipynb+json", f"nexus_colab_480p_{run_id[:8]}.ipynb"),
+            "prompt_bundle": (run.prompt_bundle_path, "application/json", f"prompts_{run_id[:8]}.json"),
+            "ref_image": (run.ref_image_path, "image/png", f"ref_{run_id[:8]}.png"),
+            "raw_video": (run.imported_video_path, "video/mp4", f"raw_neural_{run_id[:8]}.mp4"),
+            "composed_video": (run.composed_video_path, "video/mp4", f"composed_neural_{run_id[:8]}.mp4"),
+            "thumbnail": (run.thumbnail_path, "image/png", f"thumb_{run_id[:8]}.png"),
+            "captions": (run.captions_srt_path, "text/plain", f"captions_{run_id[:8]}.srt"),
+        }
+        if artifact not in mapping:
+            raise HTTPException(status_code=404, detail=f"Unknown artifact '{artifact}'.")
+        path_str, media_type, dl_name = mapping[artifact]
+        if not path_str or not Path(path_str).exists():
+            raise HTTPException(status_code=404, detail=f"Artifact '{artifact}' not yet generated.")
+        return FileResponse(path_str, media_type=media_type, filename=dl_name if download else None)
 
     return app
 

@@ -174,6 +174,70 @@ interface Scene3DResult {
   blender_status: { available: boolean; blocker_reason?: string | null };
 }
 
+interface FreeNeuralRunItem {
+  id: string;
+  title: string;
+  provider: string;
+  visual_style: string;
+  aspect_ratio: string;
+  resolution: string;
+  scene_count: number;
+  premise: string;
+  narration_text: string;
+  state: string;
+  ref_image_path?: string | null;
+  ref_image_sha256?: string | null;
+  imported_video_path?: string | null;
+  imported_video_sha256?: string | null;
+  composed_video_path?: string | null;
+  composed_video_sha256?: string | null;
+  thumbnail_path?: string | null;
+  captions_srt_path?: string | null;
+  provenance?: Record<string, unknown>;
+  logs?: string[];
+  error_message?: string | null;
+  created_at?: string | null;
+}
+
+interface FreeQuotaStatus {
+  budget_inr: number;
+  paid_services_disabled: boolean;
+  credentials: {
+    kaggle_cli_installed: boolean;
+    kaggle_json_configured: boolean;
+    kaggle_ready_for_cli_push: boolean;
+    hf_token_configured: boolean;
+    colab_ready_via_browser: boolean;
+  };
+  quota_ledger: {
+    kaggle_weekly_gpu_hours_limit: number;
+    kaggle_weekly_gpu_hours_used: number;
+    kaggle_paused: boolean;
+    colab_daily_sessions_used: number;
+    hf_zero_gpu_requests_today: number;
+    hf_zero_gpu_paused: boolean;
+    hf_zero_gpu_pause_reason?: string | null;
+  };
+  providers: Array<{
+    id: string;
+    name: string;
+    cost: string;
+    execution_mode: string;
+    auto_paused: boolean;
+    pause_reason?: string | null;
+    notes: string;
+  }>;
+  audited_repos: Array<{
+    repo: string;
+    url: string;
+    code_license: string;
+    target_platform: string;
+    recommended_model: string;
+    est_runtime: string;
+    security_audit: string;
+  }>;
+}
+
 const EMOTIONS = [
   "happy", "sad", "fearful", "surprised", "excited", "curious", "angry", "calm", "crying", "laughing",
 ];
@@ -220,6 +284,18 @@ export default function StudioDashboard() {
   const [neuralPlan, setNeuralPlan] = useState<NeuralPlanResult | null>(null);
   const [neuralBusy, setNeuralBusy] = useState(false);
 
+  // Zero-Cost Free Execution Workflow state
+  const [freeQuota, setFreeQuota] = useState<FreeQuotaStatus | null>(null);
+  const [freeRuns, setFreeRuns] = useState<FreeNeuralRunItem[]>([]);
+  const [selectedFreeRun, setSelectedFreeRun] = useState<FreeNeuralRunItem | null>(null);
+  const [freeTitle, setFreeTitle] = useState("The Baby Monkey and the Frightened Lion Cub");
+  const [freeProvider, setFreeProvider] = useState<"hf_public_space" | "kaggle_free_notebook" | "colab_free_notebook">("hf_public_space");
+  const [freeAspect, setFreeAspect] = useState<"9:16" | "16:9">("9:16");
+  const [freeNarration, setFreeNarration] = useState(
+    "In the quiet morning woods, a kind little monkey in a soft shirt gently comforts a frightened lion cub until it feels safe."
+  );
+  const [freeBusy, setFreeBusy] = useState(false);
+
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -227,7 +303,7 @@ export default function StudioDashboard() {
 
   const refreshAll = useCallback(async () => {
     try {
-      const [hwRes, secRes, anaRes, jobsRes, styRes, chRes, capRes] = await Promise.all([
+      const [hwRes, secRes, anaRes, jobsRes, styRes, chRes, capRes, fqRes, frRes] = await Promise.all([
         fetch(`${API_BASE}/api/system/hardware`),
         fetch(`${API_BASE}/api/security/status`),
         fetch(`${API_BASE}/api/analytics/summary`),
@@ -235,6 +311,8 @@ export default function StudioDashboard() {
         fetch(`${API_BASE}/api/styles`),
         fetch(`${API_BASE}/api/characters`),
         fetch(`${API_BASE}/api/providers/capabilities`),
+        fetch(`${API_BASE}/api/free-workflow/quotas`),
+        fetch(`${API_BASE}/api/free-workflow/jobs`),
       ]);
       if (hwRes.ok) setHardware(await hwRes.json());
       if (secRes.ok) setSecurity(await secRes.json());
@@ -243,6 +321,14 @@ export default function StudioDashboard() {
       if (styRes.ok) setStyles((await styRes.json()).styles || []);
       if (chRes.ok) setCharacters((await chRes.json()).characters || []);
       if (capRes.ok) setCaps(await capRes.json());
+      if (fqRes.ok) setFreeQuota(await fqRes.json());
+      if (frRes.ok) {
+        const list = (await frRes.json()).runs || [];
+        setFreeRuns(list);
+        if (list.length > 0) {
+          setSelectedFreeRun((prev) => (prev ? list.find((x: FreeNeuralRunItem) => x.id === prev.id) || list[0] : list[0]));
+        }
+      }
       setErrorMsg("");
     } catch {
       setErrorMsg("Backend API not reachable on http://127.0.0.1:8000. Start FastAPI first.");
@@ -377,6 +463,117 @@ export default function StudioDashboard() {
       setErrorMsg(String(err));
     } finally {
       setNeuralBusy(false);
+    }
+  }
+
+  async function handleCreateFreeRun(e: React.FormEvent) {
+    e.preventDefault();
+    setFreeBusy(true);
+    setErrorMsg("");
+    setStatusMsg("Creating ₹0 neural workflow package (prompts + Kaggle/Colab notebooks)...");
+    try {
+      const res = await fetch(`${API_BASE}/api/free-workflow/jobs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: freeTitle,
+          provider: freeProvider,
+          visual_style: neuralStyle,
+          premise: neuralPremise,
+          narration_text: freeNarration,
+          scene_count: 1,
+          aspect_ratio: freeAspect,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.detail || "Failed to create free workflow package.");
+      } else {
+        setSelectedFreeRun(data);
+        setStatusMsg(`Free execution package ${data.id.slice(0, 8)} ready (₹0 budget).`);
+      }
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setFreeBusy(false);
+    }
+  }
+
+  async function handleRunHfFreeSpace(runId: string) {
+    setFreeBusy(true);
+    setErrorMsg("");
+    setStatusMsg("Submitting authorized 480p request to public HF ZeroGPU Space...");
+    try {
+      const res = await fetch(`${API_BASE}/api/free-workflow/jobs/${runId}/run-hf`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.detail || "HF Space execution error.");
+      } else {
+        setSelectedFreeRun(data);
+        setStatusMsg(`HF Space state: ${data.state}${data.error_message ? ` — ${data.error_message}` : ""}`);
+      }
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setFreeBusy(false);
+    }
+  }
+
+  async function handleImportFreeAsset(runId: string, kind: "import-reference-image" | "import-video", file: File) {
+    setFreeBusy(true);
+    setErrorMsg("");
+    setStatusMsg(`Uploading ${file.name} to NEXUS Free Workflow...`);
+    try {
+      const res = await fetch(`${API_BASE}/api/free-workflow/jobs/${runId}/${kind}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "x-filename": file.name,
+        },
+        body: file,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.detail || `Failed to import ${file.name}`);
+      } else {
+        setSelectedFreeRun(data);
+        setStatusMsg(`Imported ${file.name} cleanly (${data.state}).`);
+      }
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setFreeBusy(false);
+    }
+  }
+
+  async function handleComposeFreeRun(runId: string) {
+    setFreeBusy(true);
+    setErrorMsg("");
+    setStatusMsg("Composing final Short with Piper TTS narration, ducked music, SFX & subtitles...");
+    try {
+      const res = await fetch(`${API_BASE}/api/free-workflow/jobs/${runId}/compose`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_width: selectedFreeRun?.aspect_ratio === "16:9" ? 1280 : 720,
+          target_height: selectedFreeRun?.aspect_ratio === "16:9" ? 720 : 1280,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.detail || "Composition failed.");
+      } else {
+        setSelectedFreeRun(data);
+        setStatusMsg(`Final neural Short ready: ${data.id.slice(0, 8)} (COMPOSED_READY).`);
+      }
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setFreeBusy(false);
     }
   }
 
@@ -533,6 +730,202 @@ export default function StudioDashboard() {
               <div>
                 <label>Minimum-Cost Approved GPU Alternatives</label>
                 <pre>{JSON.stringify(neuralPlan.free_gpu_and_min_cost.minimum_cost_alternatives, null, 2)}</pre>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="card" style={{ marginBottom: 20, borderColor: "var(--ok)" }}>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <h2 style={{ margin: 0 }}>Zero-Cost Neural Video Execution Workflow (₹0 Strictly)</h2>
+          <div className="row">
+            <span className="badge ok">Budget: ₹0 / Free Only</span>
+            <span className={`badge ${freeQuota?.quota_ledger.hf_zero_gpu_paused ? "warn" : "ok"}`}>
+              HF ZeroGPU: {freeQuota?.quota_ledger.hf_zero_gpu_paused ? "PAUSED (Quota)" : "AVAILABLE"}
+            </span>
+          </div>
+        </div>
+        <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: "0.86rem" }}>
+          Generates 480p neural clips using Hugging Face Public ZeroGPU Spaces (FLUX.1-schnell + Wan 2.2), Kaggle Free GPU notebooks (30 hrs/wk), or Google Colab Free T4 notebooks — then composes Piper narration, music, SFX &amp; captions locally via FFmpeg.
+        </p>
+
+        {freeQuota && (
+          <div className="grid" style={{ marginBottom: 14 }}>
+            {freeQuota.providers.map((p) => (
+              <div key={p.id} className="card" style={{ background: "#0e1528", padding: 12 }}>
+                <div className="row" style={{ justifyContent: "space-between", marginBottom: 4 }}>
+                  <strong style={{ fontSize: "0.84rem" }}>{p.name}</strong>
+                  <span className={`badge ${p.auto_paused ? "warn" : "ok"}`}>{p.execution_mode}</span>
+                </div>
+                <div style={{ fontSize: "0.76rem", color: "var(--muted)" }}>
+                  <div><strong>Cost:</strong> {p.cost}</div>
+                  <div>{p.notes}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <form onSubmit={handleCreateFreeRun} style={{ marginBottom: 16 }}>
+          <div className="row">
+            <div style={{ flex: 2 }}>
+              <label htmlFor="free-title">Zero-Cost Story Clip Title</label>
+              <input id="free-title" value={freeTitle} onChange={(e) => setFreeTitle(e.target.value)} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label htmlFor="free-provider">Execution Path</label>
+              <select
+                id="free-provider"
+                value={freeProvider}
+                onChange={(e) => setFreeProvider(e.target.value as "hf_public_space" | "kaggle_free_notebook" | "colab_free_notebook")}
+              >
+                <option value="hf_public_space">HF Public ZeroGPU Space (FLUX + Wan 2.2)</option>
+                <option value="kaggle_free_notebook">Kaggle Free T4/P100 Package (.ipynb)</option>
+                <option value="colab_free_notebook">Google Colab Free T4 Package (.ipynb)</option>
+              </select>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label htmlFor="free-aspect">480p Aspect</label>
+              <select id="free-aspect" value={freeAspect} onChange={(e) => setFreeAspect(e.target.value as "9:16" | "16:9")}>
+                <option value="9:16">9:16 Shorts (480×832)</option>
+                <option value="16:9">16:9 Landscape (832×480)</option>
+              </select>
+            </div>
+          </div>
+          <label htmlFor="free-narration">English Voiceover &amp; Subtitle Line (Piper TTS)</label>
+          <textarea id="free-narration" rows={2} value={freeNarration} onChange={(e) => setFreeNarration(e.target.value)} />
+          <button type="submit" disabled={freeBusy}>
+            {freeBusy ? "Working..." : "Export 480p Prompt Bundle + Kaggle/Colab Notebooks"}
+          </button>
+        </form>
+
+        {freeRuns.length > 0 && (
+          <div className="row" style={{ marginBottom: 12, flexWrap: "wrap" }}>
+            {freeRuns.slice(0, 6).map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                className={selectedFreeRun?.id === r.id ? "" : "secondary"}
+                onClick={() => setSelectedFreeRun(r)}
+                style={{ fontSize: "0.78rem" }}
+              >
+                {r.title.slice(0, 26)} ({r.state})
+              </button>
+            ))}
+          </div>
+        )}
+
+        {selectedFreeRun && (
+          <div className="card" style={{ background: "#0b1122", padding: 14 }}>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <div>
+                <strong>{selectedFreeRun.title}</strong>{" "}
+                <span className="muted" style={{ fontSize: "0.78rem" }}>({selectedFreeRun.resolution} | {selectedFreeRun.provider})</span>
+              </div>
+              <span className={`badge ${selectedFreeRun.state === "COMPOSED_READY" ? "ok" : selectedFreeRun.state.includes("PAUSED") ? "warn" : "pending"}`}>
+                {selectedFreeRun.state}
+              </span>
+            </div>
+
+            <div className="row" style={{ flexWrap: "wrap", marginBottom: 12 }}>
+              <a href={`${API_BASE}/api/free-workflow/jobs/${selectedFreeRun.id}/download/package_zip?download=true`} className="badge ok">Download Notebook ZIP</a>
+              <a href={`${API_BASE}/api/free-workflow/jobs/${selectedFreeRun.id}/download/kaggle_notebook?download=true`} className="badge pending">Kaggle .ipynb</a>
+              <a href={`${API_BASE}/api/free-workflow/jobs/${selectedFreeRun.id}/download/colab_notebook?download=true`} className="badge pending">Colab .ipynb</a>
+              <a href={`${API_BASE}/api/free-workflow/jobs/${selectedFreeRun.id}/download/prompt_bundle?download=true`} className="badge pending">Prompts JSON</a>
+              <button type="button" onClick={() => handleRunHfFreeSpace(selectedFreeRun.id)} disabled={freeBusy}>
+                Run on HF ZeroGPU (Free)
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => handleComposeFreeRun(selectedFreeRun.id)}
+                disabled={freeBusy || !selectedFreeRun.imported_video_path}
+              >
+                Compose Final Short (Piper + FFmpeg)
+              </button>
+            </div>
+
+            <div className="grid" style={{ marginBottom: 12 }}>
+              <div>
+                <label htmlFor="upload-ref-img">Import Reference Image (PNG / WebP from Notebook)</label>
+                <input
+                  id="upload-ref-img"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImportFreeAsset(selectedFreeRun.id, "import-reference-image", f);
+                  }}
+                />
+              </div>
+              <div>
+                <label htmlFor="upload-raw-vid">Import Generated Neural MP4 Clip</label>
+                <input
+                  id="upload-raw-vid"
+                  type="file"
+                  accept="video/mp4,video/*"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImportFreeAsset(selectedFreeRun.id, "import-video", f);
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="grid">
+              <div>
+                {selectedFreeRun.ref_image_path && (
+                  <div style={{ marginBottom: 10 }}>
+                    <label>Generated / Imported Reference Keyframe (FLUX.1-schnell)</label>
+                    <img
+                      src={`${API_BASE}/api/free-workflow/jobs/${selectedFreeRun.id}/download/ref_image`}
+                      alt="Reference neural keyframe"
+                      style={{ width: "100%", maxWidth: 260, borderRadius: 8, border: "1px solid var(--border)" }}
+                    />
+                  </div>
+                )}
+                <label>Execution &amp; Quota Audit Log</label>
+                <pre>{(selectedFreeRun.logs || []).join("\n")}</pre>
+              </div>
+              <div>
+                {selectedFreeRun.composed_video_path ? (
+                  <>
+                    <label>Final Composed Neural Short (Piper Narration + Music + Subtitles)</label>
+                    <video
+                      key={selectedFreeRun.composed_video_path}
+                      controls
+                      preload="metadata"
+                      style={{ width: "100%", maxHeight: 420, borderRadius: 8, background: "#000" }}
+                      src={`${API_BASE}/api/free-workflow/jobs/${selectedFreeRun.id}/download/composed_video`}
+                    />
+                    <div className="row" style={{ marginTop: 8 }}>
+                      <a href={`${API_BASE}/api/free-workflow/jobs/${selectedFreeRun.id}/download/composed_video?download=true`} className="badge ok">
+                        Download Final MP4
+                      </a>
+                      {selectedFreeRun.captions_srt_path && (
+                        <a href={`${API_BASE}/api/free-workflow/jobs/${selectedFreeRun.id}/download/captions?download=true`} className="badge pending">
+                          Download Captions .SRT
+                        </a>
+                      )}
+                    </div>
+                  </>
+                ) : selectedFreeRun.imported_video_path ? (
+                  <>
+                    <label>Raw Neural Clip (Ready to Compose)</label>
+                    <video
+                      key={selectedFreeRun.imported_video_path}
+                      controls
+                      preload="metadata"
+                      style={{ width: "100%", maxHeight: 380, borderRadius: 8, background: "#000" }}
+                      src={`${API_BASE}/api/free-workflow/jobs/${selectedFreeRun.id}/download/raw_video`}
+                    />
+                  </>
+                ) : (
+                  <p className="muted" style={{ fontSize: "0.84rem" }}>
+                    Run via HF Public Space (Free) or download the Kaggle/Colab notebook package, generate your 480p clip, and upload the MP4 here.
+                  </p>
+                )}
               </div>
             </div>
           </div>

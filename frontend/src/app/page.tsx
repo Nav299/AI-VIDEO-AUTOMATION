@@ -238,6 +238,64 @@ interface FreeQuotaStatus {
   }>;
 }
 
+interface StorySceneItem {
+  id: string;
+  scene_index: number;
+  title: string;
+  target_duration_seconds: number;
+  narration_text: string;
+  emotion: string;
+  action_type: string;
+  seed: number;
+  conditioning_mode: string;
+  ref_image_path?: string | null;
+  ref_image_sha256?: string | null;
+  video_clip_path?: string | null;
+  video_clip_sha256?: string | null;
+  video_width?: number | null;
+  video_height?: number | null;
+  video_duration_seconds?: number | null;
+  generation_time_seconds: number;
+  model_t2i?: string | null;
+  model_i2v?: string | null;
+  status: string;
+  quality_check?: { passed?: boolean; motion_diff?: number; std_dev?: number; reasons?: string[] };
+  error_message?: string | null;
+}
+
+interface CinematicStoryProjectItem {
+  id: string;
+  title: string;
+  mode: string;
+  premise: string;
+  visual_style: string;
+  provider: string;
+  aspect_ratio: string;
+  target_duration_seconds: number;
+  scene_count: number;
+  completed_scenes: number;
+  paused_scenes: number;
+  rejected_scenes: number;
+  state: string;
+  character_bible: Array<{ name: string; species: string; appearance: string; clothing: string }>;
+  consistency_sheet_path?: string | null;
+  composed_video_path?: string | null;
+  composed_video_sha256?: string | null;
+  composed_meta?: {
+    scenes_included?: number;
+    scenes_total?: number;
+    native_neural_resolution?: string;
+    upscaled_output_resolution?: string;
+    max_freeze_hold_seconds?: number;
+    final_duration_seconds?: number;
+  };
+  captions_srt_path?: string | null;
+  total_generation_seconds: number;
+  logs: string[];
+  error_message?: string | null;
+  scenes: StorySceneItem[];
+}
+
 const EMOTIONS = [
   "happy", "sad", "fearful", "surprised", "excited", "curious", "angry", "calm", "crying", "laughing",
 ];
@@ -296,6 +354,20 @@ export default function StudioDashboard() {
   );
   const [freeBusy, setFreeBusy] = useState(false);
 
+  // Multi-Scene (30-60s) Zero-Cost Story Production state
+  const [stories, setStories] = useState<CinematicStoryProjectItem[]>([]);
+  const [selectedStory, setSelectedStory] = useState<CinematicStoryProjectItem | null>(null);
+  const [storyMode, setStoryMode] = useState<"user_prompt" | "autonomous">("user_prompt");
+  const [storyStyle, setStoryStyle] = useState<
+    "anthropomorphic_animals" | "photorealistic_animals" | "photorealistic_humans" | "cinematic_3d_cartoon"
+  >("anthropomorphic_animals");
+  const [storyScenesCount, setStoryScenesCount] = useState(6);
+  const [storyProvider, setStoryProvider] = useState<"hf_public_space" | "kaggle_free_notebook" | "colab_free_notebook">("hf_public_space");
+  const [storyPromptInput, setStoryPromptInput] = useState(
+    "A realistic baby monkey wearing a simple cream cloth shirt discovers a frightened lion cub in a sunlit forest, comforts him warmly, walks together, and celebrates peacefully."
+  );
+  const [storyBusy, setStoryBusy] = useState(false);
+
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -303,7 +375,7 @@ export default function StudioDashboard() {
 
   const refreshAll = useCallback(async () => {
     try {
-      const [hwRes, secRes, anaRes, jobsRes, styRes, chRes, capRes, fqRes, frRes] = await Promise.all([
+      const [hwRes, secRes, anaRes, jobsRes, styRes, chRes, capRes, fqRes, frRes, stRes] = await Promise.all([
         fetch(`${API_BASE}/api/system/hardware`),
         fetch(`${API_BASE}/api/security/status`),
         fetch(`${API_BASE}/api/analytics/summary`),
@@ -313,6 +385,7 @@ export default function StudioDashboard() {
         fetch(`${API_BASE}/api/providers/capabilities`),
         fetch(`${API_BASE}/api/free-workflow/quotas`),
         fetch(`${API_BASE}/api/free-workflow/jobs`),
+        fetch(`${API_BASE}/api/stories`),
       ]);
       if (hwRes.ok) setHardware(await hwRes.json());
       if (secRes.ok) setSecurity(await secRes.json());
@@ -327,6 +400,13 @@ export default function StudioDashboard() {
         setFreeRuns(list);
         if (list.length > 0) {
           setSelectedFreeRun((prev) => (prev ? list.find((x: FreeNeuralRunItem) => x.id === prev.id) || list[0] : list[0]));
+        }
+      }
+      if (stRes.ok) {
+        const slist = (await stRes.json()).stories || [];
+        setStories(slist);
+        if (slist.length > 0) {
+          setSelectedStory((prev) => (prev ? slist.find((x: CinematicStoryProjectItem) => x.id === prev.id) || slist[0] : slist[0]));
         }
       }
       setErrorMsg("");
@@ -577,6 +657,144 @@ export default function StudioDashboard() {
     }
   }
 
+  async function handleCreateStory(e: React.FormEvent) {
+    e.preventDefault();
+    setStoryBusy(true);
+    setErrorMsg("");
+    setStatusMsg("Creating 6-12 scene zero-cost screenplay & checkpoints...");
+    try {
+      const res = await fetch(`${API_BASE}/api/stories`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: storyMode,
+          visual_style: storyStyle,
+          provider: storyProvider,
+          aspect_ratio: "9:16",
+          scene_count: storyScenesCount,
+          user_prompt: storyMode === "user_prompt" ? storyPromptInput : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.detail || "Failed to create story screenplay.");
+      } else {
+        setSelectedStory(data);
+        setStatusMsg(`Story screenplay '${data.title}' created (${data.scene_count} scenes, ${data.target_duration_seconds}s target).`);
+      }
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setStoryBusy(false);
+    }
+  }
+
+  async function handleRunStory(projectId: string, batch: number = 12) {
+    setStoryBusy(true);
+    setErrorMsg("");
+    setStatusMsg("Running checkpointed neural scenes on free tier (auto-pauses cleanly on quota limit)...");
+    try {
+      const res = await fetch(`${API_BASE}/api/stories/${projectId}/run`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ max_scenes_this_batch: batch }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.detail || "Story run error.");
+      } else {
+        setSelectedStory(data);
+        setStatusMsg(`Story ${data.id.slice(0, 8)} state: ${data.state} (${data.completed_scenes}/${data.scene_count} scenes ready).`);
+      }
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setStoryBusy(false);
+    }
+  }
+
+  async function handlePauseStory(projectId: string) {
+    const res = await fetch(`${API_BASE}/api/stories/${projectId}/pause`, { method: "POST" });
+    if (res.ok) {
+      const d = await res.json();
+      setSelectedStory(d);
+      setStatusMsg(`Paused story '${d.title}' — ${d.completed_scenes} scenes checkpointed.`);
+    }
+    await refreshAll();
+  }
+
+  async function handleRegenerateScene(projectId: string, sceneIndex: number) {
+    setStoryBusy(true);
+    setErrorMsg("");
+    setStatusMsg(`Regenerating Scene ${sceneIndex}...`);
+    try {
+      const res = await fetch(`${API_BASE}/api/stories/${projectId}/scenes/${sceneIndex}/regenerate`, { method: "POST" });
+      const d = await res.json();
+      if (!res.ok) {
+        setErrorMsg(d.detail || `Failed to regenerate scene ${sceneIndex}.`);
+      } else {
+        setSelectedStory(d);
+        setStatusMsg(`Scene ${sceneIndex} updated (${d.state}).`);
+      }
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setStoryBusy(false);
+    }
+  }
+
+  async function handleImportStorySceneClip(projectId: string, sceneIndex: number, file: File) {
+    setStoryBusy(true);
+    setErrorMsg("");
+    try {
+      const res = await fetch(`${API_BASE}/api/stories/${projectId}/scenes/${sceneIndex}/import-clip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", "x-filename": file.name },
+        body: file,
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        setErrorMsg(d.detail || `Import failed for Scene ${sceneIndex}.`);
+      } else {
+        setSelectedStory(d);
+        setStatusMsg(`Imported clip into Scene ${sceneIndex}.`);
+      }
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setStoryBusy(false);
+    }
+  }
+
+  async function handleComposeStory(projectId: string) {
+    setStoryBusy(true);
+    setErrorMsg("");
+    setStatusMsg("Composing final 9:16 story MP4 (1080×1920 upscaled, tightly synced narration, music & captions)...");
+    try {
+      const res = await fetch(`${API_BASE}/api/stories/${projectId}/compose`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target_width: 1080, target_height: 1920 }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        setErrorMsg(d.detail || "Composition failed.");
+      } else {
+        setSelectedStory(d);
+        setStatusMsg(`Composed final story MP4 (${d.composed_meta?.final_duration_seconds || 0}s)!`);
+      }
+      await refreshAll();
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setStoryBusy(false);
+    }
+  }
+
   async function approveJob(jobId: string) {
     const res = await fetch(`${API_BASE}/api/jobs/${jobId}/approve`, {
       method: "POST",
@@ -731,6 +949,230 @@ export default function StudioDashboard() {
                 <label>Minimum-Cost Approved GPU Alternatives</label>
                 <pre>{JSON.stringify(neuralPlan.free_gpu_and_min_cost.minimum_cost_alternatives, null, 2)}</pre>
               </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="card" style={{ marginBottom: 20, borderColor: "var(--accent)" }}>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <h2 style={{ margin: 0 }}>Complete Zero-Cost Multi-Scene Story Production (30–60s)</h2>
+          <div className="row">
+            <span className="badge ok">Budget: ₹0 Strictly</span>
+            <span className={`badge ${freeQuota?.quota_ledger.hf_zero_gpu_paused ? "warn" : "ok"}`}>
+              HF ZeroGPU: {freeQuota?.quota_ledger.hf_zero_gpu_paused ? "PAUSED_QUOTA" : "READY"} ({freeQuota?.quota_ledger.hf_zero_gpu_requests_today || 0} calls today)
+            </span>
+          </div>
+        </div>
+        <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: "0.86rem" }}>
+          Story → Screenplay → 6–12 Checkpointed Scenes → Character Consistency Comparison → Tightly Synced 9:16 Video (Native 480×832 neural upscaled cleanly to 1080×1920). Preserves completed scenes automatically when free GPU quota pauses.
+        </p>
+
+        <form onSubmit={handleCreateStory} style={{ marginBottom: 16 }}>
+          <div className="row">
+            <div style={{ flex: 1 }}>
+              <label htmlFor="story-prod-mode">Story Mode</label>
+              <select id="story-prod-mode" value={storyMode} onChange={(e) => setStoryMode(e.target.value as "user_prompt" | "autonomous")}>
+                <option value="user_prompt">Custom Story Prompt</option>
+                <option value="autonomous">Autonomous Story Generation</option>
+              </select>
+            </div>
+            <div style={{ flex: 1.4 }}>
+              <label htmlFor="story-prod-style">Visual Style</label>
+              <select
+                id="story-prod-style"
+                value={storyStyle}
+                onChange={(e) =>
+                  setStoryStyle(
+                    e.target.value as "anthropomorphic_animals" | "photorealistic_animals" | "photorealistic_humans" | "cinematic_3d_cartoon"
+                  )
+                }
+              >
+                <option value="anthropomorphic_animals">Anthropomorphic Animals (Clothed)</option>
+                <option value="photorealistic_animals">Realistic Animals</option>
+                <option value="photorealistic_humans">Fictional Humans</option>
+                <option value="cinematic_3d_cartoon">Cinematic 3D Cartoon Characters</option>
+              </select>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label htmlFor="story-prod-duration">Target Duration (6–12 Clips)</label>
+              <select id="story-prod-duration" value={storyScenesCount} onChange={(e) => setStoryScenesCount(Number(e.target.value))}>
+                <option value={6}>6 Scenes (~30s)</option>
+                <option value={8}>8 Scenes (~40s)</option>
+                <option value={10}>10 Scenes (~50s)</option>
+                <option value={12}>12 Scenes (~60s)</option>
+              </select>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label htmlFor="story-prod-provider">Free Provider</label>
+              <select
+                id="story-prod-provider"
+                value={storyProvider}
+                onChange={(e) => setStoryProvider(e.target.value as "hf_public_space" | "kaggle_free_notebook" | "colab_free_notebook")}
+              >
+                <option value="hf_public_space">HF Public ZeroGPU (FLUX + Wan 2.2)</option>
+                <option value="kaggle_free_notebook">Kaggle Free T4 Package</option>
+                <option value="colab_free_notebook">Google Colab T4 Package</option>
+              </select>
+            </div>
+          </div>
+          {storyMode === "user_prompt" && (
+            <>
+              <label htmlFor="story-prod-prompt">Story Prompt / Premise</label>
+              <textarea id="story-prod-prompt" rows={2} value={storyPromptInput} onChange={(e) => setStoryPromptInput(e.target.value)} />
+            </>
+          )}
+          <button type="submit" disabled={storyBusy}>
+            {storyBusy ? "Working..." : "Create 6–12 Scene Story Screenplay & Checkpoints"}
+          </button>
+        </form>
+
+        {stories.length > 0 && (
+          <div className="row" style={{ marginBottom: 12, flexWrap: "wrap" }}>
+            {stories.slice(0, 6).map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                className={selectedStory?.id === st.id ? "" : "secondary"}
+                onClick={() => setSelectedStory(st)}
+                style={{ fontSize: "0.78rem" }}
+              >
+                {st.title.slice(0, 28)} ({st.completed_scenes}/{st.scene_count} • {st.state})
+              </button>
+            ))}
+          </div>
+        )}
+
+        {selectedStory && (
+          <div className="card" style={{ background: "#0b1122", padding: 14 }}>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <div>
+                <strong>{selectedStory.title}</strong>{" "}
+                <span className="muted" style={{ fontSize: "0.78rem" }}>
+                  ({selectedStory.visual_style} | {selectedStory.completed_scenes}/{selectedStory.scene_count} scenes ready | {selectedStory.total_generation_seconds}s GPU work)
+                </span>
+              </div>
+              <span className={`badge ${selectedStory.state === "COMPOSED_READY" ? "ok" : selectedStory.state.includes("PAUSED") ? "warn" : "pending"}`}>
+                {selectedStory.state}
+              </span>
+            </div>
+
+            {selectedStory.error_message && (
+              <div style={{ color: "var(--warn)", fontSize: "0.82rem", marginBottom: 10 }}>
+                Quota / Checkpoint Notice: {selectedStory.error_message}
+              </div>
+            )}
+
+            <div className="row" style={{ flexWrap: "wrap", marginBottom: 12 }}>
+              <button type="button" onClick={() => handleRunStory(selectedStory.id, 12)} disabled={storyBusy}>
+                Run / Resume Pending Scenes (Free HF)
+              </button>
+              <button type="button" className="secondary" onClick={() => handlePauseStory(selectedStory.id)}>
+                Pause
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => handleComposeStory(selectedStory.id)}
+                disabled={storyBusy || selectedStory.completed_scenes < 1}
+              >
+                Compose 9:16 Video ({selectedStory.completed_scenes} Ready Clips)
+              </button>
+              <a href={`${API_BASE}/api/stories/${selectedStory.id}/download/package_zip?download=true`} className="badge pending">
+                Download Multi-Scene Notebook ZIP
+              </a>
+            </div>
+
+            <div className="grid" style={{ marginBottom: 14 }}>
+              <div>
+                <label>Character Reference Bible</label>
+                <pre>{JSON.stringify(selectedStory.character_bible, null, 2)}</pre>
+                {selectedStory.consistency_sheet_path && (
+                  <div style={{ marginTop: 10 }}>
+                    <label>Character Consistency Comparison Sheet</label>
+                    <img
+                      src={`${API_BASE}/api/stories/${selectedStory.id}/download/consistency_sheet`}
+                      alt="Character consistency comparison"
+                      style={{ width: "100%", borderRadius: 8, border: "1px solid var(--border)" }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div>
+                {selectedStory.composed_video_path ? (
+                  <>
+                    <label>
+                      Final Story Preview (Native: {selectedStory.composed_meta?.native_neural_resolution || "480x832"} → Upscaled: {selectedStory.composed_meta?.upscaled_output_resolution || "1080x1920"})
+                    </label>
+                    <video
+                      key={selectedStory.composed_video_path}
+                      controls
+                      preload="metadata"
+                      style={{ width: "100%", maxHeight: 420, borderRadius: 8, background: "#000" }}
+                      src={`${API_BASE}/api/stories/${selectedStory.id}/download/composed_video`}
+                    />
+                    <div className="row" style={{ marginTop: 8 }}>
+                      <a href={`${API_BASE}/api/stories/${selectedStory.id}/download/composed_video?download=true`} className="badge ok">
+                        Download Final 9:16 MP4
+                      </a>
+                      {selectedStory.captions_srt_path && (
+                        <a href={`${API_BASE}/api/stories/${selectedStory.id}/download/captions?download=true`} className="badge pending">
+                          Download .SRT
+                        </a>
+                      )}
+                      <span className="badge ok">Max Freeze Pad: {selectedStory.composed_meta?.max_freeze_hold_seconds ?? 0}s</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <label>Checkpointed Production Logs</label>
+                    <pre>{(selectedStory.logs || []).join("\n")}</pre>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <label>Scene Checkpoints ({selectedStory.completed_scenes}/{selectedStory.scene_count})</label>
+            <div className="grid">
+              {selectedStory.scenes.map((sc) => (
+                <div key={sc.id} className="card" style={{ background: "#0e1528", padding: 10 }}>
+                  <div className="row" style={{ justifyContent: "space-between", marginBottom: 4 }}>
+                    <strong style={{ fontSize: "0.82rem" }}>Scene {sc.scene_index}: {sc.title}</strong>
+                    <span className={`badge ${sc.status === "CLIP_READY" ? "ok" : sc.status.includes("PAUSED") || sc.status.includes("REJECT") ? "warn" : "pending"}`}>
+                      {sc.status}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "0.74rem", color: "var(--muted)", marginBottom: 6 }}>
+                    <div><strong>Emotion/Action:</strong> {sc.emotion} / {sc.action_type} | <strong>Seed:</strong> {sc.seed}</div>
+                    <div><strong>Narration:</strong> {sc.narration_text}</div>
+                    {sc.video_width && <div><strong>Native Neural:</strong> {sc.video_width}×{sc.video_height} ({sc.video_duration_seconds}s) | diff={sc.quality_check?.motion_diff}</div>}
+                  </div>
+                  {sc.ref_image_path && (
+                    <img
+                      src={`${API_BASE}/api/stories/${selectedStory.id}/scenes/${sc.scene_index}/ref_image`}
+                      alt={`Scene ${sc.scene_index} keyframe`}
+                      style={{ width: "100%", maxWidth: 160, borderRadius: 6, marginBottom: 6 }}
+                    />
+                  )}
+                  <div className="row" style={{ flexWrap: "wrap" }}>
+                    <button type="button" className="secondary" style={{ fontSize: "0.72rem", padding: "4px 8px" }} onClick={() => handleRegenerateScene(selectedStory.id, sc.scene_index)} disabled={storyBusy}>
+                      Regenerate
+                    </button>
+                    <label style={{ fontSize: "0.7rem", cursor: "pointer", margin: 0 }}>
+                      Import MP4
+                      <input
+                        type="file"
+                        accept="video/mp4,video/*"
+                        style={{ display: "none" }}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleImportStorySceneClip(selectedStory.id, sc.scene_index, f);
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}

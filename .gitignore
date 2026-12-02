@@ -19,6 +19,8 @@ storage/db/*.sqlite*
 storage/jobs/
 storage/outputs/
 storage/logs/
+storage/free_workflow/
+storage/neural_benchmarks/
 models/weights/
 *.mp4
 *.wav

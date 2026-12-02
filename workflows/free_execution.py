@@ -365,8 +365,12 @@ class FreeExecutionManager:
                     raw_payload = line.split(":", 1)[1].strip()
                     if ev_type == "error":
                         lower = raw_payload.lower()
-                        if any(k in lower for k in ("quota", "exceeded", "rate", "sign in", "limit", "login")):
-                            raise QuotaPauseError(f"Space quota/auth limit reached: {raw_payload[:240]}")
+                        if raw_payload.strip() in ("null", "", "{}") or any(
+                            k in lower for k in ("quota", "exceeded", "rate", "sign in", "limit", "login")
+                        ):
+                            raise QuotaPauseError(
+                                f"ZeroGPU slot unavailable or daily free quota reached (payload={raw_payload[:160]})."
+                            )
                         raise RuntimeError(f"Gradio Space error: {raw_payload[:240]}")
                     if ev_type == "complete":
                         return json.loads(raw_payload)

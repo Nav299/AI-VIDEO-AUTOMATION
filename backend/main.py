@@ -21,8 +21,18 @@ from agents.story_brain import compute_story_fingerprint
 from analytics.service import AnalyticsService
 from backend.config import Settings, load_settings
 from backend.database import DatabaseManager
-from backend.db_models import AssetProvenance, FreeNeuralRun, ProductionJob, PublishRecord
+from backend.db_models import (
+    AssetProvenance,
+    CinematicSceneCheckpoint,
+    CinematicStoryProject,
+    FreeNeuralRun,
+    ProductionJob,
+    PublishRecord,
+)
 from backend.schemas import (
+    CinematicStoryComposeRequest,
+    CinematicStoryCreateRequest,
+    CinematicStoryRunRequest,
     FreeHFPauseToggleRequest,
     FreeNeuralComposeRequest,
     FreeNeuralRunCreateRequest,
@@ -48,6 +58,7 @@ from scheduler.daemon import AutonomousScheduler
 from workflows.cinematic_neural_pipeline import CinematicNeuralPipeline
 from workflows.free_execution import FreeExecutionManager
 from workflows.production_pipeline import ProductionWorkflowRunner
+from workflows.story_production_manager import StoryProductionManager
 
 
 def _serialize_job_summary(job: ProductionJob) -> JobSummaryResponse:
@@ -729,6 +740,175 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         if not path_str or not Path(path_str).exists():
             raise HTTPException(status_code=404, detail=f"Artifact '{artifact}' not yet generated.")
         return FileResponse(path_str, media_type=media_type, filename=dl_name if download else None)
+
+    # ---------------- Multi-Scene (30-60s) Zero-Cost Story Production ---------------- #
+
+    story_mgr = StoryProductionManager(settings)
+
+    @app.get("/api/stories")
+    def list_stories(db: Session = Depends(get_db)) -> Dict[str, Any]:
+        rows = (
+            db.query(CinematicStoryProject)
+            .order_by(CinematicStoryProject.created_at.desc())
+            .limit(20)
+            .all()
+        )
+        return {"count": len(rows), "stories": [story_mgr.serialize_project(r) for r in rows]}
+
+    @app.post("/api/stories")
+    def create_story(
+        payload: CinematicStoryCreateRequest, db: Session = Depends(get_db)
+    ) -> Dict[str, Any]:
+        try:
+            proj = story_mgr.create_project(
+                db=db,
+                mode=payload.mode,
+                visual_style=payload.visual_style,
+                provider=payload.provider,
+                aspect_ratio=payload.aspect_ratio,
+                scene_count=payload.scene_count,
+                user_prompt=payload.user_prompt,
+                base_seed=payload.base_seed,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return story_mgr.serialize_project(proj)
+
+    @app.get("/api/stories/{project_id}")
+    def get_story(project_id: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
+        proj = db.get(CinematicStoryProject, project_id)
+        if not proj:
+            raise HTTPException(status_code=404, detail="Story project not found.")
+        return story_mgr.serialize_project(proj)
+
+    @app.post("/api/stories/{project_id}/run")
+    @app.post("/api/stories/{project_id}/resume")
+    def run_or_resume_story(
+        project_id: str,
+        payload: CinematicStoryRunRequest = CinematicStoryRunRequest(),
+        db: Session = Depends(get_db),
+    ) -> Dict[str, Any]:
+        try:
+            proj = story_mgr.run_pending_scenes(
+                db=db,
+                project_id=project_id,
+                max_scenes_this_batch=payload.max_scenes_this_batch,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return story_mgr.serialize_project(proj)
+
+    @app.post("/api/stories/{project_id}/pause")
+    def pause_story(project_id: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
+        try:
+            proj = story_mgr.request_pause(db, project_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return story_mgr.serialize_project(proj)
+
+    @app.post("/api/stories/{project_id}/keyframes")
+    def generate_story_keyframes(project_id: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
+        try:
+            proj = story_mgr.generate_pending_keyframes(db, project_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return story_mgr.serialize_project(proj)
+
+    @app.post("/api/stories/{project_id}/scenes/{scene_index}/regenerate")
+    def regenerate_story_scene(
+        project_id: str, scene_index: int, db: Session = Depends(get_db)
+    ) -> Dict[str, Any]:
+        try:
+            proj = story_mgr.regenerate_scene(db, project_id, scene_index)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return story_mgr.serialize_project(proj)
+
+    @app.post("/api/stories/{project_id}/scenes/{scene_index}/import-clip")
+    async def import_story_scene_clip(
+        project_id: str, scene_index: int, request: Request, db: Session = Depends(get_db)
+    ) -> Dict[str, Any]:
+        try:
+            fname, raw = await _extract_uploaded_bytes(request, f"clip_scene_{scene_index:02d}.mp4")
+            proj = story_mgr.import_scene_clip(db, project_id, scene_index, fname, raw)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return story_mgr.serialize_project(proj)
+
+    @app.post("/api/stories/{project_id}/compose")
+    def compose_story_video(
+        project_id: str,
+        payload: CinematicStoryComposeRequest = CinematicStoryComposeRequest(),
+        db: Session = Depends(get_db),
+    ) -> Dict[str, Any]:
+        try:
+            proj = story_mgr.compose_story(
+                db=db,
+                project_id=project_id,
+                target_width=payload.target_width,
+                target_height=payload.target_height,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return story_mgr.serialize_project(proj)
+
+    @app.get("/api/stories/{project_id}/download/{artifact}")
+    def download_story_artifact(
+        project_id: str,
+        artifact: str,
+        download: bool = Query(default=False),
+        db: Session = Depends(get_db),
+    ):
+        proj = db.get(CinematicStoryProject, project_id)
+        if not proj:
+            raise HTTPException(status_code=404, detail="Story project not found.")
+        mapping = {
+            "composed_video": (proj.composed_video_path, "video/mp4", f"story_{project_id[:8]}_final.mp4"),
+            "consistency_sheet": (proj.consistency_sheet_path, "image/png", f"consistency_{project_id[:8]}.png"),
+            "thumbnail": (proj.thumbnail_path, "image/png", f"thumb_{project_id[:8]}.png"),
+            "package_zip": (proj.notebook_package_zip_path, "application/zip", f"story_package_{project_id[:8]}.zip"),
+            "captions": (proj.captions_srt_path, "text/plain", f"captions_{project_id[:8]}.srt"),
+            "narration": (proj.narration_wav_path, "audio/wav", f"narration_{project_id[:8]}.wav"),
+        }
+        if artifact not in mapping:
+            raise HTTPException(status_code=404, detail=f"Unknown artifact '{artifact}'.")
+        path_str, media_type, dl_name = mapping[artifact]
+        if not path_str or not Path(path_str).exists():
+            raise HTTPException(status_code=404, detail=f"Artifact '{artifact}' not ready.")
+        return FileResponse(path_str, media_type=media_type, filename=dl_name if download else None)
+
+    @app.get("/api/stories/{project_id}/scenes/{scene_index}/{kind}")
+    def get_story_scene_media(
+        project_id: str,
+        scene_index: int,
+        kind: str,
+        db: Session = Depends(get_db),
+    ):
+        sc = (
+            db.query(CinematicSceneCheckpoint)
+            .filter(
+                CinematicSceneCheckpoint.project_id == project_id,
+                CinematicSceneCheckpoint.scene_index == scene_index,
+            )
+            .first()
+        )
+        if not sc:
+            raise HTTPException(status_code=404, detail="Scene checkpoint not found.")
+        lookup = {
+            "ref_image": (sc.ref_image_path, "image/png"),
+            "last_frame": (sc.last_frame_path, "image/png"),
+            "video_clip": (sc.video_clip_path, "video/mp4"),
+        }
+        if kind not in lookup:
+            raise HTTPException(status_code=404, detail="Unknown scene media kind.")
+        p, mtype = lookup[kind]
+        if not p or not Path(p).exists():
+            raise HTTPException(status_code=404, detail=f"Scene {scene_index} {kind} not generated yet.")
+        return FileResponse(p, media_type=mtype)
 
     return app
 

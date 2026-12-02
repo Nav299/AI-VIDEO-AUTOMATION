@@ -187,3 +187,84 @@ class FreeNeuralRun(Base):
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+
+class CinematicStoryProject(Base):
+    """Multi-scene (30-60s) zero-cost neural story production project with pause/resume state."""
+
+    __tablename__ = "cinematic_story_projects"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    title: Mapped[str] = mapped_column(String(200), index=True)
+    mode: Mapped[str] = mapped_column(String(32), default="user_prompt")  # autonomous | user_prompt
+    premise: Mapped[str] = mapped_column(Text)
+    visual_style: Mapped[str] = mapped_column(String(64), default="anthropomorphic_animals")
+    provider: Mapped[str] = mapped_column(String(48), default="hf_public_space")
+    aspect_ratio: Mapped[str] = mapped_column(String(16), default="9:16")
+    target_duration_seconds: Mapped[int] = mapped_column(Integer, default=30)
+    scene_count: Mapped[int] = mapped_column(Integer, default=6)
+    base_seed: Mapped[int] = mapped_column(Integer, default=4200)
+    state: Mapped[str] = mapped_column(String(48), default="SCREENPLAY_READY", index=True)
+    pause_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    screenplay_json: Mapped[str] = mapped_column(Text, default="{}")
+    character_bible_json: Mapped[str] = mapped_column(Text, default="[]")
+    consistency_sheet_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    notebook_package_zip_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    composed_video_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    composed_video_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    composed_meta_json: Mapped[str] = mapped_column(Text, default="{}")
+    thumbnail_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    captions_srt_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    narration_wav_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    total_generation_seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    logs_json: Mapped[str] = mapped_column(Text, default="[]")
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+    scenes: Mapped[list["CinematicSceneCheckpoint"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+        order_by="CinematicSceneCheckpoint.scene_index",
+    )
+
+
+class CinematicSceneCheckpoint(Base):
+    """Persistent checkpoint for each individual neural scene clip in a 30-60s story."""
+
+    __tablename__ = "cinematic_scene_checkpoints"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(ForeignKey("cinematic_story_projects.id"), index=True)
+    scene_index: Mapped[int] = mapped_column(Integer, index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    target_duration_seconds: Mapped[float] = mapped_column(Float, default=5.0)
+    narration_text: Mapped[str] = mapped_column(Text)
+    emotion: Mapped[str] = mapped_column(String(64), default="curious")
+    action_type: Mapped[str] = mapped_column(String(64), default="walk")
+    camera_motion: Mapped[str] = mapped_column(String(120), default="slow push-in")
+    lighting: Mapped[str] = mapped_column(String(160), default="warm golden forest light")
+    t2i_prompt: Mapped[str] = mapped_column(Text)
+    i2v_prompt: Mapped[str] = mapped_column(Text)
+    negative_prompt: Mapped[str] = mapped_column(Text)
+    seed: Mapped[int] = mapped_column(Integer, default=4201)
+    conditioning_mode: Mapped[str] = mapped_column(String(48), default="anchor_t2i_plus_i2v")
+    ref_image_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    ref_image_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    last_frame_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    video_clip_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    video_clip_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    video_width: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    video_height: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    video_duration_seconds: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    video_fps: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
+    generation_time_seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    provider_used: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    model_t2i: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    model_i2v: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="PENDING", index=True)
+    quality_check_json: Mapped[str] = mapped_column(Text, default="{}")
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+
+    project: Mapped["CinematicStoryProject"] = relationship(back_populates="scenes")

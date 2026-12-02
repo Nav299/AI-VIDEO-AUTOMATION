@@ -89,6 +89,33 @@ class FreeHFPauseToggleRequest(BaseModel):
     reason: Optional[str] = None
 
 
+class CinematicStoryCreateRequest(BaseModel):
+    mode: Literal["autonomous", "user_prompt"] = "user_prompt"
+    visual_style: Literal[
+        "anthropomorphic_animals",
+        "photorealistic_animals",
+        "photorealistic_humans",
+        "cinematic_3d_cartoon",
+    ] = "anthropomorphic_animals"
+    provider: Literal["hf_public_space", "kaggle_free_notebook", "colab_free_notebook"] = "hf_public_space"
+    aspect_ratio: Literal["9:16", "16:9"] = "9:16"
+    scene_count: int = Field(default=6, ge=6, le=12)
+    user_prompt: Optional[str] = (
+        "A realistic baby monkey wearing a simple cream cloth shirt discovers a frightened lion cub "
+        "in a sunlit forest, comforts him warmly, walks together, and celebrates peacefully."
+    )
+    base_seed: int = Field(default=4200, ge=1, le=2147483000)
+
+
+class CinematicStoryRunRequest(BaseModel):
+    max_scenes_this_batch: int = Field(default=12, ge=1, le=12)
+
+
+class CinematicStoryComposeRequest(BaseModel):
+    target_width: int = Field(default=1080, ge=480, le=1920)
+    target_height: int = Field(default=1920, ge=480, le=1920)
+
+
 class JobApprovalRequest(BaseModel):
     reviewer: str = Field(default="studio_operator", min_length=1, max_length=120)
     notes: str = Field(default="", max_length=500)

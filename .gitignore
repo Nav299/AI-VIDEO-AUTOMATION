@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env*.local
+
+# Storage, runtime artifacts, DBs, generated media
+storage/db/*.db
+storage/db/*.sqlite*
+storage/jobs/
+storage/outputs/
+storage/logs/
+models/weights/
+*.mp4
+*.wav
+*.mp3
+*.png
+*.jpg
+*.webp
+*.safetensors
+*.onnx
+*.bin
+*.pt
+
+# Secrets & Credentials - NEVER COMMIT
+.env
+.env.local
+.env.production
+*.pem
+*.key
+client_secret*.json
+credentials*.json
+token*.json
+oauth*.json

@@ -1,0 +1,121 @@
+"""SQLAlchemy ORM models for production jobs, provenance, publishing, and analytics."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.database import Base
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+class ProductionJob(Base):
+    """Persistent record of an animated children's story production job."""
+
+    __tablename__ = "production_jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    title: Mapped[str] = mapped_column(String(200), default="Untitled Story")
+    mode: Mapped[str] = mapped_column(String(32), default="autonomous")  # autonomous | user_prompt
+    language: Mapped[str] = mapped_column(String(10), default="en")  # en | te | hi
+    target_format: Mapped[str] = mapped_column(String(32), default="youtube_short")
+    user_prompt: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    state: Mapped[str] = mapped_column(String(32), default="CREATED", index=True)
+    state_history_json: Mapped[str] = mapped_column(Text, default="[]")
+
+    story_plan_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    safety_report_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    render_manifest_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    output_video_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    thumbnail_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    content_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    rendering_mode: Mapped[str] = mapped_column(
+        String(64), default="layered_2d_motion_fallback"
+    )
+
+    approval_status: Mapped[str] = mapped_column(String(32), default="pending")
+    approved_by: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    approval_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
+    )
+
+    provenance_items: Mapped[list["AssetProvenance"]] = relationship(
+        back_populates="job", cascade="all, delete-orphan"
+    )
+    publish_records: Mapped[list["PublishRecord"]] = relationship(
+        back_populates="job", cascade="all, delete-orphan"
+    )
+
+
+class AssetProvenance(Base):
+    """Tracks provenance, model origin, and licensing for every generated asset."""
+
+    __tablename__ = "asset_provenance"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    job_id: Mapped[str] = mapped_column(ForeignKey("production_jobs.id"), index=True)
+    asset_type: Mapped[str] = mapped_column(String(32))
+    file_path: Mapped[str] = mapped_column(Text)
+    sha256: Mapped[str] = mapped_column(String(64))
+    provider_name: Mapped[str] = mapped_column(String(100))
+    model_id: Mapped[str] = mapped_column(String(120))
+    license_name: Mapped[str] = mapped_column(String(120))
+    commercial_use_allowed: Mapped[bool] = mapped_column(Boolean, default=True)
+    attribution_required: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    job: Mapped["ProductionJob"] = relationship(back_populates="provenance_items")
+
+
+class PublishRecord(Base):
+    """Tracks publishing attempts, safety blocks, deduplication hashes, and API IDs."""
+
+    __tablename__ = "publish_records"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    job_id: Mapped[str] = mapped_column(ForeignKey("production_jobs.id"), index=True)
+    platform: Mapped[str] = mapped_column(String(32), index=True)
+    format_type: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(32), index=True)
+    content_hash: Mapped[str] = mapped_column(String(64), index=True)
+    external_post_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    made_for_kids: Mapped[bool] = mapped_column(Boolean, default=True)
+    synthetic_media_disclosed: Mapped[bool] = mapped_column(Boolean, default=True)
+    metadata_json: Mapped[str] = mapped_column(Text, default="{}")
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    job: Mapped["ProductionJob"] = relationship(back_populates="publish_records")
+
+
+class AnalyticsEvent(Base):
+    """Records production timings, estimated costs, and system events."""
+
+    __tablename__ = "analytics_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    job_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
+    event_type: Mapped[str] = mapped_column(String(64), index=True)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    duration_seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    details_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

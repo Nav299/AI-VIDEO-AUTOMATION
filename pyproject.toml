@@ -1,0 +1,18 @@
+[project]
+name = "nexus-ai-studio"
+version = "0.1.0"
+description = "Private, independent AI-powered autonomous animated children's story creation and publishing studio."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "pydantic>=2.9.0",
+    "sqlalchemy>=2.0.35",
+    "httpx>=0.27.0",
+    "pillow>=10.4.0",
+    "numpy>=1.26.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

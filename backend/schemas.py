@@ -46,6 +46,16 @@ class Scene3DTestRequest(BaseModel):
     render_quality: Literal["draft_540x960", "hd_720x1280"] = "draft_540x960"
 
 
+class NeuralBenchmarkPlanRequest(BaseModel):
+    visual_style: str = "anthropomorphic_animals"
+    premise: str = (
+        "A small realistic baby monkey wearing a simple shirt discovers a frightened lion cub "
+        "near a forest path. The monkey approaches gently and comforts the cub."
+    )
+    scene_count: int = Field(default=1, ge=1, le=8)
+    aspect_ratio: Literal["9:16", "16:9"] = "9:16"
+
+
 class JobApprovalRequest(BaseModel):
     reviewer: str = Field(default="studio_operator", min_length=1, max_length=120)
     notes: str = Field(default="", max_length=500)

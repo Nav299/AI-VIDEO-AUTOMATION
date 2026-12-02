@@ -26,6 +26,7 @@ from backend.schemas import (
     JobCreateRequest,
     JobDetailResponse,
     JobSummaryResponse,
+    NeuralBenchmarkPlanRequest,
     PublishRequest,
     Scene3DTestRequest,
 )
@@ -34,12 +35,13 @@ from engines.blender_3d_engine import Blender3DProvider
 from engines.character_intelligence import RigCompatibilityError
 from engines.hardware_profiler import profile_hardware
 from engines.lipsync_engine import FICTIONAL_VOICE_PROFILES, PhonemeLipSyncEngine
-from engines.neural_adapters import get_all_provider_capabilities
+from engines.neural_adapters import get_all_provider_capabilities, get_free_gpu_and_min_cost_report
 from engines.software_3d_renderer import Software3DRasterizerEngine
 from engines.style_profiles import get_visual_style_profiles
 from models.registry import load_model_catalog
 from publishing.publishers import PublishingOrchestrator
 from scheduler.daemon import AutonomousScheduler
+from workflows.cinematic_neural_pipeline import CinematicNeuralPipeline
 from workflows.production_pipeline import ProductionWorkflowRunner
 
 
@@ -155,6 +157,44 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "capabilities": get_all_provider_capabilities(settings),
             "voices": FICTIONAL_VOICE_PROFILES,
         }
+
+    @app.get("/api/neural/research")
+    def neural_research() -> Dict[str, Any]:
+        return {
+            "models": load_model_catalog(),
+            "free_gpu_and_min_cost": get_free_gpu_and_min_cost_report(),
+            "providers": get_all_provider_capabilities(settings)["neural_adapters"],
+        }
+
+    @app.post("/api/neural/benchmark-plan")
+    def neural_benchmark_plan(payload: NeuralBenchmarkPlanRequest) -> Dict[str, Any]:
+        pipeline = CinematicNeuralPipeline(settings)
+        return pipeline.prepare_plan(
+            visual_style=payload.visual_style,
+            premise=payload.premise,
+            scene_count=payload.scene_count,
+            aspect_ratio=payload.aspect_ratio,
+        )
+
+    @app.post("/api/neural/benchmark-run")
+    def neural_benchmark_run(payload: NeuralBenchmarkPlanRequest) -> Dict[str, Any]:
+        pipeline = CinematicNeuralPipeline(settings)
+        plan = pipeline.prepare_plan(
+            visual_style=payload.visual_style,
+            premise=payload.premise,
+            scene_count=payload.scene_count,
+            aspect_ratio=payload.aspect_ratio,
+        )
+        if not plan["execution_available"]:
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "status": "BLOCKED",
+                    "reason": plan["blocker_reason"],
+                    "minimum_cost_alternatives": plan["free_gpu_and_min_cost"]["minimum_cost_alternatives"],
+                },
+            )
+        return plan
 
     @app.post("/api/scenes/3d-test")
     def run_3d_scene_test(payload: Scene3DTestRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:

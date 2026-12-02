@@ -89,13 +89,48 @@ interface AnalyticsSummary {
 interface VisualStyleProfile {
   id: string;
   label: string;
+  category?: string;
   available: boolean;
   rendering_engine: string;
+  recommended_models?: string;
+  gpu_requirements?: string;
+  estimated_cost_per_clip_usd?: number;
   is_real_3d: boolean;
   is_neural_video: boolean;
   estimated_seconds_per_10s_clip?: number | null;
   status: string;
   notes: string;
+}
+
+interface NeuralPlanResult {
+  execution_status: string;
+  execution_available: boolean;
+  blocker_reason?: string | null;
+  story_package: {
+    title: string;
+    visual_style: string;
+    continuity_anchor: string;
+    recommended_t2i_model: string;
+    recommended_i2v_model: string;
+    recommended_consistency_model: string;
+    shots: Array<{
+      scene_number: number;
+      title: string;
+      t2i_reference_prompt: string;
+      i2v_motion_prompt: string;
+      negative_prompt: string;
+      lighting: string;
+      camera_motion: string;
+    }>;
+  };
+  free_gpu_and_min_cost: {
+    minimum_cost_alternatives: Array<{
+      option: string;
+      stack: string;
+      estimated_cost_per_60s_story: string;
+      requires: string;
+    }>;
+  };
 }
 
 interface CharacterAssetItem {
@@ -177,6 +212,13 @@ export default function StudioDashboard() {
     "Hello Bobo! Do not feel sad, let us follow the sunlit forest trail home together!"
   );
   const [scene3dResult, setScene3dResult] = useState<Scene3DResult | null>(null);
+  const [neuralStyle, setNeuralStyle] = useState("anthropomorphic_animals");
+  const [neuralPremise, setNeuralPremise] = useState(
+    "A small realistic baby monkey wearing a simple shirt discovers a frightened lion cub near a forest path. The monkey approaches gently and comforts the cub."
+  );
+  const [neuralScenes, setNeuralScenes] = useState(1);
+  const [neuralPlan, setNeuralPlan] = useState<NeuralPlanResult | null>(null);
+  const [neuralBusy, setNeuralBusy] = useState(false);
 
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
@@ -309,6 +351,35 @@ export default function StudioDashboard() {
     }
   }
 
+  async function handlePlanNeuralBenchmark(e: React.FormEvent) {
+    e.preventDefault();
+    setNeuralBusy(true);
+    setErrorMsg("");
+    try {
+      const res = await fetch(`${API_BASE}/api/neural/benchmark-plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          visual_style: neuralStyle,
+          premise: neuralPremise,
+          scene_count: neuralScenes,
+          aspect_ratio: "9:16",
+        }),
+      });
+      const data: NeuralPlanResult = await res.json();
+      setNeuralPlan(data);
+      setStatusMsg(
+        data.execution_available
+          ? "Neural benchmark prompts & provider ready."
+          : `Neural benchmark prompts prepared — execution status: ${data.execution_status}`
+      );
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setNeuralBusy(false);
+    }
+  }
+
   async function approveJob(jobId: string) {
     const res = await fetch(`${API_BASE}/api/jobs/${jobId}/approve`, {
       method: "POST",
@@ -384,6 +455,89 @@ export default function StudioDashboard() {
           <strong>Error:</strong> {errorMsg}
         </div>
       )}
+
+      <section className="card" style={{ marginBottom: 20, borderColor: "var(--accent-2)" }}>
+        <h2>Cinematic Generative AI Video Studio (Primary Target)</h2>
+        <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: "0.86rem" }}>
+          Genuine AI video generation (FLUX.1-schnell + Wan 2.2 + VACE). Unavailable neural providers are strictly marked BLOCKED on non-CUDA hardware.
+        </p>
+
+        <div className="grid" style={{ marginBottom: 14 }}>
+          {styles
+            .filter((s) => s.category === "cinematic_generative_ai" || s.id === "2d_layered_animation")
+            .map((s) => (
+              <div key={s.id} className="card" style={{ background: "#0e1528", padding: 12 }}>
+                <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
+                  <strong style={{ fontSize: "0.88rem" }}>{s.label}</strong>
+                  <span className={`badge ${s.available ? "ok" : "err"}`}>
+                    {s.available ? (s.is_neural_video ? "READY" : "FALLBACK READY") : "BLOCKED"}
+                  </span>
+                </div>
+                <div style={{ fontSize: "0.78rem", color: "var(--muted)", lineHeight: 1.5 }}>
+                  <div><strong>Models:</strong> {s.recommended_models || s.rendering_engine}</div>
+                  <div><strong>GPU Req:</strong> {s.gpu_requirements}</div>
+                  <div><strong>Est. Cost/Clip:</strong> ${Number(s.estimated_cost_per_clip_usd || 0).toFixed(2)}</div>
+                </div>
+              </div>
+            ))}
+        </div>
+
+        <form onSubmit={handlePlanNeuralBenchmark}>
+          <div className="row">
+            <div style={{ flex: 2 }}>
+              <label htmlFor="neural-style">Cinematic AI Style</label>
+              <select id="neural-style" value={neuralStyle} onChange={(e) => setNeuralStyle(e.target.value)}>
+                <option value="anthropomorphic_animals">Anthropomorphic Animals (Clothed, Human Activities)</option>
+                <option value="photorealistic_animals">Photorealistic Animals &amp; Rescue Stories</option>
+                <option value="photorealistic_humans">Photorealistic Fictional Humans</option>
+                <option value="cinematic_3d_cartoon">Cinematic 3D Cartoon Characters</option>
+              </select>
+            </div>
+            <div style={{ flex: 1 }}>
+              <label htmlFor="neural-scenes">Connected Scenes</label>
+              <select id="neural-scenes" value={neuralScenes} onChange={(e) => setNeuralScenes(Number(e.target.value))}>
+                <option value={1}>1 Benchmark Clip (5-10s)</option>
+                <option value={4}>4 Connected Story Scenes</option>
+              </select>
+            </div>
+          </div>
+          <label htmlFor="neural-premise">Cinematic Scene / Story Premise</label>
+          <textarea
+            id="neural-premise"
+            rows={2}
+            value={neuralPremise}
+            onChange={(e) => setNeuralPremise(e.target.value)}
+          />
+          <button type="submit" disabled={neuralBusy}>
+            {neuralBusy ? "Building Prompts..." : "Generate Cinematic Prompts & Check Neural Provider"}
+          </button>
+        </form>
+
+        {neuralPlan && (
+          <div style={{ marginTop: 14 }}>
+            <div style={{ marginBottom: 8 }}>
+              <span className={`badge ${neuralPlan.execution_available ? "ok" : "err"}`}>
+                Neural Execution: {neuralPlan.execution_status}
+              </span>
+              {neuralPlan.blocker_reason && (
+                <span style={{ marginLeft: 10, fontSize: "0.84rem", color: "var(--warn)" }}>
+                  {neuralPlan.blocker_reason}
+                </span>
+              )}
+            </div>
+            <div className="grid">
+              <div>
+                <label>T2I Reference Image &amp; I2V Motion Prompts</label>
+                <pre>{JSON.stringify(neuralPlan.story_package.shots, null, 2)}</pre>
+              </div>
+              <div>
+                <label>Minimum-Cost Approved GPU Alternatives</label>
+                <pre>{JSON.stringify(neuralPlan.free_gpu_and_min_cost.minimum_cost_alternatives, null, 2)}</pre>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
 
       <section className="grid">
         <div className="card">
@@ -501,7 +655,7 @@ export default function StudioDashboard() {
                   <span className={`badge ${na.available ? "ok" : "warn"}`} style={{ marginRight: 6 }}>
                     {na.available ? "READY" : "BLOCKED"}
                   </span>
-                  <strong>{na.provider}</strong> ({na.workflows.join(", ")}): {na.reason}
+                  <strong>{na.provider}</strong> ({(na.workflows || []).join(", ")}): {na.reason}
                 </div>
               ))}
             </div>

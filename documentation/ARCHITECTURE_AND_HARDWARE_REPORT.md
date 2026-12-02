@@ -24,4 +24,11 @@ Because this workstation has no NVIDIA CUDA GPU and ~21–22 GB free disk space:
   - `MusicGen` weights (`CC-BY-NC 4.0`) — blocked; replaced by procedural audio / `ACE-Step 1.5`.
   - `IP-Adapter-FaceID` (`InsightFace` non-commercial weight restriction) — blocked; use CLIP-only IP-Adapter.
   - `Edge-TTS` (violates Microsoft online service ToS for commercial production) — excluded.
-  - `Piper TTS` voice models — GPL-3.0 code; per-voice license must be verified before commercial release.
+  - `Piper TTS` voice models — GPL-3.0 code; `en_US-ljspeech-medium` verified **Public Domain** via `MODEL_CARD` (non-commercial Blizzard-derived `lessac`/`amy` avoided).
+
+## 4. Phase 3 — Multi-Style 3D, Character Intelligence & Lip-Sync
+
+- **Blender Audit:** Not installed on this workstation (`~350 MB` download / `~1.1 GB` unpacked requires authorization on `~21 GB` free disk). `Blender3DProvider` detects availability, notes mobile AMD Vega iGPU limitations (`Cycles CPU` recommended over headless `Eevee`), and emits complete reproducible `blender_scene.py` scripts.
+- **Active Local 3D Engine:** `Software3DRasterizerEngine` (`engines/software_3d_renderer.py`, CPU-native perspective 3D triangle mesh rasterizer using NumPy + Pillow + FFmpeg) renders articulated 3D Clover the Rabbit & Bobo the Baby Elephant, forest trees, directional lighting, cast shadows, camera dolly/orbit, 10-emotion controls, and Piper IPA phoneme-energy lip-sync (`engines/lipsync_engine.py`).
+- **Measured 3D Benchmark (`540 × 960`, 24 fps):** `6.223s` clip (`149` frames, `79` phonemes) rendered in `105.16s` (`Peak RAM: 5.89 MB`, `509,484` bytes H.264/AAC MP4). Because CPU software rasterization runs at ~16.9× real-time (~17 min for 60s), full 60s 1080×1920 3D production is deferred until Blender/GPU rendering is authorized; the 2D layered animation engine remains the fast local 60s Short production path.
+- **Explicitly Blocked / Unverified Styles:** `realistic_3d_animals`, `realistic_fictional_humans` (MakeHuman CC0 slot), and `neural_ai_video` (`ComfyUI` / `FLUX` / `Wan` / `LTX-Video`) are strictly marked unavailable/unverified until Blender, licensed external rigs, and a CUDA GPU are provisioned.

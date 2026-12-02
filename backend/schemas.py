@@ -21,6 +21,29 @@ class JobCreateRequest(BaseModel):
     user_prompt: Optional[str] = Field(default=None, max_length=1500)
     auto_run: bool = False
     allow_duplicate: bool = False
+    visual_style: str = "2d_layered_animation"
+    render_quality: str = "standard_1080x1920"
+    character_ids: List[str] = Field(default_factory=list)
+    environment_id: str = "sunlit_forest_glade_env"
+    voice_id: str = "narrator_warm"
+
+
+class Scene3DTestRequest(BaseModel):
+    visual_style: str = "stylized_3d_software_rasterizer"
+    character_1_id: str = "clover_rabbit_3d"
+    character_2_id: str = "bobo_elephant_3d"
+    character_1_emotion_start: str = "curious"
+    character_1_emotion_end: str = "happy"
+    character_2_emotion_start: str = "sad"
+    character_2_emotion_end: str = "happy"
+    character_1_action: str = "walk"
+    character_2_action: str = "trunk_greet"
+    environment_id: str = "sunlit_forest_glade_env"
+    voice_id: str = "clover_rabbit"
+    dialogue_text: str = (
+        "Hello Bobo! Do not feel sad, I will help you follow the forest trail home!"
+    )
+    render_quality: Literal["draft_540x960", "hd_720x1280"] = "draft_540x960"
 
 
 class JobApprovalRequest(BaseModel):
@@ -44,6 +67,8 @@ class JobSummaryResponse(BaseModel):
     user_prompt: Optional[str]
     state: str
     rendering_mode: str
+    visual_style: str = "2d_layered_animation"
+    render_quality: str = "standard_1080x1920"
     approval_status: str
     approved_by: Optional[str]
     output_video_path: Optional[str]

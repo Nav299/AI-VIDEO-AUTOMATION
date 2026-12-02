@@ -47,6 +47,8 @@ class DatabaseManager:
                 "captions_srt_path": "TEXT",
                 "story_fingerprint": "VARCHAR(64)",
                 "generation_logs_json": "TEXT DEFAULT '[]'",
+                "visual_style": "VARCHAR(64) DEFAULT '2d_layered_animation'",
+                "render_quality": "VARCHAR(32) DEFAULT 'draft_540x960'",
             }
             with self.engine.begin() as conn:
                 existing = {

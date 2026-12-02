@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,6 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from agents.character_library import CharacterLibraryService
+from agents.cinematic_director import CinematicDirectorAgent, DialogueCue
 from agents.story_brain import compute_story_fingerprint
 from analytics.service import AnalyticsService
 from backend.config import Settings, load_settings
@@ -24,9 +27,16 @@ from backend.schemas import (
     JobDetailResponse,
     JobSummaryResponse,
     PublishRequest,
+    Scene3DTestRequest,
 )
 from backend.state_machine import JobState, JobStateMachine
+from engines.blender_3d_engine import Blender3DProvider
+from engines.character_intelligence import RigCompatibilityError
 from engines.hardware_profiler import profile_hardware
+from engines.lipsync_engine import FICTIONAL_VOICE_PROFILES, PhonemeLipSyncEngine
+from engines.neural_adapters import get_all_provider_capabilities
+from engines.software_3d_renderer import Software3DRasterizerEngine
+from engines.style_profiles import get_visual_style_profiles
 from models.registry import load_model_catalog
 from publishing.publishers import PublishingOrchestrator
 from scheduler.daemon import AutonomousScheduler
@@ -43,6 +53,8 @@ def _serialize_job_summary(job: ProductionJob) -> JobSummaryResponse:
         user_prompt=job.user_prompt,
         state=job.state,
         rendering_mode=job.rendering_mode,
+        visual_style=getattr(job, "visual_style", "2d_layered_animation"),
+        render_quality=getattr(job, "render_quality", "standard_1080x1920"),
         approval_status=job.approval_status,
         approved_by=job.approved_by,
         output_video_path=job.output_video_path,
@@ -127,6 +139,161 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     def security_status() -> Dict[str, Any]:
         return settings.security_status()
 
+    @app.get("/api/styles")
+    def list_visual_styles() -> Dict[str, Any]:
+        profiles = get_visual_style_profiles(settings)
+        return {"count": len(profiles), "styles": profiles}
+
+    @app.get("/api/characters")
+    def list_characters(db: Session = Depends(get_db)) -> Dict[str, Any]:
+        items = CharacterLibraryService.list_assets(db)
+        return {"count": len(items), "characters": items}
+
+    @app.get("/api/providers/capabilities")
+    def provider_capabilities() -> Dict[str, Any]:
+        return {
+            "capabilities": get_all_provider_capabilities(settings),
+            "voices": FICTIONAL_VOICE_PROFILES,
+        }
+
+    @app.post("/api/scenes/3d-test")
+    def run_3d_scene_test(payload: Scene3DTestRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
+        """Produce a real 5-10s 3D animated scene with lip-sync, emotions, camera motion & Blender script."""
+        if payload.visual_style in {
+            "realistic_3d_animals",
+            "realistic_fictional_humans",
+            "neural_ai_video",
+            "stylized_3d_blender",
+        }:
+            styles = {s["id"]: s for s in get_visual_style_profiles(settings)}
+            selected = styles.get(payload.visual_style)
+            if selected and not selected["available"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Style '{payload.visual_style}' unavailable: {selected['notes']}",
+                )
+
+        try:
+            instruction = CinematicDirectorAgent.build_and_validate_scene(
+                db=db,
+                scene_id=f"3d_test_{uuid.uuid4().hex[:8]}",
+                visual_style=payload.visual_style,
+                character_ids=[payload.character_1_id, payload.character_2_id],
+                character_emotions={
+                    payload.character_1_id: payload.character_1_emotion_start,
+                    payload.character_2_id: payload.character_2_emotion_start,
+                },
+                character_actions={
+                    payload.character_1_id: payload.character_1_action,
+                    payload.character_2_id: payload.character_2_action,
+                },
+                dialogue=[
+                    DialogueCue(
+                        speaker_id=payload.character_1_id,
+                        voice_profile=payload.voice_id,
+                        text=payload.dialogue_text,
+                        emotion=payload.character_1_emotion_end,
+                    )
+                ],
+                scene_environment=payload.environment_id,
+            )
+        except RigCompatibilityError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        test_id = instruction.scene_id
+        out_dir = settings.storage_dir / "scenes_3d" / test_id
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        # 1. Real Piper TTS dialogue + phoneme/viseme extraction
+        lipsync = PhonemeLipSyncEngine()
+        wav_path = out_dir / "dialogue.wav"
+        lip_data = lipsync.synthesize_dialogue_with_visemes(
+            text=payload.dialogue_text,
+            voice_profile=payload.voice_id,
+            output_wav=wav_path,
+            fps=24,
+        )
+        duration_s = max(5.5, float(lip_data["total_duration_s"]))
+        width, height = (720, 1280) if payload.render_quality == "hd_720x1280" else (540, 960)
+
+        # 2. Emit reproducible Blender bpy scene script
+        blender_script = out_dir / "blender_scene.py"
+        blender_out = out_dir / f"{test_id}_blender.mp4"
+        Blender3DProvider.write_reproducible_scene_script(
+            script_path=blender_script,
+            scene_spec={
+                "scene_id": test_id,
+                "total_frames": int(round(duration_s * 24)),
+                "instruction": instruction.model_dump(),
+            },
+            output_mp4=blender_out,
+            width=width,
+            height=height,
+        )
+
+        # 3. Render actual 3D MP4 using CPU-compatible Software3DRasterizerEngine
+        renderer = Software3DRasterizerEngine()
+        mp4_path = out_dir / f"{test_id}.mp4"
+        metrics = renderer.render_scene_clip(
+            output_mp4=mp4_path,
+            duration_s=duration_s,
+            viseme_frames=lip_data["viseme_frames"],
+            rabbit_emotion_a=payload.character_1_emotion_start,
+            rabbit_emotion_b=payload.character_1_emotion_end,
+            elephant_emotion_a=payload.character_2_emotion_start,
+            elephant_emotion_b=payload.character_2_emotion_end,
+            width=width,
+            height=height,
+            fps=24,
+            audio_wav=wav_path,
+        )
+
+        manifest = {
+            "test_id": test_id,
+            "instruction": instruction.model_dump(),
+            "lip_sync": {
+                "method": lip_data["lip_sync_method"],
+                "voice_profile": lip_data["voice_profile"],
+                "voice_license": lip_data["voice_license"],
+                "phoneme_count": lip_data["phoneme_count"],
+                "speech_duration_s": lip_data["speech_duration_s"],
+                "total_duration_s": duration_s,
+            },
+            "render_metrics": metrics,
+            "blender_script_path": str(blender_script),
+            "blender_status": Blender3DProvider().capability_status(),
+            "video_url": f"/api/scenes/3d-test/{test_id}/video",
+            "blender_script_url": f"/api/scenes/3d-test/{test_id}/blender-script",
+            "sample_frame_urls": [
+                f"/api/scenes/3d-test/{test_id}/frame/{Path(p).name}"
+                for p in metrics.get("sample_frames", [])
+            ],
+        }
+        (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        return manifest
+
+    @app.get("/api/scenes/3d-test/{test_id}/video")
+    def get_3d_test_video(test_id: str):
+        mp4 = settings.storage_dir / "scenes_3d" / test_id / f"{test_id}.mp4"
+        if not mp4.exists():
+            raise HTTPException(status_code=404, detail="3D test video not found.")
+        return FileResponse(mp4, media_type="video/mp4")
+
+    @app.get("/api/scenes/3d-test/{test_id}/frame/{frame_name}")
+    def get_3d_test_frame(test_id: str, frame_name: str):
+        safe_name = Path(frame_name).name
+        png = settings.storage_dir / "scenes_3d" / test_id / "3d_frames" / safe_name
+        if not png.exists():
+            raise HTTPException(status_code=404, detail="3D sample frame not found.")
+        return FileResponse(png, media_type="image/png")
+
+    @app.get("/api/scenes/3d-test/{test_id}/blender-script")
+    def get_3d_blender_script(test_id: str):
+        script = settings.storage_dir / "scenes_3d" / test_id / "blender_scene.py"
+        if not script.exists():
+            raise HTTPException(status_code=404, detail="Blender script not found.")
+        return FileResponse(script, media_type="text/plain", filename=f"{test_id}_blender_scene.py")
+
     @app.get("/api/jobs", response_model=List[JobSummaryResponse])
     def list_jobs(db: Session = Depends(get_db)) -> List[JobSummaryResponse]:
         jobs = db.query(ProductionJob).order_by(ProductionJob.created_at.desc()).all()
@@ -137,6 +304,16 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         if payload.mode == "user_prompt" and not (payload.user_prompt and payload.user_prompt.strip()):
             raise HTTPException(
                 status_code=422, detail="user_prompt is required when mode='user_prompt'."
+            )
+
+        styles_map = {s["id"]: s for s in get_visual_style_profiles(settings)}
+        chosen_style = styles_map.get(payload.visual_style)
+        if not chosen_style:
+            raise HTTPException(status_code=422, detail=f"Unknown visual_style '{payload.visual_style}'.")
+        if not chosen_style["available"]:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Visual style '{payload.visual_style}' is currently unavailable: {chosen_style['notes']}",
             )
 
         cleaned_prompt = payload.user_prompt.strip() if payload.user_prompt else None
@@ -168,7 +345,9 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             target_format=payload.target_format,
             user_prompt=cleaned_prompt,
             story_fingerprint=fingerprint,
-            rendering_mode="procedural_layered_2d_animation",
+            visual_style=payload.visual_style,
+            render_quality=payload.render_quality,
+            rendering_mode=chosen_style["rendering_engine"],
         )
         db.add(job)
         db.flush()

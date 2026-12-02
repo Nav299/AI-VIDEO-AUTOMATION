@@ -34,6 +34,8 @@ interface JobDetail {
   user_prompt?: string | null;
   state: string;
   rendering_mode: string;
+  visual_style?: string;
+  render_quality?: string;
   approval_status: string;
   approved_by?: string | null;
   output_video_path?: string | null;
@@ -53,6 +55,7 @@ interface HardwareInfo {
   os: string;
   cpu_name: string;
   ram_total_gb: number;
+  ram_available_gb: number;
   gpu_name: string;
   cuda_available: boolean;
   disk_free_gb: number;
@@ -83,39 +86,121 @@ interface AnalyticsSummary {
   };
 }
 
+interface VisualStyleProfile {
+  id: string;
+  label: string;
+  available: boolean;
+  rendering_engine: string;
+  is_real_3d: boolean;
+  is_neural_video: boolean;
+  estimated_seconds_per_10s_clip?: number | null;
+  status: string;
+  notes: string;
+}
+
+interface CharacterAssetItem {
+  character_key: string;
+  name: string;
+  category: string;
+  species: string;
+  rig_type: string;
+  animation_capabilities: string[];
+  facial_controls: string[];
+  available_emotions: string[];
+  commercial_use_license: string;
+  is_verified_ready: boolean;
+}
+
+interface ProviderCapsResponse {
+  capabilities: {
+    local_engines: Record<string, { available: boolean; provider: string; reason?: string | null; model?: string }>;
+    neural_adapters: Array<{ provider: string; available: boolean; workflows: string[]; reason?: string | null }>;
+  };
+  voices: Record<string, { label: string; length_scale: number; pitch_semitones: number }>;
+}
+
+interface Scene3DResult {
+  test_id: string;
+  video_url: string;
+  blender_script_url: string;
+  sample_frame_urls: string[];
+  lip_sync: { method: string; voice_profile: string; phoneme_count: number; total_duration_s: number };
+  render_metrics: {
+    rendering_engine: string;
+    width: number;
+    height: number;
+    fps: number;
+    total_frames: number;
+    duration_seconds: number;
+    render_time_seconds: number;
+    peak_memory_mb: number;
+    output_size_bytes: number;
+  };
+  blender_status: { available: boolean; blocker_reason?: string | null };
+}
+
+const EMOTIONS = [
+  "happy", "sad", "fearful", "surprised", "excited", "curious", "angry", "calm", "crying", "laughing",
+];
+
 export default function StudioDashboard() {
   const [hardware, setHardware] = useState<HardwareInfo | null>(null);
   const [security, setSecurity] = useState<SecurityStatus | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [jobs, setJobs] = useState<JobDetail[]>([]);
   const [selectedJob, setSelectedJob] = useState<JobDetail | null>(null);
+  const [styles, setStyles] = useState<VisualStyleProfile[]>([]);
+  const [characters, setCharacters] = useState<CharacterAssetItem[]>([]);
+  const [caps, setCaps] = useState<ProviderCapsResponse | null>(null);
 
   const [mode, setMode] = useState<"autonomous" | "user_prompt">("user_prompt");
   const [language, setLanguage] = useState<"en" | "te" | "hi">("en");
   const [targetFormat, setTargetFormat] = useState<
     "youtube_short" | "youtube_long" | "instagram_reel" | "facebook_reel"
   >("youtube_short");
+  const [visualStyle, setVisualStyle] = useState("2d_layered_animation");
+  const [renderQuality, setRenderQuality] = useState("standard_1080x1920");
   const [userPrompt, setUserPrompt] = useState("The Little Rabbit and the Lost Elephant");
   const [allowDuplicate, setAllowDuplicate] = useState(false);
+
+  // 3D Scene Studio state
+  const [char1, setChar1] = useState("clover_rabbit_3d");
+  const [char2, setChar2] = useState("bobo_elephant_3d");
+  const [emo1Start, setEmo1Start] = useState("curious");
+  const [emo1End, setEmo1End] = useState("happy");
+  const [emo2Start, setEmo2Start] = useState("sad");
+  const [emo2End, setEmo2End] = useState("happy");
+  const [envId, setEnvId] = useState("sunlit_forest_glade_env");
+  const [voiceId, setVoiceId] = useState("clover_rabbit");
+  const [quality3d, setQuality3d] = useState<"draft_540x960" | "hd_720x1280">("draft_540x960");
+  const [dialogue3d, setDialogue3d] = useState(
+    "Hello Bobo! Do not feel sad, let us follow the sunlit forest trail home together!"
+  );
+  const [scene3dResult, setScene3dResult] = useState<Scene3DResult | null>(null);
+
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  const [busy3d, setBusy3d] = useState(false);
 
   const refreshAll = useCallback(async () => {
     try {
-      const [hwRes, secRes, anaRes, jobsRes] = await Promise.all([
+      const [hwRes, secRes, anaRes, jobsRes, styRes, chRes, capRes] = await Promise.all([
         fetch(`${API_BASE}/api/system/hardware`),
         fetch(`${API_BASE}/api/security/status`),
         fetch(`${API_BASE}/api/analytics/summary`),
         fetch(`${API_BASE}/api/jobs`),
+        fetch(`${API_BASE}/api/styles`),
+        fetch(`${API_BASE}/api/characters`),
+        fetch(`${API_BASE}/api/providers/capabilities`),
       ]);
       if (hwRes.ok) setHardware(await hwRes.json());
       if (secRes.ok) setSecurity(await secRes.json());
       if (anaRes.ok) setAnalytics(await anaRes.json());
-      if (jobsRes.ok) {
-        const list: JobDetail[] = await jobsRes.json();
-        setJobs(list);
-      }
+      if (jobsRes.ok) setJobs(await jobsRes.json());
+      if (styRes.ok) setStyles((await styRes.json()).styles || []);
+      if (chRes.ok) setCharacters((await chRes.json()).characters || []);
+      if (capRes.ok) setCaps(await capRes.json());
       setErrorMsg("");
     } catch {
       setErrorMsg("Backend API not reachable on http://127.0.0.1:8000. Start FastAPI first.");
@@ -126,11 +211,15 @@ export default function StudioDashboard() {
     refreshAll();
   }, [refreshAll]);
 
+  const selectedStyleObj = styles.find((s) => s.id === visualStyle);
+  const estTimeText =
+    selectedStyleObj?.estimated_seconds_per_10s_clip != null
+      ? `~${Math.round(selectedStyleObj.estimated_seconds_per_10s_clip * 6)}s for 60s output`
+      : "Unavailable on current hardware/assets";
+
   async function inspectJob(jobId: string) {
     const res = await fetch(`${API_BASE}/api/jobs/${jobId}`);
-    if (res.ok) {
-      setSelectedJob(await res.json());
-    }
+    if (res.ok) setSelectedJob(await res.json());
   }
 
   async function handleCreateAndRun(e: React.FormEvent) {
@@ -149,6 +238,11 @@ export default function StudioDashboard() {
           user_prompt: mode === "user_prompt" ? userPrompt : null,
           auto_run: false,
           allow_duplicate: allowDuplicate,
+          visual_style: visualStyle,
+          render_quality: renderQuality,
+          character_ids: [char1, char2],
+          environment_id: envId,
+          voice_id: voiceId,
         }),
       });
       const created = await createRes.json();
@@ -157,29 +251,61 @@ export default function StudioDashboard() {
         setStatusMsg("");
         return;
       }
-
       setSelectedJob(created);
-      setStatusMsg(
-        `Step 2/2: Running story brain, Piper TTS narration, 2D layered animation & FFmpeg render for job ${created.id.slice(0, 8)}...`
-      );
-
-      const runRes = await fetch(`${API_BASE}/api/jobs/${created.id}/run`, {
-        method: "POST",
-      });
+      setStatusMsg(`Step 2/2: Executing production pipeline for job ${created.id.slice(0, 8)}...`);
+      const runRes = await fetch(`${API_BASE}/api/jobs/${created.id}/run`, { method: "POST" });
       const completed = await runRes.json();
       if (!runRes.ok) {
         setErrorMsg(completed.detail || "Pipeline execution failed.");
       } else {
         setSelectedJob(completed);
-        setStatusMsg(
-          `Job ${completed.id.slice(0, 8)} completed in state: ${completed.state} (${completed.rendering_mode})`
-        );
+        setStatusMsg(`Job ${completed.id.slice(0, 8)} completed: ${completed.state} (${completed.rendering_mode})`);
       }
       await refreshAll();
     } catch (err) {
       setErrorMsg(String(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleRun3DTest(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy3d(true);
+    setErrorMsg("");
+    setStatusMsg("Rendering genuine 3D articulated scene + Piper phoneme lip-sync...");
+    try {
+      const res = await fetch(`${API_BASE}/api/scenes/3d-test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          visual_style: "stylized_3d_software_rasterizer",
+          character_1_id: char1,
+          character_2_id: char2,
+          character_1_emotion_start: emo1Start,
+          character_1_emotion_end: emo1End,
+          character_2_emotion_start: emo2Start,
+          character_2_emotion_end: emo2End,
+          environment_id: envId,
+          voice_id: voiceId,
+          dialogue_text: dialogue3d,
+          render_quality: quality3d,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.detail || "3D test render failed.");
+        setStatusMsg("");
+      } else {
+        setScene3dResult(data);
+        setStatusMsg(
+          `3D Scene ${data.test_id} rendered (${data.render_metrics.width}x${data.render_metrics.height}, ${data.render_metrics.duration_seconds}s in ${data.render_metrics.render_time_seconds}s).`
+        );
+      }
+    } catch (err) {
+      setErrorMsg(String(err));
+    } finally {
+      setBusy3d(false);
     }
   }
 
@@ -193,8 +319,6 @@ export default function StudioDashboard() {
     if (res.ok) {
       setSelectedJob(data);
       setStatusMsg(`Job ${jobId.slice(0, 8)} approved.`);
-    } else {
-      setErrorMsg(data.detail || "Approval failed.");
     }
     await refreshAll();
   }
@@ -203,14 +327,12 @@ export default function StudioDashboard() {
     const res = await fetch(`${API_BASE}/api/jobs/${jobId}/reject`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reviewer: "studio_operator", notes: "Rejected via dashboard review" }),
+      body: JSON.stringify({ reviewer: "studio_operator", notes: "Rejected via dashboard" }),
     });
     const data = await res.json();
     if (res.ok) {
       setSelectedJob(data);
       setStatusMsg(`Job ${jobId.slice(0, 8)} rejected.`);
-    } else {
-      setErrorMsg(data.detail || "Rejection failed.");
     }
     await refreshAll();
   }
@@ -231,13 +353,16 @@ export default function StudioDashboard() {
     await refreshAll();
   }
 
+  const animalAndFantasyChars = characters.filter((c) => c.category !== "environment");
+  const envAssets = characters.filter((c) => c.category === "environment");
+
   return (
     <main className="container">
       <header className="header">
         <div>
-          <h1 style={{ margin: 0, fontSize: "1.6rem" }}>NEXUS AI Studio</h1>
+          <h1 style={{ margin: 0, fontSize: "1.6rem" }}>NEXUS AI Studio — Multi-Style 2D/3D Studio</h1>
           <p style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: "0.9rem" }}>
-            Autonomous Animated Children&apos;s Story Creation &amp; Compliant Publishing Control Center
+            Cinematic Children&apos;s Story Creation, Character Intelligence, 3D/2D Rendering &amp; Compliant Publishing
           </p>
         </div>
         <div className="row">
@@ -245,9 +370,7 @@ export default function StudioDashboard() {
           <span className="badge warn">
             Public Auto-Publish: {security?.auto_publish_enabled ? "ENABLED" : "DISABLED (Safe Default)"}
           </span>
-          <button className="secondary" onClick={refreshAll}>
-            Refresh
-          </button>
+          <button className="secondary" onClick={refreshAll}>Refresh</button>
         </div>
       </header>
 
@@ -264,8 +387,24 @@ export default function StudioDashboard() {
 
       <section className="grid">
         <div className="card">
-          <h2>New Story Production</h2>
+          <h2>Multi-Style Story Production</h2>
           <form onSubmit={handleCreateAndRun}>
+            <label htmlFor="visual-style">Visual Production Profile</label>
+            <select
+              id="visual-style"
+              value={visualStyle}
+              onChange={(e) => setVisualStyle(e.target.value)}
+            >
+              {styles.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label} — {s.available ? "READY" : "UNAVAILABLE"}
+                </option>
+              ))}
+            </select>
+            <div style={{ fontSize: "0.78rem", color: selectedStyleObj?.available ? "var(--ok)" : "var(--warn)", marginBottom: 10 }}>
+              Est. Time: {estTimeText} | {selectedStyleObj?.notes}
+            </div>
+
             <label htmlFor="story-mode">Story Mode</label>
             <select
               id="story-mode"
@@ -276,87 +415,103 @@ export default function StudioDashboard() {
               <option value="autonomous">Autonomous Topic Selection</option>
             </select>
 
-            <label htmlFor="story-lang">Language</label>
-            <select
-              id="story-lang"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as "en" | "te" | "hi")}
-            >
-              <option value="en">English (en) — Piper Public Domain TTS</option>
-              <option value="te">Telugu (te) — Interface Ready</option>
-              <option value="hi">Hindi (hi) — Interface Ready</option>
-            </select>
+            <div className="row">
+              <div style={{ flex: 1 }}>
+                <label htmlFor="story-lang">Language</label>
+                <select
+                  id="story-lang"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value as "en" | "te" | "hi")}
+                >
+                  <option value="en">English (Piper TTS)</option>
+                  <option value="te">Telugu (Interface)</option>
+                  <option value="hi">Hindi (Interface)</option>
+                </select>
+              </div>
+              <div style={{ flex: 1 }}>
+                <label htmlFor="story-format">Format</label>
+                <select
+                  id="story-format"
+                  value={targetFormat}
+                  onChange={(e) =>
+                    setTargetFormat(
+                      e.target.value as "youtube_short" | "youtube_long" | "instagram_reel" | "facebook_reel"
+                    )
+                  }
+                >
+                  <option value="youtube_short">YouTube Shorts</option>
+                  <option value="youtube_long">YouTube Long</option>
+                  <option value="instagram_reel">Instagram Reels</option>
+                  <option value="facebook_reel">Facebook Reels</option>
+                </select>
+              </div>
+            </div>
 
-            <label htmlFor="story-format">Target Format</label>
-            <select
-              id="story-format"
-              value={targetFormat}
-              onChange={(e) =>
-                setTargetFormat(
-                  e.target.value as
-                    | "youtube_short"
-                    | "youtube_long"
-                    | "instagram_reel"
-                    | "facebook_reel"
-                )
-              }
-            >
-              <option value="youtube_short">YouTube Shorts (1080×1920)</option>
-              <option value="youtube_long">YouTube Long-Form (1920×1080)</option>
-              <option value="instagram_reel">Instagram Reels (1080×1920)</option>
-              <option value="facebook_reel">Facebook Reels (1080×1920)</option>
+            <label htmlFor="render-quality">Render Quality</label>
+            <select id="render-quality" value={renderQuality} onChange={(e) => setRenderQuality(e.target.value)}>
+              <option value="standard_1080x1920">Standard 1080×1920 (24 fps)</option>
+              <option value="hd_720x1280">Fast 720×1280 (24 fps)</option>
+              <option value="draft_540x960">Draft 540×960 (24 fps)</option>
             </select>
 
             {mode === "user_prompt" && (
               <>
                 <label htmlFor="story-prompt">Story Title / Idea</label>
-                <textarea
-                  id="story-prompt"
-                  rows={3}
-                  value={userPrompt}
-                  onChange={(e) => setUserPrompt(e.target.value)}
-                />
-                <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+                <textarea id="story-prompt" rows={2} value={userPrompt} onChange={(e) => setUserPrompt(e.target.value)} />
+                <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                   <input
                     type="checkbox"
                     checked={allowDuplicate}
                     onChange={(e) => setAllowDuplicate(e.target.checked)}
                     style={{ width: "auto", margin: 0 }}
                   />
-                  Allow regenerating an existing prompt
+                  Allow regenerating existing prompt
                 </label>
               </>
             )}
 
-            <button type="submit" disabled={busy}>
-              {busy ? "Rendering Story Video..." : "Generate Story & Render Video"}
+            <button type="submit" disabled={busy || (selectedStyleObj ? !selectedStyleObj.available : false)}>
+              {busy ? "Rendering Story..." : "Generate Story & Render Video"}
             </button>
           </form>
         </div>
 
         <div className="card">
-          <h2>Hardware &amp; Pipeline Engine</h2>
-          {hardware ? (
-            <div style={{ fontSize: "0.86rem", lineHeight: 1.7 }}>
+          <h2>Resource Monitor &amp; Provider Capabilities</h2>
+          {hardware && (
+            <div style={{ fontSize: "0.84rem", lineHeight: 1.65, marginBottom: 10 }}>
               <div><strong>CPU:</strong> {hardware.cpu_name}</div>
-              <div><strong>RAM:</strong> {hardware.ram_total_gb} GB | <strong>Disk Free:</strong> {hardware.disk_free_gb} GB</div>
-              <div><strong>GPU:</strong> {hardware.gpu_name}</div>
-              <div><strong>CUDA:</strong> {hardware.cuda_available ? "Available" : "Not Available"} | <strong>FFmpeg:</strong> {hardware.ffmpeg_available ? "Ready" : "Missing"}</div>
-              <div style={{ marginTop: 8 }}>
-                <span className="badge warn">
-                  Visual: procedural_layered_2d_animation (Not Neural Video)
-                </span>
-              </div>
+              <div><strong>RAM:</strong> {hardware.ram_available_gb} GB free / {hardware.ram_total_gb} GB | <strong>Disk Free:</strong> {hardware.disk_free_gb} GB</div>
+              <div><strong>GPU:</strong> {hardware.gpu_name} | <strong>CUDA:</strong> {hardware.cuda_available ? "Yes" : "No"}</div>
             </div>
-          ) : (
-            <p style={{ color: "var(--muted)" }}>Loading hardware profile...</p>
+          )}
+          {caps && (
+            <div style={{ fontSize: "0.8rem" }}>
+              <div style={{ fontWeight: 600, marginBottom: 4 }}>Local &amp; Neural Engine Status:</div>
+              {Object.entries(caps.capabilities.local_engines).map(([k, v]) => (
+                <div key={k} style={{ marginBottom: 3 }}>
+                  <span className={`badge ${v.available ? "ok" : "err"}`} style={{ marginRight: 6 }}>
+                    {v.available ? "READY" : "UNAVAILABLE"}
+                  </span>
+                  <strong>{k}</strong>: {v.reason || v.provider}
+                </div>
+              ))}
+              {caps.capabilities.neural_adapters.map((na) => (
+                <div key={na.provider} style={{ marginBottom: 3 }}>
+                  <span className={`badge ${na.available ? "ok" : "warn"}`} style={{ marginRight: 6 }}>
+                    {na.available ? "READY" : "BLOCKED"}
+                  </span>
+                  <strong>{na.provider}</strong> ({na.workflows.join(", ")}): {na.reason}
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
         <div className="card">
           <h2>Compliance, Quota &amp; Cost</h2>
           {analytics && security ? (
-            <div style={{ fontSize: "0.86rem", lineHeight: 1.7 }}>
+            <div style={{ fontSize: "0.85rem", lineHeight: 1.7 }}>
               <div><strong>Total Jobs:</strong> {analytics.total_jobs}</div>
               <div><strong>Total API Spend:</strong> ${analytics.total_api_cost_usd.toFixed(4)}</div>
               <div><strong>Daily Quota Remaining:</strong> {analytics.publishing.remaining_daily_quota} / {analytics.publishing.daily_limit}</div>
@@ -365,9 +520,161 @@ export default function StudioDashboard() {
               <div><strong>Dry-Run Validations:</strong> {analytics.publishing.dry_run_validations_total}</div>
             </div>
           ) : (
-            <p style={{ color: "var(--muted)" }}>Loading metrics...</p>
+            <p style={{ color: "var(--muted)" }}>Loading studio metrics...</p>
           )}
         </div>
+      </section>
+
+      <section className="card" style={{ marginBottom: 20 }}>
+        <h2>3D Character Studio &amp; Real Lip-Sync Scene Test (Phase 3)</h2>
+        <form onSubmit={handleRun3DTest}>
+          <div className="grid">
+            <div>
+              <label htmlFor="char-1">Character 1 (Animal / Human)</label>
+              <select id="char-1" value={char1} onChange={(e) => setChar1(e.target.value)}>
+                {animalAndFantasyChars.map((c) => (
+                  <option key={c.character_key} value={c.character_key}>
+                    {c.name} [{c.category}/{c.rig_type}] {c.is_verified_ready ? "✓" : "(Unverified)"}
+                  </option>
+                ))}
+              </select>
+              <div className="row">
+                <div style={{ flex: 1 }}>
+                  <label>Start Emotion</label>
+                  <select value={emo1Start} onChange={(e) => setEmo1Start(e.target.value)}>
+                    {EMOTIONS.map((em) => <option key={em} value={em}>{em}</option>)}
+                  </select>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label>End Emotion</label>
+                  <select value={emo1End} onChange={(e) => setEmo1End(e.target.value)}>
+                    {EMOTIONS.map((em) => <option key={em} value={em}>{em}</option>)}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="char-2">Character 2 (Interacting)</label>
+              <select id="char-2" value={char2} onChange={(e) => setChar2(e.target.value)}>
+                {animalAndFantasyChars.map((c) => (
+                  <option key={c.character_key} value={c.character_key}>
+                    {c.name} [{c.category}/{c.rig_type}] {c.is_verified_ready ? "✓" : "(Unverified)"}
+                  </option>
+                ))}
+              </select>
+              <div className="row">
+                <div style={{ flex: 1 }}>
+                  <label>Start Emotion</label>
+                  <select value={emo2Start} onChange={(e) => setEmo2Start(e.target.value)}>
+                    {EMOTIONS.map((em) => <option key={em} value={em}>{em}</option>)}
+                  </select>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label>End Emotion</label>
+                  <select value={emo2End} onChange={(e) => setEmo2End(e.target.value)}>
+                    {EMOTIONS.map((em) => <option key={em} value={em}>{em}</option>)}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="env-select">3D Environment &amp; Voice</label>
+              <select id="env-select" value={envId} onChange={(e) => setEnvId(e.target.value)}>
+                {envAssets.map((env) => (
+                  <option key={env.character_key} value={env.character_key}>{env.name}</option>
+                ))}
+              </select>
+              <div className="row">
+                <div style={{ flex: 1 }}>
+                  <label>Character Voice</label>
+                  <select value={voiceId} onChange={(e) => setVoiceId(e.target.value)}>
+                    {caps && Object.entries(caps.voices).map(([k, v]) => (
+                      <option key={k} value={k}>{v.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label>3D Resolution</label>
+                  <select value={quality3d} onChange={(e) => setQuality3d(e.target.value as "draft_540x960" | "hd_720x1280")}>
+                    <option value="draft_540x960">540×960 Benchmark</option>
+                    <option value="hd_720x1280">720×1280 HD</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <label htmlFor="dialogue-3d">Character Dialogue (Synchronized with 3D Mouth Visemes)</label>
+          <input id="dialogue-3d" value={dialogue3d} onChange={(e) => setDialogue3d(e.target.value)} />
+
+          <button type="submit" disabled={busy3d}>
+            {busy3d ? "Rendering 3D Animation..." : "Render 3D Animated Scene Test"}
+          </button>
+        </form>
+
+        {scene3dResult && (
+          <div style={{ marginTop: 18 }}>
+            <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
+              <strong>
+                3D Result ({scene3dResult.render_metrics.rendering_engine}):{" "}
+                {scene3dResult.render_metrics.width}×{scene3dResult.render_metrics.height} |{" "}
+                {scene3dResult.render_metrics.duration_seconds}s rendered in{" "}
+                {scene3dResult.render_metrics.render_time_seconds}s | Peak RAM:{" "}
+                {scene3dResult.render_metrics.peak_memory_mb} MB
+              </strong>
+              <a href={`${API_BASE}${scene3dResult.blender_script_url}`} download>
+                <button className="secondary" type="button">Download Blender Script (.py)</button>
+              </a>
+            </div>
+            <div className="grid">
+              <div>
+                <label>3D Animated MP4 Playback (with Lip-Sync &amp; Cast Shadows)</label>
+                <video
+                  key={scene3dResult.test_id}
+                  controls
+                  style={{ width: "100%", maxHeight: 440, borderRadius: 8, background: "#000" }}
+                  src={`${API_BASE}${scene3dResult.video_url}`}
+                />
+              </div>
+              <div>
+                <label>Lip-Sync &amp; Blender Capability Telemetry</label>
+                <pre>{JSON.stringify({ lip_sync: scene3dResult.lip_sync, render_metrics: scene3dResult.render_metrics, blender_status: scene3dResult.blender_status }, null, 2)}</pre>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="card" style={{ marginBottom: 20 }}>
+        <h2>Intelligent Character &amp; Asset Registry</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Category / Rig</th>
+              <th>Verified Controls</th>
+              <th>License</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {characters.map((ch) => (
+              <tr key={ch.character_key}>
+                <td>{ch.name}</td>
+                <td>{ch.category} / {ch.rig_type}</td>
+                <td>{ch.facial_controls.length ? ch.facial_controls.join(", ") : "None verified"}</td>
+                <td>{ch.commercial_use_license}</td>
+                <td>
+                  <span className={`badge ${ch.is_verified_ready ? "ok" : "warn"}`}>
+                    {ch.is_verified_ready ? "VERIFIED READY" : "UNVERIFIED SLOT"}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
 
       <section className="card" style={{ marginBottom: 20 }}>
@@ -376,10 +683,10 @@ export default function StudioDashboard() {
           <thead>
             <tr>
               <th>Title</th>
+              <th>Style</th>
               <th>Lang</th>
-              <th>Format</th>
               <th>State</th>
-              <th>Engine Mode</th>
+              <th>Engine</th>
               <th>Approval</th>
               <th>Actions</th>
             </tr>
@@ -388,15 +695,13 @@ export default function StudioDashboard() {
             {jobs.map((job) => (
               <tr key={job.id}>
                 <td>{job.title}</td>
+                <td>{job.visual_style || "2d_layered_animation"}</td>
                 <td>{job.language.toUpperCase()}</td>
-                <td>{job.target_format}</td>
                 <td><span className="badge">{job.state}</span></td>
                 <td>{job.rendering_mode}</td>
                 <td>{job.approval_status}</td>
                 <td className="row">
-                  <button className="secondary" onClick={() => inspectJob(job.id)}>
-                    Inspect
-                  </button>
+                  <button className="secondary" onClick={() => inspectJob(job.id)}>Inspect</button>
                   {job.state === "READY_FOR_REVIEW" && (
                     <>
                       <button onClick={() => approveJob(job.id)}>Approve</button>
@@ -404,20 +709,11 @@ export default function StudioDashboard() {
                     </>
                   )}
                   {job.approval_status === "approved" && (
-                    <button className="secondary" onClick={() => dryRunPublish(job.id, "youtube")}>
-                      Dry-Run YT
-                    </button>
+                    <button className="secondary" onClick={() => dryRunPublish(job.id, "youtube")}>Dry-Run YT</button>
                   )}
                 </td>
               </tr>
             ))}
-            {jobs.length === 0 && (
-              <tr>
-                <td colSpan={7} style={{ color: "var(--muted)" }}>
-                  No production jobs yet. Submit a story above to run the full pipeline.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
       </section>
@@ -445,20 +741,14 @@ export default function StudioDashboard() {
             </div>
           </div>
 
-          {selectedJob.story_plan?.llm_blocker_reason && (
-            <div style={{ marginBottom: 12, color: "var(--warn)", fontSize: "0.84rem" }}>
-              <strong>Content Brain Mode:</strong> {selectedJob.story_plan.generation_mode} — {selectedJob.story_plan.llm_blocker_reason}
-            </div>
-          )}
-
           {selectedJob.output_video_path && (
             <div className="grid" style={{ marginBottom: 16 }}>
               <div>
-                <label>Rendered Video Playback (1080×1920)</label>
+                <label>Rendered Video Playback</label>
                 <video
                   key={selectedJob.id}
                   controls
-                  style={{ width: "100%", maxHeight: 480, borderRadius: 8, background: "#000" }}
+                  style={{ width: "100%", maxHeight: 440, borderRadius: 8, background: "#000" }}
                   src={`${API_BASE}/api/jobs/${selectedJob.id}/video`}
                 />
               </div>
@@ -468,40 +758,10 @@ export default function StudioDashboard() {
                   <img
                     alt="Story thumbnail"
                     src={`${API_BASE}/api/jobs/${selectedJob.id}/thumbnail`}
-                    style={{ width: "100%", maxHeight: 480, objectFit: "contain", borderRadius: 8 }}
+                    style={{ width: "100%", maxHeight: 440, objectFit: "contain", borderRadius: 8 }}
                   />
                 </div>
               )}
-            </div>
-          )}
-
-          {selectedJob.story_plan?.scenes && (
-            <div style={{ marginBottom: 16 }}>
-              <h3>8-Scene Storyboard ({selectedJob.story_plan.total_duration_seconds}s)</h3>
-              <table>
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Scene</th>
-                    <th>Duration</th>
-                    <th>Action / Expression</th>
-                    <th>Backdrop</th>
-                    <th>Narration</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selectedJob.story_plan.scenes.map((sc) => (
-                    <tr key={sc.scene_number}>
-                      <td>{sc.scene_number}</td>
-                      <td>{sc.title}</td>
-                      <td>{sc.duration_seconds}s</td>
-                      <td>{sc.character_action} / {sc.expression}</td>
-                      <td>{sc.forest_backdrop}</td>
-                      <td>{sc.narration_text}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           )}
 
@@ -511,8 +771,8 @@ export default function StudioDashboard() {
               <pre>{(selectedJob.generation_logs || []).join("\n") || "No logs yet."}</pre>
             </div>
             <div>
-              <h3>State Transitions &amp; Render Manifest</h3>
-              <pre>{JSON.stringify({ state_history: selectedJob.state_history, render_manifest: selectedJob.render_manifest }, null, 2)}</pre>
+              <h3>Render Manifest</h3>
+              <pre>{JSON.stringify(selectedJob.render_manifest, null, 2)}</pre>
             </div>
           </div>
         </section>

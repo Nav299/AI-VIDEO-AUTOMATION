@@ -46,6 +46,8 @@ class ProductionJob(Base):
     captions_srt_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     content_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     story_fingerprint: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    visual_style: Mapped[str] = mapped_column(String(64), default="2d_layered_animation")
+    render_quality: Mapped[str] = mapped_column(String(32), default="draft_540x960")
     rendering_mode: Mapped[str] = mapped_column(
         String(64), default="procedural_layered_2d_animation"
     )
@@ -123,4 +125,30 @@ class AnalyticsEvent(Base):
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     duration_seconds: Mapped[float] = mapped_column(Float, default=0.0)
     details_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class CharacterAsset(Base):
+    """Reusable database-backed character & environment asset registry."""
+
+    __tablename__ = "character_assets"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    character_key: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(32), index=True)  # animal | human | fantasy | environment
+    species: Mapped[str] = mapped_column(String(80))
+    visual_style: Mapped[str] = mapped_column(String(64))
+    appearance: Mapped[str] = mapped_column(Text)
+    model_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    rig_type: Mapped[str] = mapped_column(String(48))  # quadruped | biped_stylized | biped_human | avian | environment
+    animation_capabilities_json: Mapped[str] = mapped_column(Text, default="[]")
+    facial_controls_json: Mapped[str] = mapped_column(Text, default="[]")
+    available_emotions_json: Mapped[str] = mapped_column(Text, default="[]")
+    material_properties_json: Mapped[str] = mapped_column(Text, default="{}")
+    commercial_use_license: Mapped[str] = mapped_column(String(120))
+    commercial_use_allowed: Mapped[bool] = mapped_column(Boolean, default=True)
+    asset_provenance: Mapped[str] = mapped_column(Text)
+    source_url: Mapped[str] = mapped_column(Text)
+    is_verified_ready: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)

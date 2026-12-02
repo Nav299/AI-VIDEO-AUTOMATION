@@ -1,0 +1,130 @@
+{
+  "test_id": "3d_test_e8f17692",
+  "instruction": {
+    "scene_id": "3d_test_e8f17692",
+    "visual_style": "stylized_3d_software_rasterizer",
+    "character_ids": [
+      "clover_rabbit_3d",
+      "bobo_elephant_3d"
+    ],
+    "character_emotions": {
+      "clover_rabbit_3d": "curious",
+      "bobo_elephant_3d": "sad"
+    },
+    "character_actions": {
+      "clover_rabbit_3d": "walk",
+      "bobo_elephant_3d": "trunk_greet"
+    },
+    "dialogue": [
+      {
+        "speaker_id": "clover_rabbit_3d",
+        "voice_profile": "clover_rabbit",
+        "text": "Hello Bobo! Do not feel sad, let us follow the sunlit forest trail home together!",
+        "start_time_s": 0.0,
+        "emotion": "happy"
+      }
+    ],
+    "scene_environment": "sunlit_forest_glade_env",
+    "character_positions": {
+      "clover_rabbit_3d": [
+        -1.0,
+        0.0,
+        0.25
+      ],
+      "bobo_elephant_3d": [
+        0.8,
+        0.0,
+        0.45
+      ]
+    },
+    "camera_angle": "medium_three_quarter",
+    "camera_motion": "dolly_orbit_in",
+    "lighting": {
+      "sun_elevation_deg": 45.0,
+      "sun_azimuth_deg": 35.0,
+      "warmth": "golden_morning",
+      "shadows_enabled": true
+    },
+    "animation_timing": {
+      "duration_seconds": 7.0,
+      "emotion_transition_at_s": 3.36,
+      "fps": 24
+    },
+    "interaction_targets": [
+      [
+        "clover_rabbit_3d",
+        "bobo_elephant_3d"
+      ]
+    ],
+    "sound_effects": [
+      "soft_chime",
+      "gentle_sparkle"
+    ],
+    "validated_capabilities": {
+      "emotions_resolved": {
+        "clover_rabbit_3d": {
+          "emotion": "curious",
+          "brow_tilt_deg": 10.0,
+          "mouth_curve": 0.15,
+          "ear_droop_deg": 14.0
+        },
+        "bobo_elephant_3d": {
+          "emotion": "sad",
+          "brow_tilt_deg": -18.0,
+          "mouth_curve": -0.85,
+          "ear_droop_deg": -28.0
+        }
+      },
+      "collision_checked": true,
+      "species_retargeting_verified": true
+    }
+  },
+  "lip_sync": {
+    "method": "piper_ipa_phonemes_plus_rms_envelope",
+    "voice_profile": "clover_rabbit",
+    "voice_license": "GPL-3.0 (piper-tts) + Public Domain (LJ Speech Dataset)",
+    "phoneme_count": 79,
+    "speech_duration_s": 5.623,
+    "total_duration_s": 6.223
+  },
+  "render_metrics": {
+    "rendering_engine": "software_3d_rasterizer",
+    "is_real_3d": true,
+    "is_neural_video": false,
+    "width": 540,
+    "height": 960,
+    "fps": 24,
+    "total_frames": 149,
+    "duration_seconds": 6.223,
+    "render_time_seconds": 105.16,
+    "peak_memory_mb": 5.89,
+    "output_mp4": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\scenes_3d\\3d_test_e8f17692\\3d_test_e8f17692.mp4",
+    "output_size_bytes": 509484,
+    "sample_frames": [
+      "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\scenes_3d\\3d_test_e8f17692\\3d_frames\\frame_000.png",
+      "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\scenes_3d\\3d_test_e8f17692\\3d_frames\\frame_037.png",
+      "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\scenes_3d\\3d_test_e8f17692\\3d_frames\\frame_074.png",
+      "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\scenes_3d\\3d_test_e8f17692\\3d_frames\\frame_111.png",
+      "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\scenes_3d\\3d_test_e8f17692\\3d_frames\\frame_148.png"
+    ]
+  },
+  "blender_script_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\scenes_3d\\3d_test_e8f17692\\blender_scene.py",
+  "blender_status": {
+    "provider": "blender_3d",
+    "available": false,
+    "blender_cli_path": null,
+    "bpy_module_installed": false,
+    "recommended_render_engine": "UNAVAILABLE",
+    "eevee_headless_warning": "AMD Radeon 5500U mobile Vega iGPU lacks official Cycles HIP support and headless Eevee on Windows can encounter OpenGL context failures; benchmark Cycles CPU first.",
+    "blocker_reason": "Blender is not installed (~350 MB download / ~1.1 GB unpacked requires authorization on 21 GB free disk)."
+  },
+  "video_url": "/api/scenes/3d-test/3d_test_e8f17692/video",
+  "blender_script_url": "/api/scenes/3d-test/3d_test_e8f17692/blender-script",
+  "sample_frame_urls": [
+    "/api/scenes/3d-test/3d_test_e8f17692/frame/frame_000.png",
+    "/api/scenes/3d-test/3d_test_e8f17692/frame/frame_037.png",
+    "/api/scenes/3d-test/3d_test_e8f17692/frame/frame_074.png",
+    "/api/scenes/3d-test/3d_test_e8f17692/frame/frame_111.png",
+    "/api/scenes/3d-test/3d_test_e8f17692/frame/frame_148.png"
+  ]
+}

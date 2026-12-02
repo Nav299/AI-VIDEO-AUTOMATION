@@ -116,6 +116,15 @@ class CinematicStoryComposeRequest(BaseModel):
     target_height: int = Field(default=1920, ge=480, le=1920)
 
 
+class SceneVisualReviewRequest(BaseModel):
+    approved: bool
+    notes: str = Field(default="", max_length=500)
+
+
+class KagglePushRequest(BaseModel):
+    kaggle_username: Optional[str] = None
+
+
 class JobApprovalRequest(BaseModel):
     reviewer: str = Field(default="studio_operator", min_length=1, max_length=120)
     notes: str = Field(default="", max_length=500)

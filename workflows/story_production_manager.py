@@ -30,6 +30,7 @@ from engines.captions_and_render import (
     FFmpegVideoRenderer,
     StoryThumbnailEngine,
 )
+from engines.kaggle_runner import KaggleRunner
 from workflows.free_execution import (
     HF_FLUX_SPACE_BASE,
     HF_WAN_SPACE_BASE,
@@ -47,6 +48,7 @@ class StoryProductionManager:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.free_mgr = FreeExecutionManager(settings)
+        self.kaggle = KaggleRunner()
         self.projects_dir = settings.storage_dir / "free_workflow" / "stories"
         self.projects_dir.mkdir(parents=True, exist_ok=True)
 
@@ -97,10 +99,14 @@ class StoryProductionManager:
         ready_count = sum(1 for s in scenes if s.status == "CLIP_READY")
         paused_count = sum(1 for s in scenes if s.status == "PAUSED_QUOTA")
         rejected_count = sum(1 for s in scenes if s.status == "REJECTED_DEFECTIVE")
+        screenplay = json.loads(proj.screenplay_json or "{}")
         return {
             "id": proj.id,
             "title": proj.title,
             "mode": proj.mode,
+            "generation_mode": screenplay.get("generation_mode", "deterministic_template_composer"),
+            "llm_provider_used": screenplay.get("llm_provider_used", "deterministic_template_composer"),
+            "llm_blocker_reason": screenplay.get("llm_blocker_reason"),
             "premise": proj.premise,
             "visual_style": proj.visual_style,
             "provider": proj.provider,
@@ -206,23 +212,34 @@ class StoryProductionManager:
         return proj
 
 
-    def _export_story_notebook_package(self, proj: CinematicStoryProject) -> Path:
+    def _export_story_notebook_package(self, proj: CinematicStoryProject, kaggle_username: str = "YOUR_KAGGLE_USERNAME") -> Path:
         pdir = self.projects_dir / proj.id / "package"
+        inputs_dir = pdir / "inputs"
         pdir.mkdir(parents=True, exist_ok=True)
+        inputs_dir.mkdir(parents=True, exist_ok=True)
         w, h = (480, 832) if proj.aspect_ratio == "9:16" else (832, 480)
-        shots = [
-            {
+        sorted_scenes = sorted(proj.scenes, key=lambda x: x.scene_index)
+        copied_inputs: List[Path] = []
+        shots = []
+        for s in sorted_scenes:
+            has_ref = bool(s.ref_image_path and Path(s.ref_image_path).exists())
+            if has_ref and s.status != "CLIP_READY":
+                dst = inputs_dir / f"ref_scene_{s.scene_index:02d}.png"
+                dst.write_bytes(Path(s.ref_image_path).read_bytes())
+                copied_inputs.append(dst)
+            shots.append({
                 "scene_number": s.scene_index,
                 "title": s.title,
+                "status": s.status,
+                "has_ref_image": has_ref,
                 "t2i_reference_prompt": s.t2i_prompt,
                 "i2v_motion_prompt": s.i2v_prompt,
                 "negative_prompt": s.negative_prompt,
                 "seed": s.seed,
                 "conditioning_mode": s.conditioning_mode,
                 "narration_text": s.narration_text,
-            }
-            for s in sorted(proj.scenes, key=lambda x: x.scene_index)
-        ]
+            })
+
         bundle = {
             "project_id": proj.id,
             "title": proj.title,
@@ -235,21 +252,44 @@ class StoryProductionManager:
         prompts_path = pdir / "prompts.json"
         kaggle_path = pdir / "nexus_kaggle_t4_480p_story.ipynb"
         colab_path = pdir / "nexus_colab_t4_480p_story.ipynb"
+        meta_path = pdir / "kernel-metadata.json"
+        slug = f"nexus-story-480p-{proj.id[:8].lower()}"
+        kernel_meta = {
+            "id": f"{kaggle_username}/{slug}",
+            "title": f"NEXUS Batch 480p Story ({proj.id[:8]})",
+            "code_file": "nexus_kaggle_t4_480p_story.ipynb",
+            "language": "python",
+            "kernel_type": "notebook",
+            "is_private": "true",
+            "enable_gpu": "true",
+            "enable_tpu": "false",
+            "enable_internet": "true",
+            "dataset_sources": [],
+            "competition_sources": [],
+            "kernel_sources": [],
+            "model_sources": [],
+        }
         prompts_path.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
         kaggle_path.write_text(json.dumps(build_kaggle_480p_notebook(bundle), indent=2), encoding="utf-8")
         colab_path.write_text(json.dumps(build_colab_480p_notebook(bundle), indent=2), encoding="utf-8")
+        meta_path.write_text(json.dumps(kernel_meta, indent=2), encoding="utf-8")
 
+        pending_ids = [s["scene_number"] for s in shots if s["status"] != "CLIP_READY"]
         readme = pdir / "README_STORY_PACKAGE.txt"
         readme.write_text(
-            f"NEXUS AI STUDIO — MULTI-SCENE ZERO-COST PACKAGE\nProject: {proj.title}\n"
-            f"Scenes: {proj.scene_count} (~{proj.target_duration_seconds}s) at 480p ({w}x{h})\n"
-            "Upload completed clip_scene_0X.mp4 files back into the Scene Checkpoints panel.\n",
+            f"NEXUS AI STUDIO — BATCHED MULTI-SCENE ZERO-COST PACKAGE\n"
+            f"Project: {proj.title} ({proj.id})\n"
+            f"Pending scenes to generate: {pending_ids} (already completed scenes skipped cleanly)\n"
+            f"Resolution: 480p ({w}x{h}) | Hardware: Kaggle T4 x2 / P100 or Google Colab Free T4\n"
+            f"Upload generated `clip_scene_XX.mp4` back into Scene Checkpoints in http://127.0.0.1:3000/.\n",
             encoding="utf-8",
         )
         zip_path = pdir / f"nexus_story_package_{proj.id[:8]}.zip"
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            for item in (prompts_path, kaggle_path, colab_path, readme):
+            for item in (prompts_path, kaggle_path, colab_path, meta_path, readme):
                 zf.write(item, arcname=item.name)
+            for inp in copied_inputs:
+                zf.write(inp, arcname=f"inputs/{inp.name}")
         return zip_path
 
     # ---------------- Defect Detection & Consistency Sheet ---------------- #
@@ -299,6 +339,18 @@ class StoryProductionManager:
             "duration_seconds": dur,
             "width": probe["width"],
             "height": probe["height"],
+            "automated_prescreen_only": True,
+            "human_review_status": "PENDING_HUMAN_REVIEW",
+            "review_criteria": [
+                "realistic_fur_and_faces",
+                "emotional_expressions",
+                "natural_movement",
+                "character_consistency",
+                "clothing_consistency",
+                "cinematic_environment",
+                "story_continuity",
+                "no_visible_defects",
+            ],
         }
 
     def build_consistency_sheet(self, proj: CinematicStoryProject) -> Optional[Path]:
@@ -869,4 +921,69 @@ class StoryProductionManager:
         db.commit()
         db.refresh(proj)
         return proj
+
+    def review_scene(
+        self,
+        db: Session,
+        project_id: str,
+        scene_index: int,
+        approved: bool,
+        notes: str = "",
+    ) -> CinematicStoryProject:
+        """Record explicit human visual review verdict (never treats automated checks as sufficient)."""
+        proj = db.get(CinematicStoryProject, project_id)
+        if not proj:
+            raise KeyError("Story project not found.")
+        sc = next((s for s in proj.scenes if s.scene_index == scene_index), None)
+        if not sc:
+            raise KeyError(f"Scene {scene_index} not found.")
+        qc = json.loads(sc.quality_check_json or "{}")
+        qc["human_review_status"] = "APPROVED" if approved else "REJECTED"
+        qc["human_review_notes"] = notes.strip()
+        sc.quality_check_json = json.dumps(qc)
+        if not approved:
+            sc.status = "REJECTED_DEFECTIVE"
+            sc.error_message = f"Rejected in human visual review: {notes.strip() or 'Visual quality mismatch'}"
+        self._log(proj, f"Scene {scene_index} human visual review -> {qc['human_review_status']} ({notes.strip()[:80]}).")
+        db.commit()
+        db.refresh(proj)
+        return proj
+
+    def refresh_package(self, db: Session, project_id: str, kaggle_username: str = "YOUR_KAGGLE_USERNAME") -> Path:
+        proj = db.get(CinematicStoryProject, project_id)
+        if not proj:
+            raise KeyError("Story project not found.")
+        zip_path = self._export_story_notebook_package(proj, kaggle_username=kaggle_username)
+        proj.notebook_package_zip_path = str(zip_path)
+        db.commit()
+        return zip_path
+
+    def push_to_kaggle(self, db: Session, project_id: str, kaggle_username: Optional[str] = None) -> Dict[str, Any]:
+        proj = db.get(CinematicStoryProject, project_id)
+        if not proj:
+            raise KeyError("Story project not found.")
+        uname = kaggle_username or (self.kaggle.auth_status().get("username") or "YOUR_KAGGLE_USERNAME")
+        self._export_story_notebook_package(proj, kaggle_username=uname)
+        pdir = self.projects_dir / proj.id / "package"
+        res = self.kaggle.push_kernel(pdir, kaggle_username=uname)
+        self._log(proj, f"Kaggle push attempt -> {res.get('status')}: {res.get('blocker') or res.get('kernel_id')}")
+        db.commit()
+        return res
+
+    def pull_kaggle_outputs(self, db: Session, project_id: str, kernel_id: str) -> Dict[str, Any]:
+        proj = db.get(CinematicStoryProject, project_id)
+        if not proj:
+            raise KeyError("Story project not found.")
+        out_dir = self.projects_dir / proj.id / "kaggle_outputs"
+        dl = self.kaggle.download_kernel_output(kernel_id, out_dir)
+        imported_scenes: List[int] = []
+        if dl.get("downloaded"):
+            for sc in sorted(proj.scenes, key=lambda s: s.scene_index):
+                if sc.status == "CLIP_READY":
+                    continue
+                cand = next(out_dir.rglob(f"clip_scene_{sc.scene_index:02d}.mp4"), None)
+                if cand and cand.exists():
+                    self.import_scene_clip(db, proj.id, sc.scene_index, cand.name, cand.read_bytes())
+                    imported_scenes.append(sc.scene_index)
+        return {"kaggle_download": dl, "imported_scenes": imported_scenes}
 

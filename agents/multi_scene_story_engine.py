@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 import random
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Set
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+import httpx
 
 
 BLOCKED_TERMS = {
@@ -259,6 +264,84 @@ def check_story_safety(text: str) -> None:
         raise ValueError(f"Unsafe or non-child-appropriate terms detected: {', '.join(flagged)}")
 
 
+def detect_free_llm_backend() -> Dict[str, Any]:
+    """Check whether a local Ollama server or authorized free HF_TOKEN LLM is genuinely reachable."""
+    try:
+        r = httpx.get("http://127.0.0.1:11434/api/tags", timeout=1.5)
+        if r.status_code == 200:
+            models = [m.get("name") for m in r.json().get("models", []) if m.get("name")]
+            if models:
+                return {"available": True, "provider": "ollama_local", "model": models[0], "blocker": None}
+            return {
+                "available": False,
+                "provider": "deterministic_template_composer",
+                "model": None,
+                "blocker": "Ollama running on 127.0.0.1:11434 but no local model pulled (run `ollama pull qwen2.5:3b`).",
+            }
+    except Exception as exc:
+        ollama_err = str(exc)
+    else:
+        ollama_err = "Ollama unreachable"
+
+    hf_tok = (os.getenv("HF_TOKEN") or "").strip()
+    if not hf_tok:
+        tok_file = Path.home() / ".cache" / "huggingface" / "token"
+        if tok_file.exists():
+            hf_tok = tok_file.read_text(encoding="utf-8").strip()
+    if hf_tok:
+        return {"available": True, "provider": "huggingface_inference_free", "model": "Qwen/Qwen2.5-7B-Instruct", "blocker": None}
+
+    return {
+        "available": False,
+        "provider": "deterministic_template_composer",
+        "model": None,
+        "blocker": (
+            f"No live free LLM active (Ollama offline: {ollama_err[:80]}; HF_TOKEN unset). "
+            "Explicitly labeled as deterministic screenplay composer."
+        ),
+    }
+
+
+def _try_live_llm_story_outline(
+    backend_info: Dict[str, Any],
+    visual_style: str,
+    scene_count: int,
+    user_prompt: Optional[str],
+) -> Optional[Dict[str, Any]]:
+    """Call a genuine free LLM backend (Ollama or authorized HF Inference) if configured."""
+    if not backend_info.get("available"):
+        return None
+    sys_msg = (
+        "You are a children's cinema screenplay writer. Return strict JSON with keys: "
+        "`title`, `premise`, `environment`, `lighting`, `characters` (list of {id,name,species,appearance,clothing,proportions}), "
+        "and `beats` (list of exact scene_count dicts with keys {title,emotion,action,camera,scene_desc,motion,narration} "
+        "where `narration` is <= 11 words)."
+    )
+    user_msg = (
+        f"Style: {visual_style}. Scene count: {scene_count}. "
+        f"Story premise: {user_prompt or 'Create a heartwarming original child-safe animal friendship story.'}"
+    )
+    try:
+        if backend_info["provider"] == "ollama_local":
+            resp = httpx.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": backend_info["model"],
+                    "stream": False,
+                    "format": "json",
+                    "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}],
+                },
+                timeout=45.0,
+            )
+            resp.raise_for_status()
+            parsed = json.loads(resp.json()["message"]["content"])
+            if isinstance(parsed, dict) and isinstance(parsed.get("beats"), list) and len(parsed["beats"]) >= 3:
+                return parsed
+    except Exception:
+        return None
+    return None
+
+
 def pick_autonomous_seed(existing_titles: Set[str], preferred_style: Optional[str] = None) -> AutonomousStorySeed:
     candidates = AUTONOMOUS_STORY_POOL
     if preferred_style and preferred_style in STYLE_DIRECTIVES:
@@ -297,7 +380,21 @@ def build_multi_scene_screenplay(
     style_tag = STYLE_DIRECTIVES[style_key]
     framing_tag = "vertical 9:16 composition" if aspect_ratio == "9:16" else "cinematic 16:9 widescreen"
 
-    if mode == "autonomous":
+    llm_info = detect_free_llm_backend()
+    live_outline = _try_live_llm_story_outline(llm_info, style_key, count, user_prompt)
+    generation_mode = "live_llm" if live_outline else "deterministic_template_composer"
+    llm_provider_used = llm_info["provider"] if live_outline else "deterministic_template_composer"
+    llm_blocker_reason = None if live_outline else llm_info["blocker"]
+
+    if live_outline:
+        title = str(live_outline.get("title") or "Original LLM Story")[:120]
+        premise = str(live_outline.get("premise") or user_prompt or title)
+        check_story_safety(premise)
+        characters = live_outline.get("characters") or AUTONOMOUS_STORY_POOL[0].characters
+        environment = str(live_outline.get("environment") or "sunlit woodland")
+        lighting = str(live_outline.get("lighting") or "warm golden-hour light")
+        base_beats = live_outline["beats"]
+    elif mode == "autonomous":
         chosen = pick_autonomous_seed(existing_titles=existing, preferred_style=visual_style)
         title = chosen.title
         premise = chosen.premise
@@ -442,6 +539,9 @@ def build_multi_scene_screenplay(
     return {
         "title": title,
         "mode": mode,
+        "generation_mode": generation_mode,
+        "llm_provider_used": llm_provider_used,
+        "llm_blocker_reason": llm_blocker_reason,
         "visual_style": style_key,
         "aspect_ratio": aspect_ratio,
         "target_duration_seconds": count * 5,

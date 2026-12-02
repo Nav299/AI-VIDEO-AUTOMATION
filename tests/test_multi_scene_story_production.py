@@ -142,6 +142,40 @@ class MultiSceneStoryProductionTests(unittest.TestCase):
         self.assertTrue(Path(composed["consistency_sheet_path"]).exists())
         self.assertTrue(Path(composed["composed_video_path"]).exists())
 
+    def test_kaggle_auth_human_review_llm_label_and_license_audit(self) -> None:
+        # 1. License audit: unlicensed repos excluded from code reuse, HF Space labeled experimental_demo_only
+        quotas = self.client.get("/api/free-workflow/quotas").json()
+        repos = {r["repo"]: r for r in quotas["audited_repos"]}
+        self.assertFalse(repos["indiser/comfyui-kaggle-setup"]["code_reuse_permitted"])
+        self.assertFalse(repos["mrnhilk/free-ai-video-gen"]["code_reuse_permitted"])
+        providers = {p["id"]: p for p in quotas["providers"]}
+        self.assertEqual(providers["hf_public_space"]["provider_scope"], "experimental_demo_only")
+        self.assertFalse(providers["hf_public_space"]["commercial_production_permitted"])
+
+        # 2. Create story + verify honest LLM labeling
+        res = self.client.post("/api/stories", json={"mode": "autonomous", "scene_count": 6})
+        self.assertEqual(res.status_code, 200)
+        story = res.json()
+        pid = story["id"]
+        self.assertIn(story["generation_mode"], ("live_llm", "deterministic_template_composer"))
+
+        # 3. Human visual review endpoint sets explicit human verdict without replacing it with automation
+        rev = self.client.post(
+            f"/api/stories/{pid}/scenes/3/review",
+            json={"approved": False, "notes": "Extra limb defect observed in manual review"},
+        )
+        self.assertEqual(rev.status_code, 200)
+        sc3 = rev.json()["scenes"][2]
+        self.assertEqual(sc3["status"], "REJECTED_DEFECTIVE")
+        self.assertEqual(sc3["quality_check"]["human_review_status"], "REJECTED")
+
+        # 4. Kaggle status & push return honest AUTH_REQUIRED if no local kaggle.json configured
+        k_stat = self.client.get("/api/kaggle/status").json()
+        if not k_stat["credentials_configured"]:
+            push = self.client.post(f"/api/stories/{pid}/kaggle/push", json={}).json()
+            self.assertFalse(push["submitted"])
+            self.assertEqual(push["status"], "AUTH_REQUIRED")
+
 
 if __name__ == "__main__":
     unittest.main()

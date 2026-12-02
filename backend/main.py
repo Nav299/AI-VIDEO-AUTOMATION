@@ -40,9 +40,11 @@ from backend.schemas import (
     JobCreateRequest,
     JobDetailResponse,
     JobSummaryResponse,
+    KagglePushRequest,
     NeuralBenchmarkPlanRequest,
     PublishRequest,
     Scene3DTestRequest,
+    SceneVisualReviewRequest,
 )
 from backend.state_machine import JobState, JobStateMachine
 from engines.blender_3d_engine import Blender3DProvider
@@ -909,6 +911,49 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         if not p or not Path(p).exists():
             raise HTTPException(status_code=404, detail=f"Scene {scene_index} {kind} not generated yet.")
         return FileResponse(p, media_type=mtype)
+
+    @app.post("/api/stories/{project_id}/scenes/{scene_index}/review")
+    def review_story_scene(
+        project_id: str,
+        scene_index: int,
+        payload: SceneVisualReviewRequest,
+        db: Session = Depends(get_db),
+    ) -> Dict[str, Any]:
+        try:
+            proj = story_mgr.review_scene(db, project_id, scene_index, payload.approved, payload.notes)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return story_mgr.serialize_project(proj)
+
+    @app.get("/api/kaggle/status")
+    def kaggle_auth_status() -> Dict[str, Any]:
+        return story_mgr.kaggle.auth_status()
+
+    @app.post("/api/stories/{project_id}/kaggle/push")
+    def push_story_to_kaggle(
+        project_id: str,
+        payload: KagglePushRequest = KagglePushRequest(),
+        db: Session = Depends(get_db),
+    ) -> Dict[str, Any]:
+        try:
+            return story_mgr.push_to_kaggle(db, project_id, kaggle_username=payload.kaggle_username)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/stories/{project_id}/kaggle/status")
+    def check_story_kaggle_status(kernel_id: str = Query(...)) -> Dict[str, Any]:
+        return story_mgr.kaggle.get_kernel_status(kernel_id)
+
+    @app.post("/api/stories/{project_id}/kaggle/pull")
+    def pull_story_kaggle_output(
+        project_id: str,
+        kernel_id: str = Query(...),
+        db: Session = Depends(get_db),
+    ) -> Dict[str, Any]:
+        try:
+            return story_mgr.pull_kaggle_outputs(db, project_id, kernel_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     return app
 

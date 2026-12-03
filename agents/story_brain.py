@@ -73,17 +73,18 @@ class StoryBrainAgent:
             raise ValueError("user_prompt is required when mode='user_prompt'.")
 
         llm_blocker_reason: Optional[str] = None
-        if self.settings.llm_provider in {"ollama", "openai_compatible"}:
-            llm_plan, blocker = self._try_llm_generation(
+        if self.settings.llm_provider in {"ollama", "ollama_local", "openai_compatible"}:
+            llm_plan, blocker, resolved_provider = self._try_llm_generation(
                 mode=mode,
                 language=language,
                 target_format=target_format,
                 topic=topic,
                 user_prompt=user_prompt,
+                scene_count=scene_count,
             )
             if llm_plan is not None:
                 llm_plan.generation_mode = "live_llm"
-                llm_plan.llm_provider_used = f"{self.settings.llm_provider}:{self.settings.llm_model}"
+                llm_plan.llm_provider_used = resolved_provider
                 llm_plan.llm_blocker_reason = None
                 llm_plan.story_fingerprint = compute_story_fingerprint(
                     llm_plan.title, language, target_format, user_prompt
@@ -92,7 +93,7 @@ class StoryBrainAgent:
             llm_blocker_reason = blocker
         else:
             llm_blocker_reason = (
-                "No free local LLM server running (Ollama service failed to start / no local weights pulled) "
+                "No free local LLM server running (Ollama service not active for this provider setting) "
                 "and paid cloud LLM APIs (OpenAI/Gemini) are intentionally disabled per zero-paid-API policy."
             )
 
@@ -113,6 +114,27 @@ class StoryBrainAgent:
         )
         return plan
 
+    def _resolve_ollama_model(self) -> Optional[str]:
+        """Return configured model if installed locally on Ollama, else fastest small pulled model."""
+        root = self.settings.llm_base_url.rstrip("/")
+        if root.endswith("/v1"):
+            root = root[:-3]
+        try:
+            r = httpx.get(f"{root}/api/tags", timeout=3.0)
+            if r.status_code != 200:
+                return None
+            names = [str(m.get("name", "")) for m in r.json().get("models", []) if m.get("name")]
+            if not names:
+                return None
+            if self.settings.llm_model in names:
+                return self.settings.llm_model
+            for pref in ("phi:latest", "qwen2.5:3b", "llama3.2:3b", "mistral:latest"):
+                if pref in names:
+                    return pref
+            return names[0]
+        except Exception:
+            return None
+
     def _try_llm_generation(
         self,
         mode: StoryMode,
@@ -120,12 +142,28 @@ class StoryBrainAgent:
         target_format: TargetFormat,
         topic: Optional[TopicCandidate],
         user_prompt: Optional[str],
-    ) -> Tuple[Optional[StoryPlan], Optional[str]]:
-        """Call an OpenAI-compatible / Ollama endpoint and validate StoryPlan JSON."""
-        prompt_seed = user_prompt or (topic.title if topic else "Kindness in a magical forest")
+        scene_count: Optional[int] = None,
+    ) -> Tuple[Optional[StoryPlan], Optional[str], str]:
+        """Call an Ollama / OpenAI-compatible endpoint with >=90s timeout & StoryPlan hydration."""
+        prompt_seed = user_prompt or (topic.title if topic else "Kindness in a sunlit forest")
+        count = max(4, min(12, int(scene_count or 6)))
+        is_ollama = self.settings.llm_provider in {"ollama", "ollama_local"}
+        resolved_model = self.settings.llm_model
+        root = self.settings.llm_base_url.rstrip("/")
+        if root.endswith("/v1"):
+            root = root[:-3]
+
+        if is_ollama:
+            detected = self._resolve_ollama_model()
+            if not detected:
+                return None, "Local Ollama server unreachable or has zero installed models.", "ollama:unavailable"
+            resolved_model = detected
+
+        provider_label = f"{self.settings.llm_provider}:{resolved_model}"
         sys_prompt = (
-            "You are NEXUS Story Brain for children ages 4-8. Return ONLY valid JSON matching "
-            "the StoryPlan schema with 8 scenes, character consistency metadata, camera motion, and moral_lesson."
+            f"Write an original {count}-scene children story JSON. "
+            f"Keep title, logline, moral_lesson, hero_name, companion_name, and {count} scenes with "
+            f"narration_text (<=12 words), emotion, and visual_prompt."
         )
         user_msg = (
             f"Create an original animated children's story. mode={mode}, language={language}, "
@@ -134,27 +172,112 @@ class StoryBrainAgent:
         headers: Dict[str, str] = {"Content-Type": "application/json"}
         if self.settings.llm_api_key:
             headers["Authorization"] = f"Bearer {self.settings.llm_api_key}"
+
         try:
-            url = f"{self.settings.llm_base_url.rstrip('/')}/chat/completions"
-            resp = httpx.post(
-                url,
-                headers=headers,
-                json={
-                    "model": self.settings.llm_model,
-                    "messages": [
-                        {"role": "system", "content": sys_prompt},
-                        {"role": "user", "content": user_msg},
-                    ],
-                    "temperature": 0.7,
-                    "response_format": {"type": "json_object"},
-                },
-                timeout=15.0,
+            if is_ollama:
+                schema = {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "logline": {"type": "string"},
+                        "moral_lesson": {"type": "string"},
+                        "hero_name": {"type": "string"},
+                        "companion_name": {"type": "string"},
+                        "scenes": {
+                            "type": "array",
+                            "minItems": 4,
+                            "maxItems": count,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "narration_text": {"type": "string"},
+                                    "emotion": {"type": "string"},
+                                    "visual_prompt": {"type": "string"},
+                                },
+                                "required": ["narration_text", "emotion", "visual_prompt"],
+                            },
+                        },
+                    },
+                    "required": ["title", "logline", "moral_lesson", "hero_name", "companion_name", "scenes"],
+                }
+                resp = httpx.post(
+                    f"{root}/api/chat",
+                    json={
+                        "model": resolved_model,
+                        "stream": False,
+                        "format": schema,
+                        "options": {"num_predict": 1400, "temperature": 0.35},
+                        "messages": [
+                            {"role": "system", "content": sys_prompt},
+                            {"role": "user", "content": user_msg},
+                        ],
+                    },
+                    timeout=120.0,
+                )
+                resp.raise_for_status()
+                raw_json = json.loads(resp.json()["message"]["content"])
+            else:
+                url = f"{self.settings.llm_base_url.rstrip('/')}/chat/completions"
+                resp = httpx.post(
+                    url,
+                    headers=headers,
+                    json={
+                        "model": resolved_model,
+                        "messages": [
+                            {"role": "system", "content": sys_prompt},
+                            {"role": "user", "content": user_msg},
+                        ],
+                        "temperature": 0.4,
+                        "response_format": {"type": "json_object"},
+                    },
+                    timeout=120.0,
+                )
+                resp.raise_for_status()
+                raw_json = json.loads(resp.json()["choices"][0]["message"]["content"])
+
+            if "characters" in raw_json and "story_id" in raw_json:
+                return StoryPlan.model_validate(raw_json), None, provider_label
+
+            # Hydrate compact LLM output onto validated StoryPlan template cleanly
+            base_plan = self._compose_structured_story(
+                mode=mode,
+                language=language,
+                target_format=target_format,
+                topic=topic,
+                user_prompt=prompt_seed,
+                scene_count=count,
+                existing_titles=(),
             )
-            resp.raise_for_status()
-            content = resp.json()["choices"][0]["message"]["content"]
-            return StoryPlan.model_validate(json.loads(content)), None
+            llm_scenes = raw_json.get("scenes") or []
+            if not isinstance(llm_scenes, list) or len(llm_scenes) < 3:
+                return None, "Live LLM returned fewer than 3 scenes.", provider_label
+            hydrated_scenes: List[ScenePlan] = []
+            for idx in range(count):
+                src = llm_scenes[idx % len(llm_scenes)]
+                tmpl = base_plan.scenes[idx % len(base_plan.scenes)]
+                narr = str(src.get("narration_text") or tmpl.narration_text).strip()
+                if len(narr) < 5:
+                    narr = tmpl.narration_text
+                vprompt = str(src.get("visual_prompt") or tmpl.visual_prompt).strip()
+                hydrated_scenes.append(
+                    tmpl.model_copy(
+                        update={
+                            "scene_number": idx + 1,
+                            "title": f"Scene {idx + 1}",
+                            "narration_text": narr,
+                            "caption_text": narr,
+                            "visual_prompt": vprompt,
+                        }
+                    )
+                )
+            base_plan.title = str(raw_json.get("title") or base_plan.title)[:120]
+            base_plan.logline = str(raw_json.get("logline") or base_plan.logline)[:300]
+            base_plan.moral_lesson = str(raw_json.get("moral_lesson") or base_plan.moral_lesson)[:200]
+            base_plan.scenes = hydrated_scenes
+            base_plan.total_duration_seconds = round(sum(s.duration_seconds for s in hydrated_scenes), 2)
+            return base_plan, None, provider_label
         except Exception as exc:
-            return None, f"Live LLM endpoint unreachable/failed ({type(exc).__name__}: {exc})."
+            return None, f"Live LLM endpoint unreachable/failed ({type(exc).__name__}: {exc}).", provider_label
 
     def _compose_structured_story(
         self,

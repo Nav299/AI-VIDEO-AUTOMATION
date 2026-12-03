@@ -60,6 +60,15 @@ class DatabaseManager:
                         conn.execute(
                             text(f"ALTER TABLE production_jobs ADD COLUMN {col_name} {col_type}")
                         )
+                story_cols = {
+                    row[1]
+                    for row in conn.execute(text("PRAGMA table_info(cinematic_story_projects)")).fetchall()
+                }
+                for col_name, col_type in {"channel_id": "VARCHAR(36)", "episode_id": "VARCHAR(36)"}.items():
+                    if col_name not in story_cols:
+                        conn.execute(
+                            text(f"ALTER TABLE cinematic_story_projects ADD COLUMN {col_name} {col_type}")
+                        )
 
     def dispose(self) -> None:
         """Dispose connection pool (closes open SQLite file handles cleanly on Windows)."""

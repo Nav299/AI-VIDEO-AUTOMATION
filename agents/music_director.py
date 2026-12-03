@@ -1,0 +1,209 @@
+"""Music Director Agent & full model/voice/provider commercial license auditor."""
+
+from __future__ import annotations
+
+import json
+import uuid
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy.orm import Session
+
+from backend.db_models import MusicTrackEntry
+from engines.multi_voice_audio import COMMERCIAL_VOICE_CATALOG
+
+
+DEFAULT_COPYRIGHT_SAFE_TRACKS: List[Dict[str, Any]] = [
+    {
+        "title": "Sunlit Cedar Canopy (NEXUS Original Stem)",
+        "source": "NEXUS Procedural Music Engine (pentatonic_storybook_v2)",
+        "license_name": "MIT (100% Original Synthesized Audio)",
+        "attribution_required": False,
+        "attribution_text": "",
+        "commercial_use_allowed": True,
+        "platform_restriction": "any_platform",
+        "mood": "warm_wonder",
+        "bpm": 88,
+        "usage_notes": "Safe for YouTube Shorts, Long-Form, Instagram Reels, Facebook Reels with zero Content ID risk.",
+    },
+    {
+        "title": "Minimal Horizon Pulse (NEXUS Original Tech Stem)",
+        "source": "NEXUS Procedural Music Engine (ambient_tech_v1)",
+        "license_name": "MIT (100% Original Synthesized Audio)",
+        "attribution_required": False,
+        "attribution_text": "",
+        "commercial_use_allowed": True,
+        "platform_restriction": "any_platform",
+        "mood": "uplifting_minimal_tech",
+        "bpm": 106,
+        "usage_notes": "Clean corporate & AI explainer bed safe for monetization across all channels.",
+    },
+    {
+        "title": "Obsidian Horizon (NEXUS Original Sci-Fi Pad)",
+        "source": "NEXUS Procedural Music Engine (deep_synth_cosmic_v1)",
+        "license_name": "MIT (100% Original Synthesized Audio)",
+        "attribution_required": False,
+        "attribution_text": "",
+        "commercial_use_allowed": True,
+        "platform_restriction": "any_platform",
+        "mood": "deep_synth_cosmic",
+        "bpm": 82,
+        "usage_notes": "Wide atmospheric synth bed for Beyond Reality and Origins Uncovered.",
+    },
+    {
+        "title": "Morning Mandolin (YouTube Audio Library Placeholder Reference)",
+        "source": "YouTube Audio Library (https://studio.youtube.com -> Audio Library)",
+        "license_name": "YouTube Audio Library Standard License (Check per-track attribution badge)",
+        "attribution_required": False,
+        "attribution_text": "Download official MP3/WAV inside YouTube Studio Audio Library; never scrape third-party copies.",
+        "commercial_use_allowed": True,
+        "platform_restriction": "any_platform",
+        "mood": "emotional_strings_piano",
+        "bpm": 92,
+        "usage_notes": "Download genuine file directly from YouTube Studio Audio Library before embedding.",
+    },
+    {
+        "title": "Native YouTube Shorts Trending Sound Workflow",
+        "source": "YouTube Shorts In-App Audio Picker",
+        "license_name": "YouTube Shorts Platform-Licensed Audio (Native Editor Only)",
+        "attribution_required": False,
+        "attribution_text": "Must be attached manually inside the YouTube Shorts app/uploader at publish time.",
+        "commercial_use_allowed": True,
+        "platform_restriction": "youtube_shorts_native_only",
+        "mood": "trending_shorts",
+        "bpm": 120,
+        "usage_notes": "Do NOT download/rip copyrighted audio into local MP4s or cross-post platform-licensed Shorts audio to other platforms.",
+    },
+]
+
+
+MODEL_LICENSE_MATRIX: Dict[str, Dict[str, Any]] = {
+    "black-forest-labs/FLUX.1-schnell": {
+        "license": "Apache-2.0",
+        "commercial_ok": True,
+        "notes": "Open weights, commercial output permitted (check ZeroGPU fair-use limits when using hosted HF Spaces).",
+    },
+    "black-forest-labs/FLUX.1-dev": {
+        "license": "FLUX.1-dev Non-Commercial License",
+        "commercial_ok": False,
+        "notes": "BLOCKED FOR COMMERCIAL MONETIZATION unless separate commercial license is obtained from Black Forest Labs. Replace FLUX.1-dev keyframes with FLUX.1-schnell or RealVisXL_V4.0 before publishing.",
+    },
+    "SG161222/RealVisXL_V4.0": {
+        "license": "CreativeML Open RAIL++-M",
+        "commercial_ok": True,
+        "notes": "Commercial output permitted subject to standard ethical RAIL-M use clauses.",
+    },
+    "Wan-AI/Wan2.2-TI2V-5B-Diffusers": {
+        "license": "Apache-2.0",
+        "commercial_ok": True,
+        "notes": "Official open weights & code; commercial output permitted.",
+    },
+    "Wan-AI/Wan2.1-T2V-1.3B-Diffusers": {
+        "license": "Apache-2.0",
+        "commercial_ok": True,
+        "notes": "Lightweight 1.3B commercial-safe T2V open weights.",
+    },
+    "Lightricks/LTX-Video-0.9.5": {
+        "license": "LTX Video 2B Open RAIL-M",
+        "commercial_ok": True,
+        "notes": "Perpetual royalty-free commercial copyright grant subject to Attachment A lawful-use restrictions.",
+    },
+    "cbensimon/wan2-2-fp8da-aoti-preview2 (HF ZeroGPU Space)": {
+        "license": "Apache-2.0 weights / HF Public ZeroGPU Terms",
+        "commercial_ok": False,
+        "notes": "Experimental free demo tier (~2-5 min/day). Do not rely on hosted ZeroGPU for heavy commercial batching; run Apache-2.0 weights on Kaggle/user GPUs instead.",
+    },
+}
+
+
+class MusicDirectorAgent:
+    """Recommends channel/emotion-matched copyright-safe audio and performs strict license audits."""
+
+    def seed_music_library(self, db: Session) -> int:
+        if db.query(MusicTrackEntry).count() > 0:
+            return 0
+        for row in DEFAULT_COPYRIGHT_SAFE_TRACKS:
+            db.add(MusicTrackEntry(id=str(uuid.uuid4()), **row))
+        db.commit()
+        return len(DEFAULT_COPYRIGHT_SAFE_TRACKS)
+
+    def recommend_for_channel(self, db: Session, channel_slug: str, mood: str = "warm") -> Dict[str, Any]:
+        self.seed_music_library(db)
+        tracks = db.query(MusicTrackEntry).all()
+        usable_local = [
+            {
+                "id": t.id,
+                "title": t.title,
+                "source": t.source,
+                "license_name": t.license_name,
+                "attribution_required": t.attribution_required,
+                "attribution_text": t.attribution_text,
+                "commercial_use_allowed": t.commercial_use_allowed,
+                "platform_restriction": t.platform_restriction,
+                "mood": t.mood,
+                "bpm": t.bpm,
+                "usage_notes": t.usage_notes,
+            }
+            for t in tracks
+        ]
+        pref = {
+            "knowledgestream_ai": "Minimal Horizon Pulse (NEXUS Original Tech Stem)",
+            "beyond_reality": "Obsidian Horizon (NEXUS Original Sci-Fi Pad)",
+            "origins_uncovered": "Obsidian Horizon (NEXUS Original Sci-Fi Pad)",
+            "wildheart_stories": "Sunlit Cedar Canopy (NEXUS Original Stem)",
+            "nexus_cinema": "Sunlit Cedar Canopy (NEXUS Original Stem)",
+        }.get(channel_slug, "Sunlit Cedar Canopy (NEXUS Original Stem)")
+
+        return {
+            "channel_slug": channel_slug,
+            "requested_mood": mood,
+            "recommended_embedded_track": pref,
+            "native_shorts_workflow": {
+                "title": "Native YouTube Shorts Trending Sound Workflow",
+                "action_required": "Export dialogue+SFX+subtle-bed mix -> upload private Short -> attach trending audio inside YouTube Shorts app (never rip MP3s or cross-post platform audio).",
+            },
+            "catalog": usable_local,
+        }
+
+    @staticmethod
+    def audit_project_licensing(
+        models_used: List[str],
+        voice_ids_used: List[str],
+        track_restriction: str = "any_platform",
+        track_commercial_ok: bool = True,
+    ) -> Dict[str, Any]:
+        """Verify commercial publishing readiness across visual models, voices, and music rights."""
+        blockers: List[str] = []
+        attributions: List[str] = []
+        model_details: List[Dict[str, Any]] = []
+
+        for mid in sorted(set(m for m in models_used if m)):
+            info = MODEL_LICENSE_MATRIX.get(mid)
+            if not info:
+                blockers.append(f"Unverified model license: '{mid}' — manual license clearance required before publishing.")
+                model_details.append({"model_id": mid, "license": "UNVERIFIED", "commercial_ok": False})
+            else:
+                model_details.append({"model_id": mid, **info})
+                if not info["commercial_ok"]:
+                    blockers.append(f"Non-commercial/restricted asset '{mid}': {info['notes']}")
+
+        for vid in sorted(set(v for v in voice_ids_used if v)):
+            vinfo = COMMERCIAL_VOICE_CATALOG.get(vid)
+            if not vinfo:
+                blockers.append(f"Unknown voice profile '{vid}' — license unverified.")
+            else:
+                if not vinfo["commercial_ok"]:
+                    blockers.append(f"Voice '{vid}' is non-commercial ({vinfo['license']}).")
+                if vinfo.get("attribution_required"):
+                    attributions.append(f"Voice ({vid}): {vinfo['license']}")
+
+        if not track_commercial_ok:
+            blockers.append("Selected music track is not cleared for commercial use.")
+        if track_restriction == "youtube_shorts_native_only":
+            attributions.append("Music policy: attach platform-licensed Shorts track only natively inside YouTube Shorts uploader.")
+
+        return {
+            "commercial_publish_cleared": len(blockers) == 0,
+            "blockers": blockers,
+            "attributions_required": attributions,
+            "model_audit": model_details,
+        }

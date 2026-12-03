@@ -125,6 +125,9 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.db_manager = db_manager
+    app.state.settings = settings
+    from backend.multi_channel_router import router as multi_channel_router
+    app.include_router(multi_channel_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

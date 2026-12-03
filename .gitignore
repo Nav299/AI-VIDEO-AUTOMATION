@@ -21,6 +21,9 @@ storage/outputs/
 storage/logs/
 storage/free_workflow/
 storage/neural_benchmarks/
+storage/benchmarks/
+storage/multi_channel/
+storage/test_voices/
 models/weights/
 *.mp4
 *.wav

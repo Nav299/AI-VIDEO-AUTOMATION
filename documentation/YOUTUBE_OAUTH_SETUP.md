@@ -101,11 +101,14 @@ Repeat selecting each respective Brand Account for the other 4 channels.
 
 Keep these official free-tier Google Cloud and YouTube Data API v3 constraints in mind before switching from private tests to live channel operations:
 
-- **7-Day Refresh Token Expiry (OAuth "Testing" Mode):** While your Google Cloud OAuth consent screen remains in *Testing* status, Google automatically revokes issued refresh tokens after **7 days**. Either re-run the quick `InstalledAppFlow` grant weekly during private testing, or publish the consent screen when moving to production.
-- **Unverified-App Private-Only Upload Lock:** Under official YouTube Data API v3 rules, projects created on or after **July 28, 2020** have all uploads via `videos.insert` locked strictly to **`privacyStatus="private"`** until you complete the **YouTube API Compliance Audit & Quota Extension Form** (separate from basic OAuth consent screen verification). NEXUS AI Studio reinforces this locally via `NEXUS_AUTO_PUBLISH_ENABLED=false`.
+- **7-Day Refresh Token Expiry (OAuth "Testing" Mode):** While your Google Cloud OAuth consent screen remains in *Testing* status, Google automatically revokes issued refresh tokens after **7 days**. Use the built-in NEXUS Local OAuth Wizard (`/api/channels/{id}/oauth/start` -> `Refresh Token` / `Authorize Google Account`) in **Tab 7 (Publishing & Analytics)** — no manual refresh-token copy/paste is required.
+- **Unverified Apps & Safety Default:** Under current official YouTube Data API v3 documentation, videos uploaded via `videos.insert` from unverified API projects are no longer restricted exclusively to `privacyStatus="private"`; an **API Compliance Audit** is only required when requesting quota increases (>100 uploads/day or >10,000 units/day) or during periodic YouTube reviews. **NEXUS AI Studio strictly enforces `privacyStatus="private"` locally** via `NEXUS_AUTO_PUBLISH_ENABLED=false` until explicit human approval.
 - **Dedicated `videos.insert` Daily Quota Bucket vs General Quota:** Google separates upload calls from read/metadata calls:
-  - **`videos.insert` dedicated bucket:** Default **100 calls/day** at **1 unit/call** (up to 100 upload calls/day across your Google Cloud project unless extended via audit; legacy documentation cited ~1,600 units/upload out of 10,000, which has been replaced by the dedicated upload bucket).
-  - **General Data API quota:** **10,000 units/day** for read/write endpoints such as `channels.list`, `videos.list`, `analytics`, and `search.list`.
+  - **`videos.insert` dedicated bucket:** Default **100 calls/day** at **1 unit/call** across your Google Cloud project unless extended via audit (superseding the legacy 1,600-unit rule).
+  - **General Data API quota:** **10,000 units/day** for read/write endpoints such as `channels.list` and `videos.list`, plus **100 calls/day** dedicated for `search.list`.
+- **YPP Monetization & Synthetic Content Compliance:**
+  - Eligibility requires **1,000 subscribers + 4,000 valid public watch hours (12 months)** OR **1,000 subscribers + 10M valid public Shorts views (90 days)** (Shorts feed views do not count toward long-form watch hours).
+  - YouTube mandates **`containsSyntheticMedia=true`** disclosure for realistic altered/synthetic scenes AND enforces the **Inauthentic Content Policy** — channels must deliver original human-reviewed creative value rather than mass-templated automation.
 
 ---
 

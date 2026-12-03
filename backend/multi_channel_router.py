@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
 from agents.channel_series_engine import (
@@ -140,6 +140,13 @@ class BenchmarkCreatePayload(BaseModel):
     license_name: str = "Apache-2.0"
     commercial_ok: bool = True
     notes: str = ""
+
+
+class OAuthWizardStartPayload(BaseModel):
+    client_id: Optional[str] = None
+    client_secret: Optional[str] = None
+    client_secret_json: Optional[str] = None
+    redirect_uri: str = "http://127.0.0.1:8000/api/youtube/oauth/callback"
 
 
 def _db(request: Request):
@@ -528,6 +535,176 @@ def execute_multi_channel_scheduler_cycle(
         )
 
 
+@router.get("/scheduler/multi-channel/periodic-status")
+def get_periodic_scheduler_status(request: Request) -> Dict[str, Any]:
+    runner = getattr(request.app.state, "mc_periodic_runner", None)
+    if runner is None:
+        return {"enabled": False, "running": False, "execution_mode": "unavailable"}
+    return runner.status()
+
+
+@router.post("/scheduler/multi-channel/periodic-toggle")
+async def toggle_periodic_scheduler(
+    request: Request,
+    enabled: bool = Query(...),
+    interval_seconds: Optional[int] = Query(default=None),
+) -> Dict[str, Any]:
+    runner = getattr(request.app.state, "mc_periodic_runner", None)
+    if runner is None:
+        raise HTTPException(status_code=503, detail="Periodic runner not initialized.")
+    if interval_seconds is not None:
+        runner.interval_seconds = max(1, int(interval_seconds))
+    if enabled:
+        await runner.start(request.app.state.db_manager)
+    else:
+        await runner.stop()
+    return runner.status()
+
+
+@router.get("/channels/{channel_id}/oauth/status")
+def get_channel_oauth_status(channel_id: str, request: Request) -> Dict[str, Any]:
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        return MultiChannelYouTubeService(_settings(request)).channel_credentials_status(ch)
+
+
+@router.post("/channels/{channel_id}/oauth/start")
+def start_channel_oauth_wizard(
+    channel_id: str,
+    payload: OAuthWizardStartPayload,
+    request: Request,
+) -> Dict[str, Any]:
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        svc = MultiChannelYouTubeService(_settings(request))
+        try:
+            return svc.oauth_wizard.start_authorization(
+                channel=ch,
+                client_id=payload.client_id,
+                client_secret=payload.client_secret,
+                client_secret_json=payload.client_secret_json,
+                redirect_uri=payload.redirect_uri,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/youtube/oauth/callback", response_class=HTMLResponse)
+def youtube_oauth_loopback_callback(
+    request: Request,
+    state: str = Query(default=""),
+    code: str = Query(default=""),
+    error: str = Query(default=""),
+) -> HTMLResponse:
+    if error:
+        return HTMLResponse(
+            status_code=400,
+            content=f"<html><body style='font-family:sans-serif;padding:24px;background:#0b1120;color:#fca5a5'><h2>YouTube Authorization Cancelled / Error</h2><p>{error}</p></body></html>",
+        )
+    if not code or not state:
+        return HTMLResponse(
+            status_code=400,
+            content="<html><body style='font-family:sans-serif;padding:24px;background:#0b1120;color:#fca5a5'><h2>Missing OAuth code or state.</h2></body></html>",
+        )
+    with _db(request) as db:
+        svc = MultiChannelYouTubeService(_settings(request))
+        try:
+            res = svc.oauth_wizard.complete_callback(db=db, code=code, state=state)
+            return HTMLResponse(
+                content=(
+                    "<html><body style='font-family:sans-serif;padding:28px;background:#0b1120;color:#e2e8f0'>"
+                    f"<h2 style='color:#34d399'>YouTube Connected: {res['channel_slug']}</h2>"
+                    f"<p>Verified Channel: <strong>{res['verified_channel_title']}</strong> (<code>{res['verified_channel_id']}</code>)</p>"
+                    "<p>Tokens stored locally in your isolated channel vault. You can close this window and refresh the NEXUS Dashboard.</p>"
+                    "</body></html>"
+                )
+            )
+        except Exception as exc:
+            return HTMLResponse(
+                status_code=400,
+                content=f"<html><body style='font-family:sans-serif;padding:24px;background:#0b1120;color:#fca5a5'><h2>OAuth Verification Failed</h2><p>{exc}</p></body></html>",
+            )
+
+
+@router.post("/channels/{channel_id}/oauth/refresh")
+def refresh_channel_oauth_token(channel_id: str, request: Request) -> Dict[str, Any]:
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        return MultiChannelYouTubeService(_settings(request)).oauth_wizard.refresh_channel_token(ch)
+
+
+@router.delete("/channels/{channel_id}/oauth/disconnect")
+def disconnect_channel_oauth(channel_id: str, request: Request) -> Dict[str, Any]:
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        return MultiChannelYouTubeService(_settings(request)).oauth_wizard.disconnect_channel(ch)
+
+
+@router.get("/production/capacity")
+def get_production_capacity_estimate() -> Dict[str, Any]:
+    """Return realistic daily/weekly production capacity grounded in measured Kaggle T4x2 & local timings."""
+    return {
+        "strict_budget_inr": 0,
+        "free_gpu_quotas": {
+            "kaggle_free_t4x2_weekly_hours": 30.0,
+            "kaggle_max_concurrent_gpu_sessions": 2,
+            "kaggle_max_single_session_hours": 12.0,
+            "huggingface_zerogpu_tier": "burst_supplement_only",
+        },
+        "measured_generation_speeds_9_scenes_45s": {
+            "knowledgestream_ai_local_ffmpeg": {
+                "episode_runtime_minutes": 1.2,
+                "daily_sustainable_episodes": 12,
+                "gpu_hours_used": 0.0,
+            },
+            "ltx_video_0_9_5_t4_fp16": {
+                "seconds_per_clip_measured": "132.04s - 146.72s",
+                "minutes_per_9_scene_episode_with_setup": 24.0,
+                "weekly_capacity_within_30h_quota_episodes": 75,
+                "recommended_daily_mix_episodes": "2-3 episodes/day (1.0 hr/day GPU) across Cinema/Origins/Beyond",
+            },
+            "wan2_2_ti2v_5b_int8_t4": {
+                "seconds_per_clip_measured": "587.0s - 588.5s",
+                "minutes_per_9_scene_episode_with_setup": 92.0,
+                "weekly_capacity_if_dedicated_episodes": 19,
+                "recommended_daily_mix_episodes": "1 episode every 2 days (or 3-4/week) for WildHeart Stories",
+            },
+        },
+        "sustainable_weekly_initial_queue": {
+            "total_episodes_per_week": 14,
+            "breakdown": {
+                "knowledgestream_ai": "4/week (local FFmpeg/UI, 0 GPU hrs)",
+                "nexus_cinema": "3/week (LTX-Video-0.9.5, ~1.2 GPU hrs/week)",
+                "origins_uncovered": "3/week (LTX-Video-0.9.5, ~1.2 GPU hrs/week)",
+                "beyond_reality": "2/week (LTX-Video-0.9.5, ~0.8 GPU hrs/week)",
+                "wildheart_stories": "2/week (Wan2.2-TI2V-5B INT8, ~3.1 GPU hrs/week)",
+            },
+            "total_weekly_kaggle_gpu_hours_estimated": 6.3,
+            "safety_margin_within_30h_quota_hours": 23.7,
+        },
+        "youtube_api_limits_and_ypp_policy": {
+            "videos_insert_daily_bucket_calls": 100,
+            "videos_insert_cost_units_per_call": 1,
+            "general_data_api_daily_quota_units": 10000,
+            "unverified_app_private_lock_status": "Lifted by YouTube for standard privacyStatus uploads (NEXUS keeps NEXUS_AUTO_PUBLISH_ENABLED=false locally until explicit approval).",
+            "api_compliance_audit_required_when": "Requesting quota increases (>100 uploads/day) or when contacted by YouTube API Services.",
+            "testing_mode_refresh_token_expiry_days": 7,
+            "ypp_eligibility_long_form": "1,000 subscribers + 4,000 valid public watch hours (12 months)",
+            "ypp_eligibility_shorts": "1,000 subscribers + 10,000,000 valid public Shorts views (90 days)",
+            "synthetic_media_disclosure_required": True,
+            "inauthentic_content_rule": "Mass templated automation without human-directed originality risks YPP rejection; human review & bespoke scripts enforced.",
+        },
+    }
+
+
 @router.get("/channels/{channel_id}/analytics")
 def get_channel_analytics(channel_id: str, request: Request) -> Dict[str, Any]:
     with _db(request) as db:
@@ -541,16 +718,20 @@ def get_channel_analytics(channel_id: str, request: Request) -> Dict[str, Any]:
             .limit(20)
             .all()
         )
-        cred = MultiChannelYouTubeService.channel_credentials_status(ch)
+        cred = MultiChannelYouTubeService(_settings(request)).channel_credentials_status(ch)
+        recs = [
+            "Connect per-channel YouTube OAuth via the Connection Wizard before running performance comparisons — zero synthetic views or revenue are ever generated."
+        ]
+        if cred["oauth_configured"]:
+            latest_breakdown = json.loads(rows[0].traffic_sources_json or "{}") if rows else {}
+            recs = latest_breakdown.get("data_driven_recommendations") or [
+                "OAuth connected! Click 'Check Live YT Analytics' to fetch verified views, retention, watch time & episode comparisons."
+            ]
         return {
             "channel": serialize_channel(ch),
             "credentials": cred,
             "snapshots": [serialize_analytics_snapshot(r) for r in rows],
-            "recommendations": [
-                "Connect per-channel YouTube Analytics OAuth tokens before running performance comparisons — zero synthetic views or revenue are ever generated."
-                if not cred["oauth_configured"]
-                else "Compare 45s vs 60s retention curves once 5+ private/published episodes report live watch time."
-            ],
+            "recommendations": recs,
         }
 
 

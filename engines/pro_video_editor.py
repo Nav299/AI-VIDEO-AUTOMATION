@@ -156,13 +156,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             canvas = img.copy()
             draw = ImageDraw.Draw(canvas, "RGBA")
             f_title_fit, lines, line_widths = _fit_wrapped_lines(draw, headline)
-            band_h = max(int(h * 0.16), 96 + len(lines) * 48)
-            draw.rectangle([(0, 0), (w, band_h)], fill=(10, 15, 28, 224))
+            band_h = max(int(h * 0.16), 116 + len(lines) * 48)
+            draw.rectangle([(0, 0), (w, band_h)], fill=(10, 15, 28, 255))
+            draw.rectangle([(0, band_h - 4), (w, band_h)], fill=accent_hex or "#38BDF8")
             draw.text((48, 28), channel_name.upper(), fill=accent_hex or "#38BDF8", font=f_sub)
-            y_cur = 70
+            y_cur = 72
             for ln in lines:
                 draw.text((48, y_cur), ln, fill="#FFFFFF", font=f_title_fit)
-                y_cur += 46
+                y_cur += 48
             overflow_report.append({
                 "file": fname,
                 "lines": lines,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -112,11 +113,25 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     publisher = PublishingOrchestrator(settings)
     analytics_service = AnalyticsService(settings)
     scheduler = AutonomousScheduler(settings)
+    from scheduler.daemon import MultiChannelPeriodicRunner
+
+    periodic_enabled = os.getenv("NEXUS_MULTI_CHANNEL_PERIODIC_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+    periodic_interval = max(1, int(os.getenv("NEXUS_MULTI_CHANNEL_PERIODIC_INTERVAL_S", "300") or "300"))
+    mc_periodic_runner = MultiChannelPeriodicRunner(
+        settings=settings,
+        enabled=periodic_enabled,
+        interval_seconds=periodic_interval,
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         db_manager.create_tables()
-        yield
+        if periodic_enabled:
+            await mc_periodic_runner.start(db_manager)
+        try:
+            yield
+        finally:
+            await mc_periodic_runner.stop()
 
     app = FastAPI(
         title=settings.app_name,
@@ -126,6 +141,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     )
     app.state.db_manager = db_manager
     app.state.settings = settings
+    app.state.mc_periodic_runner = mc_periodic_runner
     from backend.multi_channel_router import router as multi_channel_router
     app.include_router(multi_channel_router)
     app.add_middleware(

@@ -500,8 +500,221 @@ class MultiChannelSystemTests(unittest.TestCase):
         self.assertTrue(res["thumbnail_overflow_validated"])
         self.assertEqual(rendered_indices, [4, 5, 6, 7, 8, 9])
 
-        # Verify HTTP execute route responds cleanly when guarded/deferred on non-queued remote GPU channels
+        # Verify HTTP execute route enforces Kaggle concurrency quota without making network calls
         sched2.register_active_kernel("naveen321nrom/nexus-wildheart-ep01", "wildheart_stories", 1, "RUNNING")
-        r = self.client.post("/api/scheduler/multi-channel/execute?force_channel_slug=wildheart_stories")
+        sched2.register_active_kernel("naveen321nrom/nexus-origins-ep01", "origins_uncovered", 1, "RUNNING")
+        r = self.client.post("/api/scheduler/multi-channel/execute?force_channel_slug=beyond_reality")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["status"], "deferred")
+        self.assertEqual(r.json()["status"], "deferred_quota_exhausted")
+
+    def test_cloud_workflow_submit_poll_retrieve_compose_and_failed_recovery(self) -> None:
+        import shutil
+        import subprocess
+        from PIL import Image
+        from scheduler.daemon import MultiChannelProductionScheduler
+
+        settings = self.app.state.settings
+        chans = self.client.get("/api/channels").json()["channels"]
+        self.assertEqual(len(chans), 5)
+
+        sample_dir = self.storage_dir / "mock_kaggle_clips"
+        sample_dir.mkdir(parents=True, exist_ok=True)
+        for i in range(1, 10):
+            png = sample_dir / f"s_{i:02d}.png"
+            mp4 = sample_dir / f"clip_scene_{i:02d}.mp4"
+            Image.new("RGB", (540, 960), (25, 40 + i * 10, 90)).save(png)
+            subprocess.run(
+                ["ffmpeg", "-y", "-loop", "1", "-i", str(png), "-t", "5.04", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4)],
+                capture_output=True, check=True, timeout=60,
+            )
+
+        class MockKaggleRunner:
+            def __init__(self) -> None:
+                self.phase = "NONE"
+                self.push_calls = 0
+
+            def auth_status(self):
+                return {"credentials_configured": True, "username": "mockuser"}
+
+            def get_kernel_status(self, kernel_id: str):
+                return {"kernel_id": kernel_id, "status": "OK", "raw": f'{kernel_id} has status "KernelWorkerStatus.{self.phase}"'}
+
+            def push_kernel(self, _pkg_dir):
+                self.push_calls += 1
+                self.phase = "QUEUED"
+                return {"submitted": True, "status": "SUBMITTED", "kernel_id": "mockuser/nexus-nexus-cinema-ep01"}
+
+            def download_kernel_output(self, kernel_id: str, output_dir: Path):
+                output_dir.mkdir(parents=True, exist_ok=True)
+                files = []
+                for p in sorted(sample_dir.glob("*.mp4")):
+                    dst = output_dir / p.name
+                    shutil.copy2(p, dst)
+                    files.append(str(dst))
+                return {"downloaded": True, "kernel_id": kernel_id, "files": files}
+
+        kr = MockKaggleRunner()
+        sched = MultiChannelProductionScheduler(settings)
+        with self.app.state.db_manager.SessionLocal() as db:
+            # 1. Submit cloud GPU episode
+            r1 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            self.assertEqual(r1["status"], "remote_gpu_submitted")
+            self.assertEqual(kr.push_calls, 1)
+
+            # 2. Duplicate prevention while QUEUED
+            r2 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            self.assertEqual(r2["status"], "deferred_duplicate_gpu")
+            self.assertEqual(kr.push_calls, 1)
+
+            # 3. Failed GPU job recovery clears active lock cleanly
+            kr.phase = "ERROR"
+            r3 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            self.assertEqual(r3["status"], "recovered_from_failed_gpu_job")
+            self.assertTrue(r3["retry_eligible"])
+
+            # 4. Concurrent execution safety lock check
+            self.assertTrue(MultiChannelProductionScheduler._EXECUTION_LOCK.acquire(blocking=False))
+            try:
+                r_conc = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+                self.assertEqual(r_conc["status"], "skipped_concurrent_execution")
+            finally:
+                MultiChannelProductionScheduler._EXECUTION_LOCK.release()
+
+            # 5. Retry submit -> COMPLETE -> pull outputs -> compose >=45s -> pending_review
+            kr.phase = "NONE"
+            r4 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            self.assertEqual(r4["status"], "remote_gpu_submitted")
+            self.assertEqual(kr.push_calls, 2)
+
+            kr.phase = "COMPLETE"
+            r5 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            self.assertEqual(r5["status"], "completed_for_human_review")
+            self.assertEqual(r5["episode_status"], "PILOT_READY")
+            self.assertEqual(r5["approval_status"], "pending_review")
+            self.assertGreaterEqual(r5["duration_seconds"], 45.0)
+            self.assertTrue(r5["overall_passed"])
+            self.assertTrue(r5["commercial_publish_cleared"])
+
+    def test_periodic_scheduler_background_ticks_and_toggle(self) -> None:
+        import time
+
+        # Ensure periodic runner is stopped cleanly initially
+        st0 = self.client.get("/api/scheduler/multi-channel/periodic-status").json()
+        self.assertFalse(st0["running"])
+        self.assertTrue(st0["requires_os_service_for_24_7_reboot_survival"])
+
+        # Start periodic runner at 1s interval and verify background ticks execute automatically
+        t_on = self.client.post("/api/scheduler/multi-channel/periodic-toggle?enabled=true&interval_seconds=1")
+        self.assertEqual(t_on.status_code, 200)
+        self.assertTrue(t_on.json()["enabled"])
+
+        time.sleep(2.2)
+        st1 = self.client.get("/api/scheduler/multi-channel/periodic-status").json()
+        self.assertGreaterEqual(st1["ticks_executed"], 1)
+
+        t_off = self.client.post("/api/scheduler/multi-channel/periodic-toggle?enabled=false")
+        self.assertEqual(t_off.status_code, 200)
+        self.assertFalse(t_off.json()["running"])
+
+    def test_youtube_oauth_wizard_pkce_isolation_refresh_disconnect_and_growth(self) -> None:
+        import json
+        from publishing.multi_channel_youtube import MultiChannelYouTubeService
+
+        chans = self.client.get("/api/channels").json()["channels"]
+        ks = next(c for c in chans if c["slug"] == "knowledgestream_ai")
+        cine = next(c for c in chans if c["slug"] == "nexus_cinema")
+
+        # 1. Start wizard for KnowledgeStream AI (no client_secret leaked in response)
+        r_start = self.client.post(
+            f"/api/channels/{ks['id']}/oauth/start",
+            json={"client_id": "test-client-id-123", "client_secret": "super-secret-xyz"},
+        )
+        self.assertEqual(r_start.status_code, 200)
+        start_d = r_start.json()
+        self.assertIn("code_challenge_method=S256", start_d["authorize_url"])
+        self.assertIn("http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fyoutube%2Foauth%2Fcallback", start_d["authorize_url"])
+        self.assertNotIn("super-secret-xyz", json.dumps(start_d))
+        self.assertFalse(start_d["manual_refresh_token_copy_required"])
+
+        # 2. Simulate loopback token exchange + channel mismatch rejection when bound to different channel
+        svc = MultiChannelYouTubeService(self.app.state.settings)
+        with self.app.state.db_manager.SessionLocal() as db:
+            from backend.db_models import ChannelProfile
+            ks_row = db.get(ChannelProfile, ks["id"])
+            ks_row.youtube_channel_ref = "UC_EXPECTED_KS"
+            db.commit()
+
+            with self.assertRaises(ValueError):
+                svc.oauth_wizard.complete_callback(
+                    db=db,
+                    code="auth-code-1",
+                    state=start_d["state"],
+                    token_post_fn=lambda _u, _d: {"access_token": "acc-1", "refresh_token": "ref-1", "expires_in": 3600},
+                    channel_lookup_fn=lambda *_a: {"actual_channel_id": "UC_WRONG_CHAN", "actual_channel_title": "Wrong"},
+                )
+
+            # Re-start and succeed with matching channel ID
+            start_d2 = self.client.post(f"/api/channels/{ks['id']}/oauth/start", json={}).json()
+            done = svc.oauth_wizard.complete_callback(
+                db=db,
+                code="auth-code-2",
+                state=start_d2["state"],
+                token_post_fn=lambda _u, _d: {"access_token": "acc-ok", "refresh_token": "ref-ok", "expires_in": 3600},
+                channel_lookup_fn=lambda *_a: {"actual_channel_id": "UC_EXPECTED_KS", "actual_channel_title": "KnowledgeStream Official"},
+            )
+            self.assertTrue(done["connected"])
+            self.assertEqual(done["verified_channel_id"], "UC_EXPECTED_KS")
+
+            # Verify strict cross-channel isolation (NEXUS Cinema stays NOT CONNECTED)
+            st_ks = self.client.get(f"/api/channels/{ks['id']}/oauth/status").json()
+            st_cine = self.client.get(f"/api/channels/{cine['id']}/oauth/status").json()
+            self.assertTrue(st_ks["oauth_configured"])
+            self.assertEqual(st_ks["credential_source"], "local_token_vault")
+            self.assertFalse(st_cine["oauth_configured"])
+            self.assertNotIn("ref-ok", json.dumps(st_ks))
+            self.assertNotIn("super-secret-xyz", json.dumps(st_ks))
+
+            # Verify refresh works cleanly
+            ref_res = svc.oauth_wizard.refresh_channel_token(
+                ks_row,
+                token_post_fn=lambda _u, _d: {"access_token": "acc-refreshed", "expires_in": 3600},
+            )
+            self.assertTrue(ref_res["refreshed"])
+
+            # Verify growth analytics computes live retention & episode comparisons cleanly without fabricating revenue
+            class _Exec:
+                def __init__(self, payload): self._p = payload
+                def execute(self): return self._p
+            class _Reports:
+                def query(self, **kw):
+                    m = kw.get("metrics", "")
+                    if "dimensions" in kw:
+                        return _Exec({"rows": [["vid_ep1", 420, 310.5, 44.2, 68.5, 31], ["vid_ep2", 180, 95.0, 31.6, 49.0, 12]]})
+                    if m == "estimatedRevenue":
+                        raise RuntimeError("Channel not in YPP")
+                    return _Exec({"rows": [[600, 405.5, 40.5, 19, 43, 8]]})
+            class _FakeYTA:
+                def reports(self): return _Reports()
+
+            snap = svc.fetch_channel_analytics(db, ks_row, yta_client=_FakeYTA())
+            self.assertTrue(snap.is_verified_live)
+            self.assertEqual(snap.views, 600)
+            self.assertIsNone(snap.estimated_revenue_usd)
+            self.assertAlmostEqual(snap.retention_pct or 0.0, 58.75, places=2)
+            tb = json.loads(snap.traffic_sources_json)
+            self.assertEqual(len(tb["episode_comparisons"]), 2)
+            self.assertTrue(any("vid_ep1" in r for r in tb["data_driven_recommendations"]))
+
+        # Disconnect wipes ONLY KnowledgeStream token vault cleanly
+        r_disc = self.client.delete(f"/api/channels/{ks['id']}/oauth/disconnect")
+        self.assertEqual(r_disc.status_code, 200)
+        self.assertFalse(self.client.get(f"/api/channels/{ks['id']}/oauth/status").json()["oauth_configured"])
+
+    def test_production_capacity_and_initial_manageable_queue(self) -> None:
+        r = self.client.get("/api/production/capacity")
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertEqual(d["strict_budget_inr"], 0)
+        self.assertEqual(d["youtube_api_limits_and_ypp_policy"]["videos_insert_daily_bucket_calls"], 100)
+        self.assertTrue(d["youtube_api_limits_and_ypp_policy"]["synthetic_media_disclosure_required"])
+        self.assertLessEqual(d["sustainable_weekly_initial_queue"]["total_weekly_kaggle_gpu_hours_estimated"], 30.0)

@@ -100,26 +100,20 @@ class MultiChannelYouTubeService:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        from publishing.youtube_oauth_wizard import YouTubeOAuthWizard
 
-    @staticmethod
-    def channel_credentials_status(channel: ChannelProfile) -> Dict[str, Any]:
-        prefix = channel.credential_env_prefix.strip().upper()
-        cid = bool(os.getenv(f"{prefix}_CLIENT_ID", "").strip())
-        csec = bool(os.getenv(f"{prefix}_CLIENT_SECRET", "").strip())
-        rtok = bool(os.getenv(f"{prefix}_REFRESH_TOKEN", "").strip())
-        return {
-            "channel_slug": channel.slug,
-            "credential_env_prefix": prefix,
-            "oauth_configured": bool(cid and csec and rtok),
-            "youtube_channel_ref": channel.youtube_channel_ref,
-        }
+        self.oauth_wizard = YouTubeOAuthWizard(settings)
+
+    def channel_credentials_status(self, channel: ChannelProfile) -> Dict[str, Any]:
+        return self.oauth_wizard.connection_status(channel)
 
     def verify_channel_identity(self, channel: ChannelProfile) -> Dict[str, Any]:
         """Verify live OAuth token strictly belongs to the target isolated channel without exposing secrets."""
         cred = self.channel_credentials_status(channel)
+        loaded = self.oauth_wizard.load_channel_credentials(channel)
         prefix = cred["credential_env_prefix"]
         expected_ref = (channel.youtube_channel_ref or "").strip()
-        if not cred["oauth_configured"]:
+        if not loaded:
             return {
                 "channel_slug": channel.slug,
                 "credential_env_prefix": prefix,
@@ -129,18 +123,18 @@ class MultiChannelYouTubeService:
                 "expected_channel_ref": expected_ref,
                 "actual_channel_id": None,
                 "actual_channel_title": None,
-                "isolation_check": f"Reads strictly {prefix}_CLIENT_ID / _SECRET / _REFRESH_TOKEN only.",
+                "isolation_check": f"Reads strictly {prefix}_CLIENT_ID / _SECRET / _REFRESH_TOKEN or storage/oauth_tokens/{channel.slug}.json only.",
             }
         try:
             from google.oauth2.credentials import Credentials
             from googleapiclient.discovery import build
 
             oauth_creds = Credentials(
-                token=None,
-                refresh_token=os.environ[f"{prefix}_REFRESH_TOKEN"],
+                token=loaded.get("access_token"),
+                refresh_token=loaded["refresh_token"],
                 token_uri="https://oauth2.googleapis.com/token",
-                client_id=os.environ[f"{prefix}_CLIENT_ID"],
-                client_secret=os.environ[f"{prefix}_CLIENT_SECRET"],
+                client_id=loaded["client_id"],
+                client_secret=loaded["client_secret"],
                 scopes=["https://www.googleapis.com/auth/youtube.readonly"],
             )
             yt = build("youtube", "v3", credentials=oauth_creds)
@@ -164,13 +158,14 @@ class MultiChannelYouTubeService:
             return {
                 "channel_slug": channel.slug,
                 "credential_env_prefix": prefix,
+                "credential_source": loaded["source"],
                 "oauth_configured": True,
                 "identity_verified": matches,
                 "status": "VERIFIED" if matches else "CHANNEL_ID_MISMATCH",
                 "expected_channel_ref": expected_ref,
                 "actual_channel_id": actual_id,
                 "actual_channel_title": actual_title,
-                "isolation_check": f"Strictly bound via {prefix}_* env variables.",
+                "isolation_check": f"Strictly bound via {loaded['source']} ({channel.slug}).",
             }
         except Exception as exc:
             return {
@@ -237,10 +232,11 @@ class MultiChannelYouTubeService:
         if content_hash and dup is not None:
             blockers.append(f"Duplicate content_hash '{content_hash[:12]}' already uploaded for this channel.")
 
+        loaded = self.oauth_wizard.load_channel_credentials(channel)
         cred = self.channel_credentials_status(channel)
-        if execute_live_private_test and not cred["oauth_configured"]:
+        if execute_live_private_test and loaded is None:
             blockers.append(
-                f"Channel '{channel.slug}' OAuth credentials ({cred['credential_env_prefix']}_CLIENT_ID/SECRET/REFRESH_TOKEN) not configured in environment."
+                f"Channel '{channel.slug}' OAuth credentials ({cred['credential_env_prefix']}_* or local OAuth wizard vault) not configured."
             )
 
         status = "BLOCKED" if blockers else "DRY_RUN_VALIDATED"
@@ -248,17 +244,17 @@ class MultiChannelYouTubeService:
 
         if not blockers and execute_live_private_test:
             # Official YouTube Data API v3 upload forced strictly to privacyStatus='private' unless kill-switch explicitly lifted
-            prefix = cred["credential_env_prefix"]
+            assert loaded is not None
             from google.oauth2.credentials import Credentials
             from googleapiclient.discovery import build
             from googleapiclient.http import MediaFileUpload
 
             creds = Credentials(
-                token=None,
-                refresh_token=os.environ[f"{prefix}_REFRESH_TOKEN"],
+                token=loaded.get("access_token"),
+                refresh_token=loaded["refresh_token"],
                 token_uri="https://oauth2.googleapis.com/token",
-                client_id=os.environ[f"{prefix}_CLIENT_ID"],
-                client_secret=os.environ[f"{prefix}_CLIENT_SECRET"],
+                client_id=loaded["client_id"],
+                client_secret=loaded["client_secret"],
                 scopes=["https://www.googleapis.com/auth/youtube.upload"],
             )
             youtube = build("youtube", "v3", credentials=creds)
@@ -312,10 +308,16 @@ class MultiChannelYouTubeService:
         db.refresh(job)
         return job
 
-    def fetch_channel_analytics(self, db: Session, channel: ChannelProfile) -> ChannelAnalyticsSnapshot:
-        """Fetch real YouTube Analytics API data when authorized; NEVER fabricate views, retention, or revenue."""
+    def fetch_channel_analytics(
+        self,
+        db: Session,
+        channel: ChannelProfile,
+        yta_client: Optional[Any] = None,
+    ) -> ChannelAnalyticsSnapshot:
+        """Fetch real YouTube Analytics API data (views, retention, episodes, revenue); NEVER fabricate metrics."""
+        loaded = self.oauth_wizard.load_channel_credentials(channel)
         cred = self.channel_credentials_status(channel)
-        if not cred["oauth_configured"]:
+        if loaded is None and yta_client is None:
             snap = ChannelAnalyticsSnapshot(
                 id=str(uuid.uuid4()),
                 channel_id=channel.id,
@@ -331,7 +333,7 @@ class MultiChannelYouTubeService:
                 estimated_revenue_usd=None,
                 is_verified_live=False,
                 notes=(
-                    f"YouTube Analytics API credentials ({cred['credential_env_prefix']}_CLIENT_ID/SECRET/REFRESH_TOKEN) "
+                    f"YouTube Analytics API credentials ({cred['credential_env_prefix']}_* or local OAuth vault) "
                     "are not connected. Displaying null/unconnected rather than fabricated analytics."
                 ),
             )
@@ -341,19 +343,23 @@ class MultiChannelYouTubeService:
             return snap
 
         # Official YouTube Analytics API v2 path when OAuth is supplied
-        prefix = cred["credential_env_prefix"]
-        from google.oauth2.credentials import Credentials
-        from googleapiclient.discovery import build
+        if yta_client is None:
+            assert loaded is not None
+            from google.oauth2.credentials import Credentials
+            from googleapiclient.discovery import build
 
-        creds = Credentials(
-            token=None,
-            refresh_token=os.environ[f"{prefix}_REFRESH_TOKEN"],
-            token_uri="https://oauth2.googleapis.com/token",
-            client_id=os.environ[f"{prefix}_CLIENT_ID"],
-            client_secret=os.environ[f"{prefix}_CLIENT_SECRET"],
-            scopes=["https://www.googleapis.com/auth/yt-analytics.readonly"],
-        )
-        yta = build("youtubeAnalytics", "v2", credentials=creds)
+            creds = Credentials(
+                token=loaded.get("access_token"),
+                refresh_token=loaded["refresh_token"],
+                token_uri="https://oauth2.googleapis.com/token",
+                client_id=loaded["client_id"],
+                client_secret=loaded["client_secret"],
+                scopes=["https://www.googleapis.com/auth/yt-analytics.readonly"],
+            )
+            yta = build("youtubeAnalytics", "v2", credentials=creds)
+        else:
+            yta = yta_client
+
         end_d = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         rep = yta.reports().query(
             ids="channel==MINE",
@@ -363,19 +369,91 @@ class MultiChannelYouTubeService:
         ).execute()
         rows = rep.get("rows") or [[0, 0.0, 0.0, 0, 0, 0]]
         r0 = rows[0]
+        views_val = int(r0[0])
+        watch_min = float(r0[1])
+        avg_dur_s = float(r0[2])
+        subs_gained = int(r0[3])
+        likes_val = int(r0[4])
+        comments_val = int(r0[5])
+
+        # Episode / Video comparison breakdown
+        ep_rows: List[Dict[str, Any]] = []
+        try:
+            vid_rep = yta.reports().query(
+                ids="channel==MINE",
+                startDate="2026-01-01",
+                endDate=end_d,
+                dimensions="video",
+                metrics="views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes",
+                sort="-views",
+                maxResults=10,
+            ).execute()
+            for vr in vid_rep.get("rows") or []:
+                ep_rows.append({
+                    "video_id": vr[0],
+                    "views": int(vr[1]),
+                    "watch_time_minutes": float(vr[2]),
+                    "avg_view_duration_seconds": float(vr[3]),
+                    "retention_pct": float(vr[4]),
+                    "likes": int(vr[5]) if len(vr) > 5 else None,
+                })
+        except Exception:
+            pass
+
+        avg_ret = (
+            round(sum(r["retention_pct"] for r in ep_rows if r.get("retention_pct") is not None) / len(ep_rows), 2)
+            if ep_rows
+            else None
+        )
+
+        # Revenue query (only available when YPP monetization & monetary scope active)
+        rev_usd: Optional[float] = None
+        rev_note = "YPP revenue unavailable until monetized or monetary scope granted."
+        try:
+            rev_rep = yta.reports().query(
+                ids="channel==MINE",
+                startDate="2026-01-01",
+                endDate=end_d,
+                metrics="estimatedRevenue",
+            ).execute()
+            rrows = rev_rep.get("rows") or []
+            if rrows and rrows[0] and rrows[0][0] is not None:
+                rev_usd = round(float(rrows[0][0]), 2)
+                rev_note = "Verified live YPP estimatedRevenue from YouTube Analytics API v2."
+        except Exception:
+            pass
+
+        # Grounded original content recommendations computed from real observed metrics only
+        perf_recs: List[str] = []
+        if views_val == 0:
+            perf_recs.append("Zero views recorded so far — publish approved Shorts/long-form pilots to unlock retention telemetry.")
+        else:
+            if avg_ret is not None and avg_ret < 55.0:
+                perf_recs.append(f"Average retention {avg_ret}% is below 55% target: sharpen first 3-second hook and tighten transitions.")
+            elif avg_ret is not None:
+                perf_recs.append(f"Strong retention ({avg_ret}%): replicate winning hook pacing on upcoming Season 1 episodes.")
+            if len(ep_rows) >= 2:
+                top_v = max(ep_rows, key=lambda x: x["views"])
+                perf_recs.append(f"Top video '{top_v['video_id']}' ({top_v['views']} views, {top_v['retention_pct']}% retention) outperforms peers — prioritize follow-up continuity.")
+
+        breakdown = {
+            "episode_comparisons": ep_rows,
+            "revenue_status": rev_note,
+            "data_driven_recommendations": perf_recs,
+        }
         snap = ChannelAnalyticsSnapshot(
             id=str(uuid.uuid4()),
             channel_id=channel.id,
             source="youtube_analytics_api",
-            views=int(r0[0]),
-            watch_time_minutes=float(r0[1]),
-            avg_view_duration_seconds=float(r0[2]),
-            retention_pct=None,
-            subscribers_gained=int(r0[3]),
-            likes=int(r0[4]),
-            comments=int(r0[5]),
-            traffic_sources_json="{}",
-            estimated_revenue_usd=None,
+            views=views_val,
+            watch_time_minutes=watch_min,
+            avg_view_duration_seconds=avg_dur_s,
+            retention_pct=avg_ret,
+            subscribers_gained=subs_gained,
+            likes=likes_val,
+            comments=comments_val,
+            traffic_sources_json=json.dumps(breakdown),
+            estimated_revenue_usd=rev_usd,
             is_verified_live=True,
             notes="Verified live query from YouTube Analytics API v2 (channel==MINE).",
         )

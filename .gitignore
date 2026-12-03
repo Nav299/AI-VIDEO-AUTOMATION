@@ -28,6 +28,7 @@ storage/scheduler_state.json
 storage/multi_channel/
 storage/multi_channel_pilots/
 storage/test_voices/
+storage/oauth_tokens/
 assets/branding/
 models/weights/
 *.mp4

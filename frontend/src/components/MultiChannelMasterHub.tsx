@@ -114,6 +114,12 @@ export default function MultiChannelMasterHub() {
   const [dialogueSample, setDialogueSample] = useState<Record<string, unknown> | null>(null);
   const [scriptDuration, setScriptDuration] = useState<number>(45);
   const [scriptText, setScriptText] = useState<string>("");
+  const [oauthStatus, setOauthStatus] = useState<Record<string, unknown> | null>(null);
+  const [oauthClientId, setOauthClientId] = useState<string>("");
+  const [oauthClientSecret, setOauthClientSecret] = useState<string>("");
+  const [oauthSecretJson, setOauthSecretJson] = useState<string>("");
+  const [oauthAuthUrl, setOauthAuthUrl] = useState<string>("");
+  const [capacityData, setCapacityData] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState<boolean>(false);
 
   const selectedChannel = channels.find((c) => c.id === selectedId) || channels[0] || null;
@@ -161,12 +167,14 @@ export default function MultiChannelMasterHub() {
     setEditName(ch.name);
     setEditTagline(ch.tagline);
     try {
-      const [sRes, tRes, mRes, aRes, pRes] = await Promise.all([
+      const [sRes, tRes, mRes, aRes, pRes, oRes, capRes] = await Promise.all([
         fetch(`${API_BASE}/api/channels/${ch.id}/series`),
         fetch(`${API_BASE}/api/trends?channel_id=${ch.id}`),
         fetch(`${API_BASE}/api/music/recommendations?channel_slug=${ch.slug}`),
         fetch(`${API_BASE}/api/channels/${ch.id}/analytics`),
         fetch(`${API_BASE}/api/channels/${ch.id}/publish-jobs`),
+        fetch(`${API_BASE}/api/channels/${ch.id}/oauth/status`),
+        fetch(`${API_BASE}/api/production/capacity`),
       ]);
       if (sRes.ok) {
         const sd = await sRes.json();
@@ -183,6 +191,8 @@ export default function MultiChannelMasterHub() {
       if (mRes.ok) setMusicRec(await mRes.json());
       if (aRes.ok) setAnalyticsData(await aRes.json());
       if (pRes.ok) setPublishJobs((await pRes.json()).publish_jobs || []);
+      if (oRes.ok) setOauthStatus(await oRes.json());
+      if (capRes.ok) setCapacityData(await capRes.json());
     } catch {
       // ignore transient reload
     }
@@ -364,6 +374,75 @@ export default function MultiChannelMasterHub() {
       if (res.ok) {
         const snap = await res.json();
         setMcStatus(`Analytics checked: ${snap.source} (${snap.is_verified_live ? "LIVE" : "Unconnected — zero fake metrics"}).`);
+        await loadChannelDetails(selectedChannel);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStartOAuthWizard() {
+    if (!selectedChannel) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/oauth/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: oauthClientId || undefined,
+          client_secret: oauthClientSecret || undefined,
+          client_secret_json: oauthSecretJson || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMcStatus(`OAuth Wizard error: ${data.detail || "Check client credentials"}`);
+        return;
+      }
+      setOauthAuthUrl(String(data.authorize_url || ""));
+      setOauthClientSecret("");
+      setOauthSecretJson("");
+      setMcStatus(`OAuth PKCE URL generated cleanly for ${selectedChannel.name} (loopback callback — no manual token copy needed).`);
+      await loadChannelDetails(selectedChannel);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleVerifyOAuth() {
+    if (!selectedChannel) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/verify-identity`);
+      const data = await res.json();
+      setMcStatus(`OAuth Identity (${selectedChannel.slug}): ${data.status}${data.actual_channel_id ? ` -> ${data.actual_channel_id}` : ""}`);
+      await loadChannelDetails(selectedChannel);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRefreshOAuthToken() {
+    if (!selectedChannel) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/oauth/refresh`, { method: "POST" });
+      const data = await res.json();
+      setMcStatus(`OAuth Token Refresh (${selectedChannel.slug}): ${data.status}`);
+      await loadChannelDetails(selectedChannel);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDisconnectOAuth() {
+    if (!selectedChannel) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/oauth/disconnect`, { method: "DELETE" });
+      if (res.ok) {
+        setOauthAuthUrl("");
+        setMcStatus(`Disconnected YouTube OAuth token vault for ${selectedChannel.slug}. Other channels untouched.`);
         await loadChannelDetails(selectedChannel);
       }
     } finally {
@@ -720,12 +799,56 @@ export default function MultiChannelMasterHub() {
       {subTab === "publish" && selectedChannel && (
         <div className="card" style={{ background: "#091224", padding: 14 }}>
           <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
-            <h3 style={{ margin: 0 }}>Channel-Isolated Publishing &amp; YouTube Analytics — {selectedChannel.name}</h3>
+            <h3 style={{ margin: 0 }}>YouTube Connection Wizard, Publishing &amp; Analytics — {selectedChannel.name}</h3>
             <div className="row" style={{ gap: 6 }}>
               {selectedEp && <button type="button" onClick={() => handleDryRunPublish(selectedEp)} disabled={busy}>Dry-Run YT Check (Ep {selectedEp.episode_number})</button>}
               <button type="button" className="secondary" onClick={handleRefreshAnalytics} disabled={busy}>Check Live YT Analytics</button>
             </div>
           </div>
+
+          <div className="card" style={{ padding: 12, background: "#0d172e", marginBottom: 12, borderColor: "#1d4ed8", fontSize: "0.78rem" }}>
+            <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
+              <strong>Local Google OAuth Connection Wizard ({selectedChannel.slug})</strong>
+              <span className={`badge ${oauthStatus?.oauth_configured ? "ok" : "warn"}`}>
+                {oauthStatus?.oauth_configured ? `CONNECTED (${String(oauthStatus.verified_channel_id || oauthStatus.credential_source)})` : "NOT CONNECTED"}
+              </span>
+            </div>
+            <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8 }}>
+              <input
+                type="text"
+                placeholder="Google OAuth Client ID (or reuse saved)"
+                value={oauthClientId}
+                onChange={(e) => setOauthClientId(e.target.value)}
+                style={{ padding: 6, background: "#071020", border: "1px solid #334155", color: "#e2e8f0" }}
+              />
+              <input
+                type="password"
+                placeholder="Google OAuth Client Secret (stored locally only)"
+                value={oauthClientSecret}
+                onChange={(e) => setOauthClientSecret(e.target.value)}
+                style={{ padding: 6, background: "#071020", border: "1px solid #334155", color: "#e2e8f0" }}
+              />
+            </div>
+            <textarea
+              rows={2}
+              placeholder="Optional: paste downloaded Google OAuth client_secret.json here (parsed & saved strictly in local isolated vault; never committed)"
+              value={oauthSecretJson}
+              onChange={(e) => setOauthSecretJson(e.target.value)}
+              style={{ width: "100%", padding: 6, background: "#071020", border: "1px solid #334155", color: "#e2e8f0", marginBottom: 8 }}
+            />
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <button type="button" onClick={handleStartOAuthWizard} disabled={busy}>1. Prepare Google Auth Link</button>
+              {oauthAuthUrl && (
+                <a href={oauthAuthUrl} target="_blank" rel="noreferrer" className="button" style={{ background: "#0284c7", color: "#fff", padding: "6px 10px", borderRadius: 6, textDecoration: "none" }}>
+                  2. Authorize Google Account (Loopback)
+                </a>
+              )}
+              <button type="button" className="secondary" onClick={handleVerifyOAuth} disabled={busy}>Verify Expected Channel ID</button>
+              <button type="button" className="secondary" onClick={handleRefreshOAuthToken} disabled={busy}>Refresh Token</button>
+              <button type="button" className="danger" onClick={handleDisconnectOAuth} disabled={busy}>Disconnect Channel</button>
+            </div>
+          </div>
+
           <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <div className="card" style={{ padding: 10, background: "#0d172e", fontSize: "0.76rem" }}>
               <strong>Publishing Queue &amp; Cross-Channel Audit ({publishJobs.length})</strong>
@@ -735,6 +858,13 @@ export default function MultiChannelMasterHub() {
                   <div style={{ color: "var(--muted)" }}>{String(p.blocker_reason || "Validated cleanly for private test upload")}</div>
                 </div>
               ))}
+              {capacityData && (
+                <div style={{ marginTop: 10, borderTop: "1px solid #1e293b", paddingTop: 6, color: "var(--muted)" }}>
+                  <strong>Free Production &amp; YouTube API Policy Summary:</strong>
+                  <div>• Kaggle Weekly Quota: 30 hrs/wk (Est. Queue: ~6.3 hrs/wk for 14 eps/wk)</div>
+                  <div>• Upload Cap: 100 `videos.insert` calls/day (`1` unit/call in dedicated bucket)</div>
+                </div>
+              )}
             </div>
             <div className="card" style={{ padding: 10, background: "#0d172e", fontSize: "0.76rem" }}>
               <strong>YouTube Analytics (Honest Live Verification)</strong>

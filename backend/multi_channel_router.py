@@ -790,3 +790,111 @@ def refresh_channel_analytics(channel_id: str, request: Request) -> Dict[str, An
         svc = MultiChannelYouTubeService(_settings(request))
         snap = svc.fetch_channel_analytics(db, ch)
         return serialize_analytics_snapshot(snap)
+
+
+@router.post("/channels/{channel_id}/frequency")
+def configure_channel_weekly_frequency(
+    channel_id: str,
+    weekly_target_videos: int = Query(...),
+    ready_buffer_target: Optional[int] = Query(default=None),
+    request: Request = None,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        try:
+            sched = MultiChannelSeriesManager.update_weekly_frequency(db, ch, weekly_target_videos, ready_buffer_target)
+            return {"channel_slug": ch.slug, "publishing_schedule": sched}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/channels/{channel_id}/frequency/recommendation")
+def get_channel_frequency_recommendation(channel_id: str, request: Request) -> Dict[str, Any]:
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        latest = (
+            db.query(ChannelAnalyticsSnapshot)
+            .filter(ChannelAnalyticsSnapshot.channel_id == channel_id)
+            .order_by(ChannelAnalyticsSnapshot.fetched_at.desc())
+            .first()
+        )
+        return MultiChannelSeriesManager.recommend_adaptive_frequency(db, ch, latest)
+
+
+@router.get("/channels/language-profiles/preview")
+def preview_future_telugu_channel_profiles(request: Request) -> Dict[str, Any]:
+    with _db(request) as db:
+        mgr = MultiChannelSeriesManager()
+        mgr.seed_default_channels_and_seasons(db)
+        return {
+            "active_channel_count": db.query(ChannelProfile).count(),
+            "future_telugu_blueprints": mgr.get_telugu_channel_blueprints(db),
+        }
+
+
+@router.post("/episodes/{episode_id}/localize-mla")
+def localize_episode_en_te_and_export_mla(
+    episode_id: str,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    from publishing.localization_mla import export_episode_localization_and_mla
+
+    with _db(request) as db:
+        ep = db.get(SeriesEpisode, episode_id)
+        if not ep:
+            raise HTTPException(status_code=404, detail="Episode not found.")
+        ch = db.get(ChannelProfile, ep.channel_id)
+        sr = db.get(SeriesBible, ep.series_id)
+        return export_episode_localization_and_mla(_settings(request), ch, sr, ep, languages=["en", "te"])
+
+
+@router.post("/episodes/{episode_id}/instagram-prepare")
+def prepare_episode_instagram_reel(
+    episode_id: str,
+    request: Request,
+    track_restriction: str = Query(default="any_platform"),
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    from publishing.instagram_reels import InstagramReelsPrepService
+
+    with _db(request) as db:
+        ep = db.get(SeriesEpisode, episode_id)
+        if not ep:
+            raise HTTPException(status_code=404, detail="Episode not found.")
+        ch = db.get(ChannelProfile, ep.channel_id)
+        return InstagramReelsPrepService.prepare_reel_package(
+            db=db,
+            channel=ch,
+            episode=ep,
+            storage_dir=_settings(request).storage_dir,
+            track_restriction=track_restriction,
+        )
+
+
+@router.post("/episodes/{episode_id}/character-packs")
+def build_episode_character_packs(
+    episode_id: str,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    from engines.character_consistency import CharacterConsistencyManager
+
+    with _db(request) as db:
+        ep = db.get(SeriesEpisode, episode_id)
+        if not ep:
+            raise HTTPException(status_code=404, detail="Episode not found.")
+        ch = db.get(ChannelProfile, ep.channel_id)
+        sr = db.get(SeriesBible, ep.series_id)
+        chars = json.loads((sr.character_registry_json if sr else "[]") or "[]")
+        mgr = CharacterConsistencyManager(_settings(request).storage_dir)
+        ep_dir = _settings(request).storage_dir / "multi_channel" / ch.slug / f"ep_{ep.episode_number:02d}"
+        portrait_cands = sorted(ep_dir.glob("*.png"))
+        src = portrait_cands[0] if portrait_cands else None
+        packs = [mgr.build_character_reference_pack(ch.slug, c, src) for c in chars]
+        return {"channel_slug": ch.slug, "character_packs": packs}

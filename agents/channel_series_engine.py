@@ -31,11 +31,12 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "visual_style_default": "photorealistic_humans",
         "voice_preferences": {"primary": "host_male", "secondary": "scientist_female", "narrator": "narrator_warm"},
         "music_style_default": "uplifting_minimal_tech",
-        "publishing_schedule": {"days": ["Mon", "Wed", "Fri"], "time_ist": "18:30", "cadence": "3x/week"},
+        "publishing_schedule": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "time_ist": "18:30", "cadence": "7x/week", "weekly_target_videos": 7, "ready_buffer_target": 5, "supported_weekly_targets": [3, 5, 7, 10, 14]},
         "metadata_defaults": {
             "category_id": "28",
-            "tags": ["AI tools", "automation", "NEXUS AI Studio", "product walkthrough"],
-            "claim_policy": "verified_product_capabilities_only",
+            "tags": ["AI tools", "Virtual Teacher", "Codexa", "NEXUS AI Studio", "NEXUS Mobile"],
+            "claim_policy": "verified_implemented_vs_planned_product_features",
+            "verified_products": ["Virtual Teacher", "CodexaAI-Engine", "NEXUS AI Studio", "NEXUS Mobile (Planned Companion App)"],
         },
         "credential_env_prefix": "YT_KNOWLEDGESTREAM",
         "daily_quota_limit": 2,
@@ -59,7 +60,7 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "visual_style_default": "photorealistic_humans",
         "voice_preferences": {"primary": "hero_male", "secondary": "hero_female", "elder": "elder_wise"},
         "music_style_default": "emotional_strings_piano",
-        "publishing_schedule": {"days": ["Tue", "Thu", "Sat"], "time_ist": "20:00", "cadence": "3x/week"},
+        "publishing_schedule": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "time_ist": "20:00", "cadence": "7x/week", "weekly_target_videos": 7, "ready_buffer_target": 5, "supported_weekly_targets": [3, 5, 7, 10, 14]},
         "metadata_defaults": {
             "category_id": "1",
             "tags": ["short film", "emotional story", "drama", "cinematic"],
@@ -87,7 +88,7 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "visual_style_default": "historical_reconstruction",
         "voice_preferences": {"primary": "host_male", "secondary": "scientist_female", "narrator": "host_male"},
         "music_style_default": "ambient_archaeological_pulse",
-        "publishing_schedule": {"days": ["Mon", "Thu", "Sun"], "time_ist": "19:00", "cadence": "3x/week"},
+        "publishing_schedule": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "time_ist": "19:00", "cadence": "7x/week", "weekly_target_videos": 7, "ready_buffer_target": 5, "supported_weekly_targets": [3, 5, 7, 10, 14]},
         "metadata_defaults": {
             "category_id": "27",
             "tags": ["history", "human evolution", "science", "discoveries"],
@@ -115,7 +116,7 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "visual_style_default": "anthropomorphic_animals",
         "voice_preferences": {"primary": "narrator_warm", "secondary": "companion_bright", "narrator": "narrator_warm"},
         "music_style_default": "gentle_storybook_acoustic",
-        "publishing_schedule": {"days": ["Wed", "Sat", "Sun"], "time_ist": "17:00", "cadence": "3x/week"},
+        "publishing_schedule": {"days": ["Wed", "Sat", "Sun"], "time_ist": "17:00", "cadence": "3x/week", "weekly_target_videos": 3, "ready_buffer_target": 3, "supported_weekly_targets": [3, 5, 7, 10, 14]},
         "metadata_defaults": {
             "category_id": "15",
             "tags": ["animal story", "heartwarming", "wildlife fiction", "friendship"],
@@ -143,7 +144,7 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "visual_style_default": "sci_fi_speculative",
         "voice_preferences": {"primary": "scientist_female", "secondary": "host_male", "narrator": "host_male"},
         "music_style_default": "deep_synth_cosmic",
-        "publishing_schedule": {"days": ["Tue", "Fri", "Sun"], "time_ist": "21:00", "cadence": "3x/week"},
+        "publishing_schedule": {"days": ["Mon", "Wed", "Fri", "Sat", "Sun"], "time_ist": "21:00", "cadence": "5x/week", "weekly_target_videos": 5, "ready_buffer_target": 4, "supported_weekly_targets": [3, 5, 7, 10, 14]},
         "metadata_defaults": {
             "category_id": "28",
             "tags": ["what if", "future tech", "science fiction", "cosmos"],
@@ -169,67 +170,71 @@ _SEASON_TEMPLATES: Dict[str, Dict[str, Any]] = {
         "topics": [
             "Why Local ONNX Voices Beat Cloud Latency",
             "Running 5B Video Models on 15GB Free GPUs",
-            "Preventing AI Hallucinations with Quality Gates",
+            "Virtual Teacher Live Attendance & SCERT Classroom Grounding",
+            "Codexa Local Curriculum Library Without Cloud Fees",
+            "NEXUS Mobile Planned Companion vs Live Web Dashboard (Honest Scope)",
+            "Preventing AI Hallucinations with Semantic & Visual Diversity Gates",
             "Apache-2.0 vs Open RAIL Licenses Explained",
-            "Building Resumable Job Checkpoints in SQLite",
+            "Building Crash-Safe Checkpoints & Windows DPAPI OAuth Vaults",
             "Sidechain Audio Ducking in Automated FFmpeg",
-            "Designing Deterministic LLM Schemas on CPU",
-            "Auditing ModelProvenance Before Publishing",
+            "Auditing Model Provenance & IP-Adapter Conditioning",
         ],
     },
     "nexus_cinema": {
         "title": "Season 1: Crossroad Letters",
-        "premise": "Connected 45-180s human drama, comedy, breakup, and second-chance short films set across an evening railway cafe and city rooftops.",
+        "premise": "Connected 45-90s love, comedy, breakup, friendship, family, suspense, motivation, and sci-fi short films set across an evening railway cafe and city rooftops.",
         "characters": [
-            {"id": "kabir", "name": "Kabir Sen", "role": "Quiet illustrator", "appearance": "expressive young man late 20s, warm brown eyes, messy dark hair", "clothing": "sandstone linen overshirt with rolled sleeves", "voice_id": "hero_male"},
-            {"id": "meera", "name": "Meera Iyer", "role": "Sound archivist", "appearance": "young woman late 20s, expressive amber-lit eyes, braided hair", "clothing": "burgundy knit cardigan over cream blouse", "voice_id": "hero_female"},
-            {"id": "rajan", "name": "Master Rajan", "role": "Cafe owner", "appearance": "kindly elderly man with silver mustache and reading glasses", "clothing": "warm brown apron over striped collar shirt", "voice_id": "elder_wise"},
+            {"id": "kabir", "name": "Kabir Sen", "role": "Quiet illustrator", "appearance": "expressive young man late 20s, warm brown eyes, messy dark hair", "clothing": "charcoal wool overshirt over crisp white crew tee (locked signature wardrobe)", "voice_id": "hero_male"},
+            {"id": "meera", "name": "Meera Iyer", "role": "Sound archivist", "appearance": "young woman late 20s, solid jet-black braided hair (no silver streaks), amber eyes", "clothing": "emerald knit sweater over cream collar blouse (locked signature wardrobe)", "voice_id": "hero_female"},
+            {"id": "rajan", "name": "Master Rajan", "role": "Cafe owner", "appearance": "kindly elderly man with silver mustache and round glasses", "clothing": "warm brown canvas apron over striped collar shirt", "voice_id": "elder_wise"},
         ],
         "locations": ["Platform 4 Midnight Tea Cafe", "Rain-slicked metro overpass terrace", "Golden-hour botanical conservatory"],
         "relationships": ["Kabir and Meera parted gracefully a year ago; Master Rajan keeps unmailed postcards on the counter wall."],
-        "arcs": ["Unspoken Goodbyes", "Comedy of Missed Trains", "Family Pride & Forgiveness", "Thriller: The Last Voice Note"],
+        "arcs": ["Love & Unspoken Goodbyes", "Comedy & Friendship of Missed Trains", "Family Pride, Breakup & Forgiveness", "Suspense, Motivation & Sci-Fi Horizon"],
         "topics": [
             "The Coffee Cup Left Warm",
             "Two Umbrellas at Platform Four",
-            "Father's Unopened Toolbox",
-            "The Voicemail Never Sent",
             "Midnight Comedy: Wrong Birthday Cake",
-            "Before the Final Bus Leaves",
-            "When Silence Speaks Louder",
-            "The Locked Suitcase Mystery",
+            "The Breakup Voicemail Never Sent",
+            "Friendship Promise on the Overpass",
+            "Father's Unopened Toolbox (Family)",
+            "The Locked Suitcase Mystery (Suspense)",
+            "Second Attempt After Failure (Motivation)",
+            "Tomorrow's Memory Archive (Sci-Fi Short)",
         ],
     },
     "origins_uncovered": {
         "title": "Season 1: Sparks Before Empires",
-        "premise": "Evidence-backed 45-180s reconstructions tracing pivotal human inventions, early migrations, and forgotten scientific breakthroughs.",
+        "premise": "Curiosity-driven 45-90s evidence-backed reconstructions tracing human evolution, fire, cooking, fried food, clothing, inventions, money, electricity, and civilization.",
         "characters": [
-            {"id": "narrator", "name": "Dr. Julian Vance", "role": "Documentary Host", "appearance": "historian mid-40s in linen field shirt beside museum artifacts", "clothing": "khaki field shirt with leather satchel", "voice_id": "host_male"},
-            {"id": "elena", "name": "Dr. Elena Morales", "role": "Archaeobotanist", "appearance": "scientist mid-30s with pinned curly hair and field notebook", "clothing": "olive canvas vest over slate henley", "voice_id": "scientist_female"},
+            {"id": "narrator", "name": "Dr. Julian Vance", "role": "Documentary Host", "appearance": "historian mid-40s, neat brown hair, short trimmed beard", "clothing": "khaki linen field shirt with leather satchel (locked)", "voice_id": "host_male"},
+            {"id": "elena", "name": "Dr. Elena Morales", "role": "Archaeobotanist", "appearance": "scientist mid-30s with dark tied-back curly hair and field notebook", "clothing": "olive canvas vest over slate henley (locked)", "voice_id": "scientist_female"},
         ],
-        "locations": ["Sunlit excavation trench overlooking river valley", "Warm-lit historical workshop diorama"],
-        "relationships": ["Julian narrates broad archaeological context while Elena highlights empirical dating evidence and open uncertainties."],
-        "arcs": ["Early Fire & Stone Precision", "Origins of Metallurgy & Trade", "Ancient Hydraulic Engineering", "Forgotten Navigational Astronomy"],
+        "locations": ["Sunlit excavation trench overlooking river valley", "Warm-lit historical kitchen & craft diorama"],
+        "relationships": ["Julian narrates broad archaeological context while Elena highlights empirical dating evidence and reconstructs open hypotheses carefully."],
+        "arcs": ["Evolution, Fire & Early Cooking", "Stitched Clothing & Metallurgy", "Invention of Money & Trade", "Harnessing Electricity & Civilization"],
         "topics": [
             "How Ash Chemistry Revealed Controlled Fire",
-            "The Copper Smelting Kilns of Early Settlers",
-            "Polynesian Star Compasses Before Magnetic Needles",
-            "How Roman Pozzolana Concrete Healed Sea Cracks",
-            "Lost Mesopotamian Lens Craftsmanship",
+            "When Did Humans First Invent Fried Food and Cooking Oil?",
+            "How Sewn Clothing Survived Ice-Age Migrations",
+            "From Cowrie Shells to Stamped Electrum Coins (Money)",
+            "Baghdad Clay Jars vs Leyden Jars (History of Electricity)",
+            "Why Pottery Boiling Revolutionized Human Lifespan",
             "Indus Valley Urban Drainage Precision",
+            "The Copper Smelting Kilns of Early Settlers",
             "The First Loom: Binary Logic in Ancient Silk",
-            "Dating Ice-Age Flute Acoustics",
         ],
     },
     "wildheart_stories": {
         "title": "Season 1: Lanterns of Cedar Hollow",
-        "premise": "Heartwarming fictional animated-realism adventures following gentle forest companions helping lost creatures find safety.",
+        "premise": "Heartwarming fictional animal adventures with persistent characters, friendship, courage, kindness, mild suspense, and gentle uplifting resolutions.",
         "characters": [
-            {"id": "tiki", "name": "Tiki", "role": "Brave baby monkey", "appearance": "tiny realistic baby monkey, soft cinnamon brown fur, large warm eyes", "clothing": "soft rolled-sleeve cream cotton button-up shirt", "voice_id": "companion_bright"},
-            {"id": "leo", "name": "Leo", "role": "Young lion cub", "appearance": "small golden-furred lion cub, rounded ears, warm amber eyes", "clothing": "natural golden cub fur", "voice_id": "narrator_warm"},
+            {"id": "tiki", "name": "Tiki", "role": "Brave baby monkey", "appearance": "tiny realistic baby monkey, soft cinnamon brown fur, large warm eyes, closed-smile natural mouth", "clothing": "soft rolled-sleeve cream cotton shirt with small brown knit vest (locked signature wardrobe)", "voice_id": "companion_bright"},
+            {"id": "leo", "name": "Leo", "role": "Young lion cub", "appearance": "small golden-furred lion cub, rounded ears, warm amber eyes", "clothing": "natural golden cub fur with small woven vine collar", "voice_id": "narrator_warm"},
         ],
         "locations": ["Sunlit emerald moss forest", "Crystal pebble brook", "Golden clover sunset meadow"],
-        "relationships": ["Tiki always encourages timid Leo; together they help smaller woodland neighbors without losing kindness."],
-        "arcs": ["Found in the Moss", "Crossing Whispering Brook", "Winter Acorn Promise", "Firefly Bridge Home"],
+        "relationships": ["Tiki always encourages timid Leo; together they help smaller woodland neighbors safely."],
+        "arcs": ["Friendship in Moss Hollow", "Courage Across Whispering Brook", "Kindness During Autumn Storm", "Homecoming Under Firefly Skies"],
         "topics": [
             "The Echo Under the Cedar Root",
             "Sharing the Last Golden Berry",
@@ -243,20 +248,20 @@ _SEASON_TEMPLATES: Dict[str, Dict[str, Any]] = {
     },
     "beyond_reality": {
         "title": "Season 1: Threshold Hypotheses",
-        "premise": "Speculative science-fiction and what-if thought experiments grounded cleanly against known astrophysics and engineering limits.",
+        "premise": "Curiosity-driven scientific what-if scenarios, space engineering, future tech, and speculative worlds distinguishing established physics from fictional hypotheses.",
         "characters": [
-            {"id": "nova", "name": "Commander Nova Lin", "role": "Mission Specialist", "appearance": "calm astronaut engineer in structured dark-slate EVA collar suit", "clothing": "charcoal & cyan flight jacket with clean mission patch", "voice_id": "scientist_female"},
-            {"id": "atlas", "name": "Dr. Aris Thorne", "role": "Theoretical Physicist", "appearance": "observatory scientist with warm rim light and holographic star charts", "clothing": "minimal black turtleneck under grey coat", "voice_id": "host_male"},
+            {"id": "nova", "name": "Commander Nova Lin", "role": "Mission Specialist", "appearance": "calm astronaut engineer in dark-slate hair pinned neat", "clothing": "charcoal & cyan EVA jacket with mission patch (locked)", "voice_id": "scientist_female"},
+            {"id": "atlas", "name": "Dr. Aris Thorne", "role": "Theoretical Physicist", "appearance": "observatory scientist with warm rim light and holographic star charts", "clothing": "minimal black turtleneck under grey coat (locked)", "voice_id": "host_male"},
         ],
         "locations": ["Orbital observatory viewport looking at Earth curvature", "Volumetric deep-space simulation bridge"],
-        "relationships": ["Atlas frames peer-reviewed physics boundaries while Nova visualizes speculative mission scenarios."],
-        "arcs": ["Planetary What-Ifs", "Extreme Megastructures", "Quantum Time Thought Experiments", "Synthetic Worlds Beyond Proxima"],
+        "relationships": ["Atlas frames peer-reviewed physics boundaries while Nova models speculative hypotheses cleanly."],
+        "arcs": ["Planetary What-Ifs", "Space Megastructures", "Future Biotech & Quantum Time", "Speculative Exoplanet Worlds"],
         "topics": [
             "What If Earth's Rotation Halved Gradually",
             "Inside a Tidally Locked Ocean Exoplanet",
             "Physics Limits of Orbital Skyhooks",
             "Why Dyson Swarms Beat Solid Shells",
-            "Could Silicate Dust Clouds Form Living Rings",
+            "What If Humans Saw Infrared Light Naturally?",
             "Communicating Across Light-Minute Delays",
             "Designing Closed-Loop Biospheres on Europa",
             "Time Dilation Near Intermediate Black Holes",
@@ -415,7 +420,16 @@ class MultiChannelSeriesManager:
             premise=tmpl["premise"],
             planned_episode_count=count,
             season_outline_json=json.dumps({"arcs": arcs, "planned_episodes": count, "lazy_scripting": True}),
-            story_bible_json=json.dumps({"niche": channel.niche, "visual_style": channel.visual_style_default, "tone": channel.tagline}),
+            story_bible_json=json.dumps({
+                "niche": channel.niche,
+                "visual_style": channel.visual_style_default,
+                "tone": channel.tagline,
+                "character_identities": {c["id"]: c["appearance"] for c in tmpl["characters"]},
+                "costumes": {c["id"]: c["clothing"] for c in tmpl["characters"]},
+                "unresolved_mysteries": [f"Mystery threaded across {arc}" for arc in arcs[:2]],
+                "previous_episode_summaries": [],
+                "future_story_arcs": arcs[1:],
+            }),
             character_registry_json=json.dumps(tmpl["characters"]),
             relationships_json=json.dumps(tmpl["relationships"]),
             locations_json=json.dumps(locs),
@@ -523,3 +537,118 @@ class MultiChannelSeriesManager:
             "checked_characters": list(reg.keys()),
             "issues": issues,
         }
+
+    SUPPORTED_WEEKLY_TARGETS = (3, 5, 7, 10, 14)
+
+    @classmethod
+    def update_weekly_frequency(
+        cls,
+        db: Session,
+        channel: ChannelProfile,
+        weekly_target_videos: int,
+        ready_buffer_target: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Configure adaptive weekly target (3, 5, 7, 10, or 14/wk) without forcing quota overflow."""
+        target = int(weekly_target_videos)
+        if target not in cls.SUPPORTED_WEEKLY_TARGETS:
+            raise ValueError(f"weekly_target_videos must be one of {cls.SUPPORTED_WEEKLY_TARGETS}.")
+        sched = json.loads(channel.publishing_schedule_json or "{}")
+        sched["weekly_target_videos"] = target
+        sched["cadence"] = f"{target}x/week"
+        if ready_buffer_target is not None:
+            sched["ready_buffer_target"] = max(2, min(14, int(ready_buffer_target)))
+        else:
+            sched.setdefault("ready_buffer_target", min(7, max(3, target // 2 + 2)))
+        sched["supported_weekly_targets"] = list(cls.SUPPORTED_WEEKLY_TARGETS)
+        channel.publishing_schedule_json = json.dumps(sched)
+        db.commit()
+        db.refresh(channel)
+        return sched
+
+    @classmethod
+    def recommend_adaptive_frequency(
+        cls,
+        db: Session,
+        channel: ChannelProfile,
+        latest_snapshot: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Recommend weekly target changes cleanly using REAL retention/engagement metrics + free quota caps."""
+        sched = json.loads(channel.publishing_schedule_json or "{}")
+        current_target = int(sched.get("weekly_target_videos") or 7)
+        buffer_target = int(sched.get("ready_buffer_target") or 5)
+        approved_ready = (
+            db.query(SeriesEpisode)
+            .filter(
+                SeriesEpisode.channel_id == channel.id,
+                SeriesEpisode.pilot_video_path.is_not(None),
+                SeriesEpisode.approval_status == "approved",
+            )
+            .count()
+        )
+        # Capacity ceiling per model type within 30 hrs/wk free Kaggle quota
+        max_quota_weekly = 14 if channel.slug == "knowledgestream_ai" else (5 if channel.slug == "wildheart_stories" else 10)
+        if not latest_snapshot or not getattr(latest_snapshot, "is_verified_live", False):
+            return {
+                "channel_slug": channel.slug,
+                "current_weekly_target": current_target,
+                "recommended_weekly_target": min(current_target, max_quota_weekly),
+                "ready_buffer_approved_count": approved_ready,
+                "ready_buffer_target": buffer_target,
+                "quota_safe_ceiling_per_week": max_quota_weekly,
+                "analytics_connected": False,
+                "rationale": "YouTube Analytics not connected yet; hold quota-safe baseline (target 7/wk where GPU allows) and connect OAuth before scaling to 10-14/wk.",
+            }
+
+        tb = json.loads(getattr(latest_snapshot, "traffic_sources_json", "{}") or "{}")
+        ret = getattr(latest_snapshot, "retention_pct", None)
+        viewed_vs_swiped = tb.get("viewed_vs_swiped_away_pct")
+        returning_viewers = tb.get("returning_viewers")
+        subs = getattr(latest_snapshot, "subscribers_gained", 0) or 0
+        rec_target = current_target
+        reasons: List[str] = []
+
+        if ret is not None and ret >= 65.0 and (viewed_vs_swiped is None or viewed_vs_swiped >= 68.0):
+            rec_target = min(max_quota_weekly, 10 if current_target < 10 else 14)
+            reasons.append(f"Strong retention ({ret}%) supports scaling frequency within free quota cap ({max_quota_weekly}/wk).")
+        elif ret is not None and ret < 45.0:
+            rec_target = 3 if current_target > 3 else 3
+            reasons.append(f"Low retention ({ret}%) detected: slow cadence to {rec_target}/wk and upgrade opening 3s hook quality first.")
+        else:
+            rec_target = min(7, max_quota_weekly)
+            reasons.append(f"Hold balanced cadence at {rec_target}/wk (returning_viewers={returning_viewers}, subs_gained={subs}).")
+
+        return {
+            "channel_slug": channel.slug,
+            "current_weekly_target": current_target,
+            "recommended_weekly_target": rec_target,
+            "ready_buffer_approved_count": approved_ready,
+            "ready_buffer_target": buffer_target,
+            "quota_safe_ceiling_per_week": max_quota_weekly,
+            "analytics_connected": True,
+            "metrics_used": {
+                "retention_pct": ret,
+                "viewed_vs_swiped_away_pct": viewed_vs_swiped,
+                "returning_viewers": returning_viewers,
+                "subscribers_gained": subs,
+            },
+            "rationale": " ".join(reasons),
+        }
+
+    @staticmethod
+    def get_telugu_channel_blueprints(db: Session) -> List[Dict[str, Any]]:
+        """Provide optional future Telugu channel blueprints WITHOUT creating 5 duplicate DB channels automatically."""
+        base_channels = db.query(ChannelProfile).order_by(ChannelProfile.slug).all()
+        return [
+            {
+                "primary_channel_slug": ch.slug,
+                "future_telugu_slug": f"{ch.slug}_te",
+                "suggested_name": f"{ch.name} Telugu",
+                "default_language": "te",
+                "audience_classification": ch.audience_classification,
+                "made_for_kids_default": ch.made_for_kids_default,
+                "voice_profile": "telugu_narrator (CC BY 4.0 AI4Bharat IndicVoices-R)",
+                "auto_created": False,
+                "notes": "Blueprint only — activate separately when Telugu Multi-Language Audio telemetry validates dedicated channel split.",
+            }
+            for ch in base_channels
+        ]

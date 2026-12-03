@@ -873,3 +873,109 @@ class MultiChannelSystemTests(unittest.TestCase):
         self.assertFalse(gate["checks"]["semantic_repetition"]["passed"])
         self.assertFalse(gate["checks"]["visual_diversity"]["passed"])
         self.assertFalse(gate["checks"]["originality"]["passed"])
+
+    def test_adaptive_frequency_telugu_mla_and_content_brains(self) -> None:
+        chans = self.client.get("/api/channels").json()["channels"]
+        self.assertEqual(len(chans), 5)
+        ks = next(c for c in chans if c["slug"] == "knowledgestream_ai")
+        wh = next(c for c in chans if c["slug"] == "wildheart_stories")
+
+        # Verify accurate per-channel audience settings (NOT global forced Made-for-Kids)
+        self.assertFalse(ks["made_for_kids_default"])
+        self.assertTrue(wh["made_for_kids_default"])
+
+        # Configure adaptive weekly targets (3, 5, 7, 10, 14) & reject unsupported counts
+        r_ok = self.client.post(f"/api/channels/{ks['id']}/frequency?weekly_target_videos=10&ready_buffer_target=6", headers=self.admin_headers)
+        self.assertEqual(r_ok.status_code, 200)
+        self.assertEqual(r_ok.json()["publishing_schedule"]["weekly_target_videos"], 10)
+        self.assertEqual(r_ok.json()["publishing_schedule"]["ready_buffer_target"], 6)
+        r_bad = self.client.post(f"/api/channels/{ks['id']}/frequency?weekly_target_videos=99", headers=self.admin_headers)
+        self.assertEqual(r_bad.status_code, 400)
+
+        # Frequency recommendation grounded cleanly in real analytics/unconnected state
+        rec = self.client.get(f"/api/channels/{ks['id']}/frequency/recommendation").json()
+        self.assertFalse(rec["analytics_connected"])
+        self.assertEqual(rec["quota_safe_ceiling_per_week"], 14)
+
+        # Persistent Series Bible includes mysteries, storylines, costumes & relationships
+        sr = self.client.get(f"/api/channels/{ks['id']}/series").json()["series"][0]
+        self.assertIn("unresolved_mysteries", sr["story_bible"])
+        self.assertIn("future_story_arcs", sr["story_bible"])
+        self.assertIn("costumes", sr["story_bible"])
+
+        # Future Telugu channel blueprints remain preview-only (zero duplicate DB channels added)
+        bp = self.client.get("/api/channels/language-profiles/preview").json()
+        self.assertEqual(bp["active_channel_count"], 5)
+        self.assertEqual(len(bp["future_telugu_blueprints"]), 5)
+
+        # EN & Natural Telugu localization + MLA track export + manual Studio handoff
+        ep1 = self.client.get(f"/api/channels/{ks['id']}/series").json()["episodes"][0]
+        mla = self.client.post(f"/api/episodes/{ep1['id']}/localize-mla", headers=self.admin_headers)
+        self.assertEqual(mla.status_code, 200)
+        md = mla.json()
+        self.assertIn("en", md["bundles"])
+        self.assertIn("te", md["bundles"])
+        self.assertTrue(Path(md["bundles"]["te"]["audio_track_m4a_path"]).exists())
+        self.assertTrue(Path(md["bundles"]["en"]["audio_track_m4a_path"]).exists())
+        self.assertFalse(md["youtube_mla_official_status"]["api_auto_upload_audio_track_supported"])
+
+    def test_character_pack_cv_defect_audit_selective_repair_and_instagram(self) -> None:
+        import subprocess
+        from PIL import Image, ImageDraw
+        from agents.music_director import MusicDirectorAgent
+        from engines.character_consistency import CharacterConsistencyManager
+
+        # 1. Commercial IP-Adapter-Plus Apache-2.0 allowed vs FaceID/InsightFace blocked
+        lic_ok = MusicDirectorAgent.audit_project_licensing(
+            models_used=["SG161222/RealVisXL_V4.0", "h94/IP-Adapter (ip-adapter-plus_sdxl_vit-h)"],
+            voice_ids_used=["hero_male", "hero_female"],
+            execution_providers_used=["kaggle_free_notebook"],
+        )
+        self.assertTrue(lic_ok["commercial_publish_cleared"])
+        lic_bad = MusicDirectorAgent.audit_project_licensing(
+            models_used=["h94/IP-Adapter-FaceID (InsightFace)"],
+            voice_ids_used=["hero_male"],
+        )
+        self.assertFalse(lic_bad["commercial_publish_cleared"])
+
+        # 2. Build 4-angle pack & verify CV evaluator catches floating glyph + wardrobe drift
+        cm = CharacterConsistencyManager(self.storage_dir)
+        ref_p = self.storage_dir / "ref.png"
+        im_ref = Image.new("RGB", (240, 426), (30, 50, 90))
+        dref = ImageDraw.Draw(im_ref)
+        dref.rectangle([20, 220, 220, 400], fill=(20, 20, 22))
+        im_ref.save(ref_p)
+
+        good_p = self.storage_dir / "good.png"
+        im_ref.save(good_p)
+        bad_p = self.storage_dir / "bad.png"
+        im_bad = im_ref.copy()
+        dbad = ImageDraw.Draw(im_bad)
+        dbad.rectangle([60, 25, 160, 90], fill=(250, 220, 10))
+        dbad.rectangle([20, 220, 220, 400], fill=(10, 90, 210))
+        im_bad.save(bad_p)
+
+        pack = cm.build_character_reference_pack("nexus_cinema", {"id": "kabir", "name": "Kabir"}, ref_p)
+        self.assertEqual(set(pack["views"].keys()), {"front", "three_quarter", "side_profile", "full_body"})
+        audit = cm.evaluate_scene_sequence(ref_p, [good_p, bad_p])
+        self.assertEqual(audit["defective_scene_indices"], [2])
+
+        # 3. Selective repair & Instagram Reels clean prep (with Shorts-audio music-rights guard)
+        c1 = self.storage_dir / "c1.mp4"
+        c2 = self.storage_dir / "c2.mp4"
+        rep_clip = self.storage_dir / "rep.mp4"
+        for src, dst in [(ref_p, c1), (bad_p, c2), (good_p, rep_clip)]:
+            subprocess.run(["ffmpeg", "-y", "-loop", "1", "-i", str(src), "-t", "1.0", "-c:v", "libx264", "-preset", "ultrafast", str(dst)], capture_output=True, check=True)
+        rep_res = cm.selective_scene_repair([c1, c2], {2: rep_clip}, self.storage_dir / "repair_out", bad_p, good_p)
+        self.assertEqual(rep_res["repaired_indices"], [2])
+        self.assertTrue(Path(rep_res["repaired_video_path"]).exists())
+        self.assertTrue(Path(rep_res["before_after_comparison_png"]).exists())
+
+        chans = self.client.get("/api/channels").json()["channels"]
+        ks = next(c for c in chans if c["slug"] == "knowledgestream_ai")
+        ep1 = self.client.get(f"/api/channels/{ks['id']}/series").json()["episodes"][0]
+        ig_bad = self.client.post(
+            f"/api/episodes/{ep1['id']}/instagram-prepare?track_restriction=youtube_shorts_native_only",
+            headers=self.admin_headers,
+        ).json()
+        self.assertEqual(ig_bad["status"], "blocked_music_rights")

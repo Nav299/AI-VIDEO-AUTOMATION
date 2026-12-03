@@ -31,6 +31,9 @@ storage/test_voices/
 storage/oauth_tokens/
 storage/.studio_admin_token
 storage/.scheduler.lock
+storage/character_packs/
+storage/instagram_reels/
+storage/upgrade_evidence/
 assets/branding/
 models/weights/
 *.mp4

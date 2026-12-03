@@ -29,11 +29,17 @@ def _try_llm_dialogue(
     premise: str,
     characters: List[Dict[str, Any]],
     scene_count: int,
+    language: str = "en",
 ) -> tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     info = detect_free_llm_backend()
     if not info.get("available") or info.get("provider") != "ollama_local":
         return None, info
 
+    lang_hint = (
+        "Write all dialogue, hook, climax, and next-episode bridge in natural spoken Telugu script (తెలుగు) suitable for TTS."
+        if language == "te"
+        else "Write all dialogue in crisp, natural spoken English (<=14 words/line)."
+    )
     char_names = ", ".join(f"{c['name']} (id={c['id']}, voice={c.get('voice_id', 'narrator_warm')})" for c in characters)
     schema = {
         "type": "object",
@@ -74,8 +80,10 @@ def _try_llm_dialogue(
                     {
                         "role": "system",
                         "content": (
-                            "Write original multi-character cinematic episode JSON. "
-                            "Each scene has natural concise dialogue (<=14 words), speaker_id, emotion, visual_action, camera, lighting, ambient_sound."
+                            "Write original multi-character cinematic episode JSON with opening hook, meaningful development, "
+                            "clear payoff, and natural next-episode bridge (no repetitive clickbait). "
+                            f"{lang_hint} "
+                            "Each scene has dialogue, speaker_id, emotion, visual_action, camera, lighting, ambient_sound."
                         ),
                     },
                     {
@@ -131,7 +139,7 @@ def build_dialogue_screenplay(
     llm_data: Optional[Dict[str, Any]] = None
     llm_info: Dict[str, Any] = {"available": False, "provider": "deterministic_dialogue_composer", "blocker": "Live LLM disabled"}
     if use_live_llm:
-        llm_data, llm_info = _try_llm_dialogue(channel_slug, episode_title, premise, char_list, scene_count)
+        llm_data, llm_info = _try_llm_dialogue(channel_slug, episode_title, premise, char_list, scene_count, language=language)
 
     generation_mode = "live_llm" if llm_data else "deterministic_dialogue_composer"
     llm_provider_used = llm_info.get("provider", "deterministic_dialogue_composer") if llm_data else "deterministic_dialogue_composer"
@@ -140,15 +148,15 @@ def build_dialogue_screenplay(
         "AI-generated fictional animal story — not real rescue footage."
         if channel_slug == "wildheart_stories"
         else (
-            "Includes evidence-backed historical reconstruction & clearly labeled speculative dramatization."
+            "Includes evidence-backed historical reconstruction & clearly labeled plausible reconstruction."
             if channel_slug == "origins_uncovered"
             else (
-                "Speculative science scenario — clearly separates established physics from future speculation."
+                "Speculative science scenario — clearly separates established physics from fictional hypotheses."
                 if channel_slug == "beyond_reality"
                 else (
                     "Original AI-generated cinema — fictional characters & voices."
                     if channel_slug == "nexus_cinema"
-                    else "Product & engineering walkthrough — describes actual verified system behavior."
+                    else "Product & engineering walkthrough — explicitly distinguishes verified live features from planned companion modules."
                 )
             )
         )
@@ -193,20 +201,36 @@ def build_dialogue_screenplay(
             camera = base[2]
             lighting = base[3]
             ambient = base[4]
-            beat_templates = [
-                f"Look closely at {loc} — something new is shifting in {episode_title}.",
-                f"{c_partner['name']}, check our timeline as we step across {loc}.",
-                f"Every trace inside {loc} points back toward our core premise.",
-                f"Hold position beside {loc} while I verify the first reading.",
-                f"Compare what we expected with what is actually changing right here.",
-                f"Do not rush — look at how the light settles along {loc}.",
-                f"This turning point changes everything we assumed at the start.",
-                f"Watch closely as both threads converge right in front of us.",
-                f"Now we see why {c_primary['name']} insisted on checking again.",
-                f"Keep recording every detail before the next transition arrives.",
-                f"Notice how calm follows once the noise clears across {loc}.",
-                f"Beyond the far ridge of {loc}, the next chapter is already waking.",
-            ]
+            if language == "te":
+                beat_templates = [
+                    f"{episode_title} — ఇక్కడే అసలు కథ మొదలవుతుంది, గమనించండి.",
+                    f"{c_partner['name']}, {loc} వద్ద ఈ మార్పును జాగ్రత్తగా చూడండి.",
+                    f"{loc} లోని ప్రతి ఆధారం మన ముఖ్య ప్రశ్న వైపే చూపిస్తోంది.",
+                    "మొదటి పరిశీలన స్పష్టంగా నమోదు చేసేవరకు కొద్దిగా ఆగండి.",
+                    "మనం ఊహించిన దానికి, నిజంగా జరుగుతున్న దానికి తేడా చూడండి.",
+                    f"తొందరపడకండి — {loc} పై వెలుతురు ఎలా పడుతుందో చూడండి.",
+                    "ఈ కీలక మలుపు మొత్తం సన్నివేశాన్ని కొత్త కోణంలో చూపిస్తుంది.",
+                    "రెండు కీలక అంశాలు ఇక్కడ ఒకేసారి కలుస్తున్నాయి, గమనించండి.",
+                    f"{c_primary['name']} ఎందుకు మళ్లీ పరిశీలించమన్నారో ఇప్పుడు అర్థమైంది.",
+                    "తర్వాతి సన్నివేశానికి ముందు ప్రతి చిన్న వివరమూ స్పష్టంగా ఉంచుదాం.",
+                    "శబ్దం తగ్గిన తర్వాత సహజమైన స్పష్టత ఎంత బాగుందో చూడండి.",
+                    f"{loc} అవతల ఇంకా ఎన్నో ఆసక్తికరమైన ప్రశ్నలు వేచి ఉన్నాయి.",
+                ]
+            else:
+                beat_templates = [
+                    f"Look closely at {loc} — something new is shifting in {episode_title}.",
+                    f"{c_partner['name']}, check our timeline as we step across {loc}.",
+                    f"Every trace inside {loc} points back toward our core premise.",
+                    f"Hold position beside {loc} while I verify the first reading.",
+                    f"Compare what we expected with what is actually changing right here.",
+                    f"Do not rush — look at how the light settles along {loc}.",
+                    f"This turning point changes everything we assumed at the start.",
+                    f"Watch closely as both threads converge right in front of us.",
+                    f"Now we see why {c_primary['name']} insisted on checking again.",
+                    f"Keep recording every detail before the next transition arrives.",
+                    f"Notice how calm follows once the noise clears across {loc}.",
+                    f"Beyond the far ridge of {loc}, the next chapter is already waking.",
+                ]
             text = beat_templates[idx % len(beat_templates)]
             action = f"{spk_char['name']} reacts with {emotion} expression near {loc} ({base[0]})"
 
@@ -232,17 +256,25 @@ def build_dialogue_screenplay(
             f"stable clothing and proportions, warm atmospheric light"
         )
 
+        angles = ("front", "three_quarter", "side_profile", "full_body")
+        camera_angle = angles[idx % len(angles)]
+        is_reaction = bool(idx % 5 == 3)
+        silence_hold_s = 0.45 if is_reaction else 0.0
+        eff_voice_id = "telugu_narrator" if language == "te" else spk_char.get("voice_id", "narrator_warm")
+
         dialogue_lines.append({
             "line_id": f"line_{idx + 1:02d}",
             "scene_number": idx + 1,
             "speaker_id": spk_char["id"],
             "speaker_name": spk_char["name"],
-            "voice_id": spk_char.get("voice_id", "narrator_warm"),
+            "voice_id": eff_voice_id,
             "language": language,
             "text": text,
             "emotion": emotion,
             "pause_before_s": pause_before,
             "pause_after_s": pause_after,
+            "silence_hold_s": silence_hold_s,
+            "is_reaction_shot": is_reaction,
             "is_interruption": bool(idx > 1 and idx % 4 == 2),
             "start_s": start_s,
             "end_s": end_s,
@@ -251,7 +283,9 @@ def build_dialogue_screenplay(
             "scene_number": idx + 1,
             "title": f"{base[0]} ({idx + 1})",
             "duration_seconds": clip_dur,
-            "camera_direction": camera,
+            "camera_angle": camera_angle,
+            "is_reaction_shot": is_reaction,
+            "camera_direction": f"{camera} ({camera_angle} view)",
             "lighting": lighting,
             "ambient_sound": ambient,
             "sfx_cue": "sparkle" if "wonder" in emotion or idx == scene_count - 1 else "chime",

@@ -107,6 +107,16 @@ MODEL_LICENSE_MATRIX: Dict[str, Dict[str, Any]] = {
         "commercial_ok": True,
         "notes": "Perpetual royalty-free commercial copyright grant subject to Attachment A lawful-use restrictions.",
     },
+    "h94/IP-Adapter (ip-adapter-plus_sdxl_vit-h)": {
+        "license": "Apache-2.0",
+        "commercial_ok": True,
+        "notes": "OpenCLIP ViT-H reference conditioning without InsightFace biometric weights; commercial use permitted.",
+    },
+    "h94/IP-Adapter-FaceID (InsightFace)": {
+        "license": "Non-Commercial Research (InsightFace Dependency)",
+        "commercial_ok": False,
+        "notes": "BLOCKED FOR COMMERCIAL MONETIZATION due to InsightFace non-commercial model weights.",
+    },
     "cbensimon/wan2-2-fp8da-aoti-preview2 (HF ZeroGPU Space)": {
         "license": "Apache-2.0 weights / HF Public ZeroGPU Terms",
         "commercial_ok": False,

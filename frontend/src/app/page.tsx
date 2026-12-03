@@ -863,7 +863,7 @@ export default function StudioDashboard() {
           </p>
         </div>
         <div className="row">
-          <span className="badge ok">Made-for-Kids Enforced</span>
+          <span className="badge ok">Audience: Per-Channel Enforced (1 Kids / 4 General)</span>
           <span className="badge warn">
             Public Auto-Publish: {security?.auto_publish_enabled ? "ENABLED" : "DISABLED (Safe Default)"}
           </span>

@@ -101,7 +101,17 @@ Repeat selecting each respective Brand Account for the other 4 channels.
 
 Keep these official free-tier Google Cloud and YouTube Data API v3 constraints in mind before switching from private tests to live channel operations:
 
-- **7-Day Refresh Token Expiry (OAuth "Testing" Mode):** While your Google Cloud OAuth consent screen remains in *Testing* status, Google automatically revokes issued refresh tokens after **7 days**. Either re-run the quick `InstalledAppFlow` grant weekly during private testing, or submit Google Cloud OAuth Verification when moving to production.
-- **Unverified-App Private-Only Upload Lock:** YouTube Data API v3 locks videos uploaded by unverified Google Cloud OAuth projects strictly to **`privacyStatus="private"`** until the YouTube Data API Compliance Audit + OAuth verification pass. NEXUS AI Studio reinforces this locally via `NEXUS_AUTO_PUBLISH_ENABLED=false`.
-- **Daily Free Quota Ceiling (10,000 Units/Day):** Each `videos.insert` call consumes **~1,600 quota units** out of Google's default **10,000 units/day** free tier (~6 uploads/day maximum project-wide across all 5 channels combined, plus small read costs for `channels.list` & `videos.list`).
+- **7-Day Refresh Token Expiry (OAuth "Testing" Mode):** While your Google Cloud OAuth consent screen remains in *Testing* status, Google automatically revokes issued refresh tokens after **7 days**. Either re-run the quick `InstalledAppFlow` grant weekly during private testing, or publish the consent screen when moving to production.
+- **Unverified-App Private-Only Upload Lock:** Under official YouTube Data API v3 rules, projects created on or after **July 28, 2020** have all uploads via `videos.insert` locked strictly to **`privacyStatus="private"`** until you complete the **YouTube API Compliance Audit & Quota Extension Form** (separate from basic OAuth consent screen verification). NEXUS AI Studio reinforces this locally via `NEXUS_AUTO_PUBLISH_ENABLED=false`.
+- **Dedicated `videos.insert` Daily Quota Bucket vs General Quota:** Google separates upload calls from read/metadata calls:
+  - **`videos.insert` dedicated bucket:** Default **100 calls/day** at **1 unit/call** (up to 100 upload calls/day across your Google Cloud project unless extended via audit; legacy documentation cited ~1,600 units/upload out of 10,000, which has been replaced by the dedicated upload bucket).
+  - **General Data API quota:** **10,000 units/day** for read/write endpoints such as `channels.list`, `videos.list`, `analytics`, and `search.list`.
+
+---
+
+## 6. Regional Trends, Channel Topics, and Audio Attribution Notes
+
+- **Supported Regional Video Signals:** NEXUS AI Studio's trend discovery uses official public category/region feeds (`videos.list` with `chart=mostPopular` and `regionCode`), paired cleanly with each channel's configured niche topics (`KnowledgeStream AI`, `NEXUS Cinema`, `Origins Uncovered`, `WildHeart Stories`, `Beyond Reality`).
+- **YouTube Music / Trending Audio Distinction:** YouTube Data API v3 does **not** expose an official standalone "YouTube Music Trending Songs" audio-track endpoint for automated BGM extraction, and creator music rights differ per track. NEXUS AI Studio therefore keeps background music strictly grounded in locally verified royalty-free / `CC0` / cleared synth & acoustic stems rather than scraping or redistributing third-party YouTube Music tracks.
+
 

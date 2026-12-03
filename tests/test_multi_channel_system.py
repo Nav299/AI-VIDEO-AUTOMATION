@@ -393,3 +393,115 @@ class MultiChannelSystemTests(unittest.TestCase):
         # Live route check
         r = self.client.get("/api/scheduler/multi-channel/plan")
         self.assertEqual(r.status_code, 200)
+
+    def test_thumbnail_suite_overflow_validation(self) -> None:
+        from PIL import Image
+        from engines.pro_video_editor import ProVideoEditor
+
+        thumb_dir = self.storage_dir / "thumb_overflow_test"
+        frames: list[Path] = []
+        for idx in range(2):
+            fp = self.storage_dir / f"frame_{idx}.png"
+            Image.new("RGB", (1080, 1920), (18 + idx * 10, 32, 64)).save(fp)
+            frames.append(fp)
+
+        res = ProVideoEditor().generate_thumbnail_suite(
+            hero_frame=frames[0],
+            alt_frame=frames[1],
+            channel_name="KnowledgeStream AI",
+            episode_title="Running 5B Parameter Video Diffusion Models on 15GB Free Cloud GPUs",
+            accent_hex="#38BDF8",
+            out_dir=thumb_dir,
+            aspect="9:16",
+        )
+        self.assertTrue(res["text_overflow_validated"])
+        self.assertEqual(len(res["overflow_report"]), 3)
+        for rep in res["overflow_report"]:
+            self.assertFalse(rep["overflow_detected"])
+            self.assertLessEqual(len(rep["lines"]), 2)
+            self.assertTrue(all(w <= rep["max_allowed_width_px"] for w in rep["measured_line_widths_px"]))
+
+    def test_autonomous_scheduler_execute_cycle_and_restart_recovery(self) -> None:
+        import json
+        import subprocess
+        from PIL import Image
+        from scheduler.daemon import MultiChannelProductionScheduler
+
+        settings = self.app.state.settings
+        # Seed channels & series
+        chans = self.client.get("/api/channels").json()["channels"]
+        ks = next(c for c in chans if c["slug"] == "knowledgestream_ai")
+        eps = self.client.get(f"/api/channels/{ks['id']}/series").json()["episodes"]
+        ep1 = eps[0]
+
+        ep_dir = settings.storage_dir / "multi_channel" / "knowledgestream_ai" / f"ep_{ep1['episode_number']:02d}"
+        clips_dir = ep_dir / "clips"
+        clips_dir.mkdir(parents=True, exist_ok=True)
+
+        rendered_indices: list[int] = []
+
+        def _fake_clip_provider(_ch, _ep, sp, scene_jobs, _ep_dir):
+            out = []
+            for sj in scene_jobs:
+                mp4 = clips_dir / f"test_clip_{sj['scene_index']:02d}.mp4"
+                if sj.get("status") == "CLIP_READY" and mp4.exists():
+                    out.append(mp4)
+                    continue
+                rendered_indices.append(sj["scene_index"])
+                png = clips_dir / f"test_clip_{sj['scene_index']:02d}.png"
+                Image.new("RGB", (1080, 1920), (15, 40, 80)).save(png)
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-loop", "1", "-i", str(png),
+                        "-t", "5.04", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4),
+                    ],
+                    capture_output=True, check=True, timeout=60,
+                )
+                out.append(mp4)
+            return out
+
+        # Pre-populate mid-flight state: Scenes 1-3 already CLIP_READY before simulated restart
+        pre_jobs = [
+            {"scene_index": idx, "status": "CLIP_READY" if idx <= 3 else "PENDING", "model_selected": "local_ffmpeg_ui_screenshots", "provider": "local_ffmpeg_ui_screenshots", "clip_path": str(clips_dir / f"test_clip_{idx:02d}.mp4") if idx <= 3 else None}
+            for idx in range(1, 10)
+        ]
+        for idx in (1, 2, 3):
+            png = clips_dir / f"test_clip_{idx:02d}.png"
+            mp4 = clips_dir / f"test_clip_{idx:02d}.mp4"
+            Image.new("RGB", (1080, 1920), (20, 50, 90)).save(png)
+            subprocess.run(
+                ["ffmpeg", "-y", "-loop", "1", "-i", str(png), "-t", "5.04", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4)],
+                capture_output=True, check=True, timeout=60,
+            )
+        (ep_dir / "scene_jobs.json").write_text(json.dumps(pre_jobs), encoding="utf-8")
+
+        sched1 = MultiChannelProductionScheduler(settings)
+        st = sched1._load_state()
+        st["in_flight_episode"] = {
+            "episode_id": ep1["id"],
+            "channel_slug": "knowledgestream_ai",
+            "episode_number": ep1["episode_number"],
+            "stage": "SCENE_JOBS_CREATED",
+            "scene_jobs": [j["scene_index"] for j in pre_jobs],
+        }
+        sched1._save_state(st)
+
+        # Simulated restart with fresh instance resumes only missing scenes 4-9
+        sched2 = MultiChannelProductionScheduler(settings)
+        with self.app.state.db_manager.SessionLocal() as db:
+            res = sched2.execute_cycle(db, force_channel_slug="knowledgestream_ai", clip_provider_fn=_fake_clip_provider)
+
+        self.assertEqual(res["status"], "completed_for_human_review")
+        self.assertEqual(res["episode_status"], "PILOT_READY")
+        self.assertEqual(res["approval_status"], "pending_review")
+        self.assertGreaterEqual(res["duration_seconds"], 45.0)
+        self.assertTrue(res["overall_passed"])
+        self.assertTrue(res["commercial_publish_cleared"])
+        self.assertTrue(res["thumbnail_overflow_validated"])
+        self.assertEqual(rendered_indices, [4, 5, 6, 7, 8, 9])
+
+        # Verify HTTP execute route responds cleanly when guarded/deferred on non-queued remote GPU channels
+        sched2.register_active_kernel("naveen321nrom/nexus-wildheart-ep01", "wildheart_stories", 1, "RUNNING")
+        r = self.client.post("/api/scheduler/multi-channel/execute?force_channel_slug=wildheart_stories")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["status"], "deferred")

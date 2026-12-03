@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -512,6 +512,20 @@ def get_multi_channel_scheduler_plan(request: Request) -> Dict[str, Any]:
 
     with _db(request) as db:
         return MultiChannelProductionScheduler(settings=_settings(request)).plan_next_batch(db)
+
+
+@router.post("/scheduler/multi-channel/execute")
+def execute_multi_channel_scheduler_cycle(
+    request: Request,
+    force_channel_slug: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
+    from scheduler.daemon import MultiChannelProductionScheduler
+
+    with _db(request) as db:
+        return MultiChannelProductionScheduler(settings=_settings(request)).execute_cycle(
+            db,
+            force_channel_slug=force_channel_slug,
+        )
 
 
 @router.get("/channels/{channel_id}/analytics")

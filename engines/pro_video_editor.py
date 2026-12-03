@@ -118,23 +118,58 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         base_b = Image.open(alt_frame if alt_frame.exists() else hero_frame).convert("RGB").resize((w, h), Image.Resampling.LANCZOS)
 
         variants: List[Tuple[str, Image.Image, str]] = [
-            ("thumb_A_cinematic_clean.png", ImageEnhance.Contrast(base_a).enhance(1.08), f"{channel_name.upper()} | {episode_title[:42]}"),
-            ("thumb_B_high_contrast_hook.png", ImageEnhance.Color(ImageEnhance.Contrast(base_b).enhance(1.16)).enhance(1.12), episode_title[:46]),
-            ("thumb_C_warm_golden_badge.png", ImageEnhance.Brightness(base_a).enhance(1.05), f"NEW EPISODE • {episode_title[:36]}"),
+            ("thumb_A_cinematic_clean.png", ImageEnhance.Contrast(base_a).enhance(1.08), f"{channel_name.upper()} | {episode_title}"),
+            ("thumb_B_high_contrast_hook.png", ImageEnhance.Color(ImageEnhance.Contrast(base_b).enhance(1.16)).enhance(1.12), episode_title),
+            ("thumb_C_warm_golden_badge.png", ImageEnhance.Brightness(base_a).enhance(1.05), f"NEW EPISODE • {episode_title}"),
         ]
 
         saved_paths: List[str] = []
         tiles: List[Image.Image] = []
-        f_title = _load_font(40 if w >= 1080 else 36)
+        overflow_report: List[Dict[str, Any]] = []
+        max_text_w = w - 96
         f_sub = _load_font(26 if w >= 1080 else 22)
+
+        def _fit_wrapped_lines(d: ImageDraw.ImageDraw, text_val: str) -> Tuple[Any, List[str], List[int]]:
+            for fsize in (40, 36, 32, 28, 24):
+                cand_font = _load_font(fsize if w >= 1080 else max(20, fsize - 4))
+                words = text_val.split()
+                lines: List[str] = []
+                cur = ""
+                for word in words:
+                    trial = f"{cur} {word}".strip()
+                    tw = d.textbbox((0, 0), trial, font=cand_font)[2]
+                    if tw <= max_text_w or not cur:
+                        cur = trial
+                    else:
+                        lines.append(cur)
+                        cur = word
+                if cur:
+                    lines.append(cur)
+                if len(lines) <= 2 and all(d.textbbox((0, 0), ln, font=cand_font)[2] <= max_text_w for ln in lines):
+                    return cand_font, lines, [int(d.textbbox((0, 0), ln, font=cand_font)[2]) for ln in lines]
+            # Final compact fallback guaranteeing zero horizontal clipping
+            cand_font = _load_font(22)
+            lines = _split_caption_chunks(text_val, max_chars=42)[:2]
+            return cand_font, lines, [int(d.textbbox((0, 0), ln, font=cand_font)[2]) for ln in lines]
 
         for fname, img, headline in variants:
             canvas = img.copy()
             draw = ImageDraw.Draw(canvas, "RGBA")
-            band_h = int(h * 0.16)
-            draw.rectangle([(0, 0), (w, band_h)], fill=(10, 15, 28, 220))
-            draw.text((48, 30), channel_name.upper(), fill=accent_hex or "#38BDF8", font=f_sub)
-            draw.text((48, 72), headline, fill="#FFFFFF", font=f_title)
+            f_title_fit, lines, line_widths = _fit_wrapped_lines(draw, headline)
+            band_h = max(int(h * 0.16), 96 + len(lines) * 48)
+            draw.rectangle([(0, 0), (w, band_h)], fill=(10, 15, 28, 224))
+            draw.text((48, 28), channel_name.upper(), fill=accent_hex or "#38BDF8", font=f_sub)
+            y_cur = 70
+            for ln in lines:
+                draw.text((48, y_cur), ln, fill="#FFFFFF", font=f_title_fit)
+                y_cur += 46
+            overflow_report.append({
+                "file": fname,
+                "lines": lines,
+                "measured_line_widths_px": line_widths,
+                "max_allowed_width_px": max_text_w,
+                "overflow_detected": any(lw > max_text_w for lw in line_widths),
+            })
             out_p = out_dir / fname
             canvas.save(out_p)
             saved_paths.append(str(out_p))
@@ -153,6 +188,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             "primary_thumbnail": saved_paths[0],
             "alternatives": saved_paths,
             "comparison_sheet": str(comp_path),
+            "text_overflow_validated": not any(r["overflow_detected"] for r in overflow_report),
+            "overflow_report": overflow_report,
             "shorts_limitation_note": (
                 "YouTube Shorts uses video-frame thumbnails inside mobile Feeds & Data API restrictions; custom PNGs serve long-form/16:9, channel shelf previews, and Shorts cover reference frames."
             ),

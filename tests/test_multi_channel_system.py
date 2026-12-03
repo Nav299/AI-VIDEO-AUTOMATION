@@ -917,6 +917,8 @@ class MultiChannelSystemTests(unittest.TestCase):
         self.assertIn("te", md["bundles"])
         self.assertTrue(Path(md["bundles"]["te"]["audio_track_m4a_path"]).exists())
         self.assertTrue(Path(md["bundles"]["en"]["audio_track_m4a_path"]).exists())
+        self.assertGreaterEqual(md["bundles"]["te"]["duration_s"], 45.0)
+        self.assertGreaterEqual(md["bundles"]["en"]["duration_s"], 45.0)
         self.assertFalse(md["youtube_mla_official_status"]["api_auto_upload_audio_track_supported"])
 
     def test_character_pack_cv_defect_audit_selective_repair_and_instagram(self) -> None:
@@ -959,6 +961,25 @@ class MultiChannelSystemTests(unittest.TestCase):
         self.assertEqual(set(pack["views"].keys()), {"front", "three_quarter", "side_profile", "full_body"})
         audit = cm.evaluate_scene_sequence(ref_p, [good_p, bad_p])
         self.assertEqual(audit["defective_scene_indices"], [2])
+
+        # Quality gate MUST block identity drift & broken lip-sync from approval
+        from agents.quality_factual_gates import evaluate_channel_quality_gates
+
+        blocked_id = evaluate_channel_quality_gates(
+            channel_slug="nexus_cinema",
+            made_for_kids=False,
+            screenplay={"target_duration_seconds": 45, "disclosure": "AI cinema", "is_generic_fallback": False, "dialogue_lines": [{"text": "Hi"}]},
+            models_used=["SG161222/RealVisXL_V4.0"],
+            voice_ids_used=["hero_male"],
+            actual_duration_seconds=45.4,
+            execution_providers_used=["kaggle_free_notebook"],
+            identity_audit=audit,
+            lipsync_report={"is_neural_lipsync": True, "visibly_incorrect": True},
+        )
+        self.assertFalse(blocked_id["overall_passed"])
+        self.assertFalse(blocked_id["public_publish_cleared"])
+        self.assertFalse(blocked_id["checks"]["character_identity"]["passed"])
+        self.assertFalse(blocked_id["checks"]["lipsync_quality"]["passed"])
 
         # 3. Selective repair & Instagram Reels clean prep (with Shorts-audio music-rights guard)
         c1 = self.storage_dir / "c1.mp4"

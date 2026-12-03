@@ -45,6 +45,8 @@ def evaluate_channel_quality_gates(
     track_restriction: str = "any_platform",
     track_commercial_ok: bool = True,
     scene_clip_paths: Optional[List[str]] = None,
+    identity_audit: Optional[Dict[str, Any]] = None,
+    lipsync_report: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run holistic Section 10 quality, factual accuracy, COPPA & licensing gate checks."""
     blockers: List[str] = []
@@ -170,6 +172,30 @@ def evaluate_channel_quality_gates(
         "contains_synthetic_media": True,
         "child_targeted_safety": (channel_slug != "wildheart_stories" or made_for_kids is True),
     }
+
+    # 5b. Character identity drift / face morphing / anatomy & lip-sync quality gates
+    if identity_audit is not None:
+        id_ok = bool(identity_audit.get("identity_consistent"))
+        bad_idx = identity_audit.get("defective_scene_indices") or []
+        checks["character_identity"] = {
+            "scenes_checked": identity_audit.get("scenes_checked", 0),
+            "defective_scene_indices": bad_idx,
+            "passed": id_ok,
+        }
+        if not id_ok:
+            blockers.append(
+                f"IDENTITY_DRIFT_OR_DEFECT_BLOCKED: Unresolved identity drift, facial/hair morphing, or artifacts detected in scenes {bad_idx}."
+            )
+
+    if lipsync_report is not None:
+        sync_broken = bool(lipsync_report.get("visibly_incorrect") or lipsync_report.get("failed"))
+        checks["lipsync_quality"] = {
+            "is_neural_lipsync": bool(lipsync_report.get("is_neural_lipsync")),
+            "visibly_incorrect": sync_broken,
+            "passed": not sync_broken,
+        }
+        if sync_broken:
+            blockers.append("LIPSYNC_DEFECT_BLOCKED: Visibly incorrect or desynchronized mouth movement blocked from approval.")
 
     # 6. License & execution-provider audit
     lic = MusicDirectorAgent.audit_project_licensing(

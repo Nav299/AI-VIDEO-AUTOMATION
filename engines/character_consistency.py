@@ -272,56 +272,113 @@ class CharacterConsistencyManager:
         character_pack: Dict[str, Any],
         scenes: List[Dict[str, Any]],
         kaggle_username: str = "naveen321nrom",
+        anchor_images_b64: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Path]:
-        """Export commercial Apache-2.0 h94/IP-Adapter-Plus + RealVisXL + LTX-Video Kaggle package."""
+        """Export complete commercial Apache-2.0 h94/IP-Adapter-Plus + RealVisXL + LTX-Video Kaggle package."""
         package_dir.mkdir(parents=True, exist_ok=True)
         cfg = {
             "channel_slug": channel_slug,
             "character": character_pack.get("name"),
             "base_model": "SG161222/RealVisXL_V4.0",
             "adapter": "h94/IP-Adapter (sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors)",
+            "image_encoder": "laion/CLIP-ViT-H-14-laion2B-s32B-b79K",
             "video_model": "Lightricks/LTX-Video-0.9.5",
             "adapter_scale": 0.62,
-            "reference_angles": list((character_pack.get("views") or {}).keys()),
+            "reference_angles": ["front", "three_quarter", "side_profile", "full_body"],
             "scenes": scenes,
+            "anchors_b64": anchor_images_b64 or {},
         }
         (package_dir / "ip_adapter_spec.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-        nb_cells = [
-            {
-                "cell_type": "code",
-                "metadata": {},
-                "outputs": [],
-                "execution_count": None,
-                "source": [
-                    "# Commercial Reference-Conditioned Pipeline (Apache-2.0 IP-Adapter-Plus + RealVisXL + LTX-Video)\n",
-                    "import json, torch\n",
-                    "from pathlib import Path\n",
-                    "from PIL import Image\n",
-                    "from diffusers import StableDiffusionXLPipeline, LTXImageToVideoPipeline\n",
-                    "spec = json.loads(Path('ip_adapter_spec.json').read_text())\n",
-                    "pipe = StableDiffusionXLPipeline.from_pretrained('SG161222/RealVisXL_V4.0', torch_dtype=torch.float16, variant='fp16').to('cuda')\n",
-                    "pipe.load_ip_adapter('h94/IP-Adapter', subfolder='sdxl_models', weight_name='ip-adapter-plus_sdxl_vit-h.safetensors')\n",
-                    "pipe.set_ip_adapter_scale(spec['adapter_scale'])\n",
-                    "print('Loaded commercial Apache-2.0 IP-Adapter-Plus + RealVisXL cleanly on free T4 GPU.')\n",
-                ],
-            }
-        ]
+        import base64 as _b64
+
+        spec_b64 = _b64.b64encode(json.dumps(cfg).encode("utf-8")).decode("ascii")
+        cell1 = (
+            "!nvidia-smi\n"
+            "!pip install -q --upgrade diffusers transformers accelerate sentencepiece imageio[ffmpeg] safetensors huggingface_hub\n"
+        )
+        cell2 = (
+            "import base64, gc, io, json, time\n"
+            "from pathlib import Path\n"
+            "import imageio, numpy as np, torch\n"
+            "from PIL import Image\n"
+            "from transformers import CLIPVisionModelWithProjection\n"
+            "from diffusers import AutoencoderKL, StableDiffusionXLPipeline, LTXImageToVideoPipeline\n\n"
+            "OUT_DIR = Path('/kaggle/working/ipadapter_outputs')\n"
+            "OUT_DIR.mkdir(parents=True, exist_ok=True)\n"
+            f"SPEC_B64 = '{spec_b64}'\n"
+            "spec = json.loads(base64.b64decode(SPEC_B64).decode('utf-8'))\n"
+            "neg = 'silver hair, grey streaks, old aged skin, blue jacket, deformed teeth, malformed hands, extra fingers, text artifact, watermark'\n\n"
+            "anchors = {}\n"
+            "for k, b64s in (spec.get('anchors_b64') or {}).items():\n"
+            "    im = Image.open(io.BytesIO(base64.b64decode(b64s))).convert('RGB')\n"
+            "    im.save(OUT_DIR / f'anchor_{k}.png')\n"
+            "    anchors[k] = im\n\n"
+            "vae = AutoencoderKL.from_pretrained('madebyollin/sdxl-vae-fp16-fix', torch_dtype=torch.float16)\n"
+            "img_enc = CLIPVisionModelWithProjection.from_pretrained('h94/IP-Adapter', subfolder='models/image_encoder', torch_dtype=torch.float16)\n"
+            "pipe = StableDiffusionXLPipeline.from_pretrained('SG161222/RealVisXL_V4.0', vae=vae, image_encoder=img_enc, torch_dtype=torch.float16, variant='fp16', use_safetensors=True).to('cuda:0')\n"
+            "pipe.load_ip_adapter('h94/IP-Adapter', subfolder='sdxl_models', weight_name='ip-adapter-plus_sdxl_vit-h.safetensors')\n"
+            "pipe.set_ip_adapter_scale(float(spec.get('adapter_scale', 0.62)))\n\n"
+            "# 1. Generate GENUINE neural multi-angle references (front, 3/4, side_profile, full_body)\n"
+            "angle_prompts = {\n"
+            "    'front': 'front facing close portrait looking straight at camera, consistent hair & signature wardrobe, soft cafe light',\n"
+            "    'three_quarter': 'three-quarter 45-degree portrait warm directional rim light, consistent costume and age',\n"
+            "    'side_profile': 'clean 90-degree side profile portrait preserving jawline nose and exact dark hair',\n"
+            "    'full_body': 'full-body standing frame in cafe corridor preserving exact shirt jacket trousers and proportions',\n"
+            "}\n"
+            "for ck, ref_im in anchors.items():\n"
+            "    for a_name in spec.get('reference_angles', ['front', 'three_quarter', 'side_profile', 'full_body']):\n"
+            "        out_a = OUT_DIR / f'{ck}_{a_name}_ipadapter.png'\n"
+            "        img_a = pipe(prompt=f\"{ck}, {angle_prompts.get(a_name, a_name)}\", ip_adapter_image=ref_im, negative_prompt=neg, width=512, height=896, num_inference_steps=24, guidance_scale=5.5, generator=torch.Generator('cuda').manual_seed(7701)).images[0].resize((480, 832))\n"
+            "        img_a.save(out_a)\n\n"
+            "# 2. Repair defective scenes conditioned on anchor reference\n"
+            "repaired_refs = []\n"
+            "for sc in spec.get('scenes', []):\n"
+            "    idx = int(sc.get('scene_index', 1))\n"
+            "    ck = sc.get('character_key') or (next(iter(anchors.keys()), None))\n"
+            "    ref_im = anchors.get(ck)\n"
+            "    kwargs = {'prompt': sc.get('prompt', 'cinematic portrait in rain cafe'), 'negative_prompt': neg, 'width': 512, 'height': 896, 'num_inference_steps': 24, 'guidance_scale': 5.8, 'generator': torch.Generator('cuda').manual_seed(8100 + idx)}\n"
+            "    if ref_im is not None:\n"
+            "        kwargs['ip_adapter_image'] = ref_im\n"
+            "    kf = pipe(**kwargs).images[0].resize((480, 832))\n"
+            "    kf_p = OUT_DIR / f'repaired_ref_{idx:02d}.png'\n"
+            "    kf.save(kf_p)\n"
+            "    repaired_refs.append((idx, sc, kf_p))\n"
+            "del pipe, vae, img_enc\n"
+            "gc.collect(); torch.cuda.empty_cache()\n\n"
+            "# 3. Animate repaired keyframes with Lightricks/LTX-Video-0.9.5 (LTX Open RAIL-M)\n"
+            "ltx = LTXImageToVideoPipeline.from_pretrained('Lightricks/LTX-Video-0.9.5', torch_dtype=torch.float16, low_cpu_mem_usage=True)\n"
+            "ltx.enable_model_cpu_offload(); ltx.vae.enable_tiling()\n"
+            "manifest = []\n"
+            "for idx, sc, kf_p in repaired_refs:\n"
+            "    t0 = time.time()\n"
+            "    frames = ltx(image=Image.open(kf_p).convert('RGB'), prompt=sc.get('motion_prompt', 'gentle subtle blink and breathing natural dialogue motion'), negative_prompt=neg, width=480, height=832, num_frames=121, num_inference_steps=22, guidance_scale=3.0, generator=torch.Generator('cuda').manual_seed(8100 + idx)).frames[0]\n"
+            "    u8 = [((np.clip(np.asarray(f), 0.0, 1.0) * 255.0).round().astype(np.uint8) if np.asarray(f).dtype != np.uint8 else np.asarray(f)) for f in frames]\n"
+            "    out_mp4 = OUT_DIR / f'repaired_clip_{idx:02d}.mp4'\n"
+            "    imageio.mimsave(str(out_mp4), u8, fps=24, codec='libx264', quality=8)\n"
+            "    manifest.append({'scene_index': idx, 'file': out_mp4.name, 'infer_s': round(time.time() - t0, 2), 'adapter': 'h94/IP-Adapter-Plus-SDXL', 'cost_inr': 0})\n"
+            "(OUT_DIR / 'ipadapter_manifest.json').write_text(json.dumps(manifest, indent=2))\n"
+            "print('IP-ADAPTER MULTI-ANGLE & REPAIR COMPLETE:', manifest)\n"
+        )
         nb = {
             "nbformat": 4,
             "nbformat_minor": 5,
             "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}},
-            "cells": nb_cells,
+            "cells": [
+                {"cell_type": "code", "metadata": {}, "outputs": [], "execution_count": None, "source": cell1},
+                {"cell_type": "code", "metadata": {}, "outputs": [], "execution_count": None, "source": cell2},
+            ],
         }
         nb_path = package_dir / "nexus_ip_adapter_consistent_v1.ipynb"
         nb_path.write_text(json.dumps(nb, indent=2), encoding="utf-8")
         meta = {
-            "id": f"{kaggle_username}/nexus-ipadapter-{channel_slug.replace('_', '-')}-v1",
+            "id": f"{kaggle_username}/nexus-ip-adapter-multi-angle-{channel_slug.replace('_', '-')}",
             "title": f"NEXUS IP-Adapter Multi-Angle ({channel_slug})",
             "code_file": nb_path.name,
             "language": "python",
             "kernel_type": "notebook",
             "is_private": "true",
             "enable_gpu": "true",
+            "enable_tpu": "false",
             "enable_internet": "true",
         }
         meta_path = package_dir / "kernel-metadata.json"

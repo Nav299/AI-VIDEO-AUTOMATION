@@ -506,6 +506,14 @@ def get_oauth_setup_guide() -> Dict[str, Any]:
     return {"path": str(guide_path), "markdown": guide_path.read_text(encoding="utf-8")}
 
 
+@router.get("/scheduler/multi-channel/plan")
+def get_multi_channel_scheduler_plan(request: Request) -> Dict[str, Any]:
+    from scheduler.daemon import MultiChannelProductionScheduler
+
+    with _db(request) as db:
+        return MultiChannelProductionScheduler(settings=_settings(request)).plan_next_batch(db)
+
+
 @router.get("/channels/{channel_id}/analytics")
 def get_channel_analytics(channel_id: str, request: Request) -> Dict[str, Any]:
     with _db(request) as db:

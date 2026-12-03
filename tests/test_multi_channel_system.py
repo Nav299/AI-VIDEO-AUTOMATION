@@ -362,3 +362,34 @@ class MultiChannelSystemTests(unittest.TestCase):
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+
+    def test_persistent_quota_aware_multi_channel_scheduler(self) -> None:
+        from scheduler.daemon import MultiChannelProductionScheduler
+
+        settings = self.app.state.settings
+        with self.app.state.db_manager.SessionLocal() as db:
+            # Trigger channel seeding
+            self.client.get("/api/channels")
+            sched1 = MultiChannelProductionScheduler(settings)
+            sched1.register_active_kernel("naveen321nrom/nexus-wildheart-wan22-v3", "wildheart_stories", 1, "RUNNING")
+
+            # Recreate fresh scheduler instance to verify persistence across restarts
+            sched2 = MultiChannelProductionScheduler(settings)
+            plan = sched2.plan_next_batch(db)
+            self.assertEqual(plan["max_episodes_per_channel_per_tick"], 1)
+            self.assertEqual(len(plan["active_gpu_sessions"]), 1)
+
+            # Duplicate wildheart Ep 1 GPU submission MUST be prevented while active
+            skipped_wh = [d for d in plan["deferred_or_skipped"] if d["channel_slug"] == "wildheart_stories"]
+            self.assertTrue(any("Duplicate GPU submission prevented" in d["reason"] for d in skipped_wh))
+
+            # Verify LTX chosen for human/origins/beyond and local UI walkthrough chosen for knowledgestream_ai
+            by_slug = {p["channel_slug"]: p for p in plan["planned_next"]}
+            if "knowledgestream_ai" in by_slug:
+                self.assertEqual(by_slug["knowledgestream_ai"]["selected_provider"], "local_ffmpeg_ui_screenshots")
+            if "nexus_cinema" in by_slug:
+                self.assertEqual(by_slug["nexus_cinema"]["selected_model"], "Lightricks/LTX-Video-0.9.5")
+
+        # Live route check
+        r = self.client.get("/api/scheduler/multi-channel/plan")
+        self.assertEqual(r.status_code, 200)

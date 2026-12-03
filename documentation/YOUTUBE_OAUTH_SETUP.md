@@ -94,3 +94,14 @@ Repeat selecting each respective Brand Account for the other 4 channels.
    - The video landed on the **matching channel only** as **Private**.
    - `containsSyntheticMedia` disclosure flag is set cleanly.
    - Required `CC BY 4.0` attributions (such as AI4Bharat IndicVoices-R or LibriTTS-R) appear in the description footer.
+
+---
+
+## 5. Google OAuth Test-User Token Expiration & API Upload Restrictions
+
+Keep these official free-tier Google Cloud and YouTube Data API v3 constraints in mind before switching from private tests to live channel operations:
+
+- **7-Day Refresh Token Expiry (OAuth "Testing" Mode):** While your Google Cloud OAuth consent screen remains in *Testing* status, Google automatically revokes issued refresh tokens after **7 days**. Either re-run the quick `InstalledAppFlow` grant weekly during private testing, or submit Google Cloud OAuth Verification when moving to production.
+- **Unverified-App Private-Only Upload Lock:** YouTube Data API v3 locks videos uploaded by unverified Google Cloud OAuth projects strictly to **`privacyStatus="private"`** until the YouTube Data API Compliance Audit + OAuth verification pass. NEXUS AI Studio reinforces this locally via `NEXUS_AUTO_PUBLISH_ENABLED=false`.
+- **Daily Free Quota Ceiling (10,000 Units/Day):** Each `videos.insert` call consumes **~1,600 quota units** out of Google's default **10,000 units/day** free tier (~6 uploads/day maximum project-wide across all 5 channels combined, plus small read costs for `channels.list` & `videos.list`).
+

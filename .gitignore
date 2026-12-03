@@ -24,6 +24,7 @@ storage/neural_benchmarks/
 storage/benchmarks/
 storage/kaggle_benchmarks/
 storage/kaggle_packages/
+storage/scheduler_state.json
 storage/multi_channel/
 storage/multi_channel_pilots/
 storage/test_voices/

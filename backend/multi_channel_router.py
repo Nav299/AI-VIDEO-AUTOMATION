@@ -478,6 +478,15 @@ def get_all_channel_branding_kits(request: Request) -> Dict[str, Any]:
         return {"branding_kits": kits}
 
 
+@router.get("/channels/{channel_id}/verify-identity")
+def verify_channel_youtube_identity(channel_id: str, request: Request) -> Dict[str, Any]:
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        return MultiChannelYouTubeService(_settings(request)).verify_channel_identity(ch)
+
+
 @router.get("/channels/branding-assets/{slug}/{asset_kind}")
 def get_channel_branding_asset(slug: str, asset_kind: str):
     if asset_kind not in {"logo", "banner"}:

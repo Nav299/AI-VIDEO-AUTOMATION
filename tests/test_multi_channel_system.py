@@ -332,3 +332,33 @@ class MultiChannelSystemTests(unittest.TestCase):
             res = runner.push_kernel(pkg)
             self.assertFalse(res["submitted"])
             self.assertEqual(res["status"], "ALREADY_QUEUED_OR_RUNNING")
+
+    def test_youtube_identity_isolation_without_secrets_exposed(self) -> None:
+        chs = self.client.get("/api/channels").json()["channels"]
+        wild = next(c for c in chs if c["slug"] == "wildheart_stories")
+        cine = next(c for c in chs if c["slug"] == "nexus_cinema")
+
+        # Unconfigured returns NOT_CONFIGURED cleanly
+        res_unconf = self.client.get(f"/api/channels/{wild['id']}/verify-identity")
+        self.assertEqual(res_unconf.status_code, 200)
+        d = res_unconf.json()
+        self.assertEqual(d["status"], "NOT_CONFIGURED")
+        self.assertFalse(d["identity_verified"])
+        self.assertIn("YT_WILDHEART_CLIENT_ID", d["isolation_check"])
+
+        # Setting YT_WILDHEART_* does NOT configure nexus_cinema (strict isolation)
+        old_env = {k: os.environ.get(k) for k in ("YT_WILDHEART_CLIENT_ID", "YT_WILDHEART_CLIENT_SECRET", "YT_WILDHEART_REFRESH_TOKEN")}
+        try:
+            os.environ["YT_WILDHEART_CLIENT_ID"] = "dummy-id"
+            os.environ["YT_WILDHEART_CLIENT_SECRET"] = "dummy-secret"
+            os.environ["YT_WILDHEART_REFRESH_TOKEN"] = "dummy-refresh"
+            res_cine = self.client.get(f"/api/channels/{cine['id']}/verify-identity").json()
+            self.assertEqual(res_cine["status"], "NOT_CONFIGURED")
+            self.assertFalse(res_cine["oauth_configured"])
+            self.assertNotIn("dummy-secret", str(res_cine))
+        finally:
+            for k, v in old_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v

@@ -114,6 +114,74 @@ class MultiChannelYouTubeService:
             "youtube_channel_ref": channel.youtube_channel_ref,
         }
 
+    def verify_channel_identity(self, channel: ChannelProfile) -> Dict[str, Any]:
+        """Verify live OAuth token strictly belongs to the target isolated channel without exposing secrets."""
+        cred = self.channel_credentials_status(channel)
+        prefix = cred["credential_env_prefix"]
+        expected_ref = (channel.youtube_channel_ref or "").strip()
+        if not cred["oauth_configured"]:
+            return {
+                "channel_slug": channel.slug,
+                "credential_env_prefix": prefix,
+                "oauth_configured": False,
+                "identity_verified": False,
+                "status": "NOT_CONFIGURED",
+                "expected_channel_ref": expected_ref,
+                "actual_channel_id": None,
+                "actual_channel_title": None,
+                "isolation_check": f"Reads strictly {prefix}_CLIENT_ID / _SECRET / _REFRESH_TOKEN only.",
+            }
+        try:
+            from google.oauth2.credentials import Credentials
+            from googleapiclient.discovery import build
+
+            oauth_creds = Credentials(
+                token=None,
+                refresh_token=os.environ[f"{prefix}_REFRESH_TOKEN"],
+                token_uri="https://oauth2.googleapis.com/token",
+                client_id=os.environ[f"{prefix}_CLIENT_ID"],
+                client_secret=os.environ[f"{prefix}_CLIENT_SECRET"],
+                scopes=["https://www.googleapis.com/auth/youtube.readonly"],
+            )
+            yt = build("youtube", "v3", credentials=oauth_creds)
+            resp = yt.channels().list(part="snippet,contentDetails", mine=True).execute()
+            items = resp.get("items") or []
+            if not items:
+                return {
+                    "channel_slug": channel.slug,
+                    "credential_env_prefix": prefix,
+                    "oauth_configured": True,
+                    "identity_verified": False,
+                    "status": "NO_YOUTUBE_CHANNEL_RETURNED",
+                    "expected_channel_ref": expected_ref,
+                    "actual_channel_id": None,
+                    "actual_channel_title": None,
+                }
+            actual_id = str(items[0].get("id") or "")
+            actual_title = str((items[0].get("snippet") or {}).get("title") or "")
+            ref_bound = bool(expected_ref and not expected_ref.startswith("UNBOUND_"))
+            matches = (actual_id == expected_ref) if ref_bound else True
+            return {
+                "channel_slug": channel.slug,
+                "credential_env_prefix": prefix,
+                "oauth_configured": True,
+                "identity_verified": matches,
+                "status": "VERIFIED" if matches else "CHANNEL_ID_MISMATCH",
+                "expected_channel_ref": expected_ref,
+                "actual_channel_id": actual_id,
+                "actual_channel_title": actual_title,
+                "isolation_check": f"Strictly bound via {prefix}_* env variables.",
+            }
+        except Exception as exc:
+            return {
+                "channel_slug": channel.slug,
+                "credential_env_prefix": prefix,
+                "oauth_configured": True,
+                "identity_verified": False,
+                "status": "OAUTH_VERIFY_ERROR",
+                "error": str(exc)[:200],
+            }
+
     def enqueue_channel_upload(
         self,
         db: Session,

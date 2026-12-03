@@ -4,6 +4,12 @@ Budget: **₹0** (YouTube Data API v3 and YouTube Analytics API v2 provide free 
 
 Public publishing remains strictly **DISABLED** (`NEXUS_AUTO_PUBLISH_ENABLED=false`) until you intentionally authorize channels, review private uploads, and flip the switch.
 
+### Minimum 4-Step User Action Checklist (Connect All 5 Channels, ₹0)
+1. **Create one Google Cloud project without billing** -> enable **YouTube Data API v3** and **YouTube Analytics API** -> create one **Desktop app OAuth 2.0 Client ID** (`Client ID` + `Client Secret`), add your channel Google emails as OAuth Test Users.
+2. **Authorize each YouTube channel separately** using the InstalledAppFlow script below, selecting that specific **Brand Account / Channel** in Google's chooser so each channel gets its own isolated `REFRESH_TOKEN`.
+3. **Save isolated env vars via `setx`** (`YT_KNOWLEDGESTREAM_*`, `YT_NEXUS_CINEMA_*`, `YT_ORIGINS_UNCOVERED_*`, `YT_WILDHEART_*`, `YT_BEYOND_REALITY_*`) + optional `YOUTUBE_DATA_API_KEY`. Restart NEXUS backend.
+4. **Verify identity & private upload gate** cleanly: call `GET /api/channels/{channel_id}/verify-identity` (confirms exact bound channel title/ID without exposing secrets) and enqueue `privacy_status: "private"` upload.
+
 ---
 
 ## 1. Per-Channel Environment Variables (Strict Channel Isolation)

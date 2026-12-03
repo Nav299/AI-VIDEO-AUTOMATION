@@ -99,7 +99,10 @@ class KaggleRunner:
             # Ensure referenced private inputs dataset exists if inputs/ folder has keyframes
             inputs_dir = package_dir / "inputs"
             ds_sources = list(meta.get("dataset_sources") or [])
-            if inputs_dir.exists() and any(inputs_dir.glob("*.png")) and ds_sources:
+            has_payload = inputs_dir.exists() and any(
+                p.is_file() and p.name != "dataset-metadata.json" for p in inputs_dir.iterdir()
+            )
+            if has_payload and ds_sources:
                 ds_id = ds_sources[0]
                 ds_meta = inputs_dir / "dataset-metadata.json"
                 ds_slug = ds_id.split("/", 1)[1] if "/" in ds_id else ds_id

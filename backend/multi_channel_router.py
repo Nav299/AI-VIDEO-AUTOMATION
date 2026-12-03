@@ -31,7 +31,7 @@ from backend.db_models import (
     SeriesEpisode,
     TrendSignal,
 )
-from engines.multi_voice_audio import voice_inventory_status
+from engines.multi_voice_audio import MultiSpeakerAudioEngine, voice_inventory_status
 from publishing.multi_channel_youtube import (
     MultiChannelYouTubeService,
     serialize_analytics_snapshot,
@@ -93,11 +93,13 @@ class ApproveEpisodePayload(BaseModel):
 
 class TrendRefreshPayload(BaseModel):
     channel_id: Optional[str] = None
+    region: str = "IN"
 
 
 class LicenseAuditPayload(BaseModel):
     models_used: List[str] = Field(default_factory=list)
     voice_ids_used: List[str] = Field(default_factory=list)
+    execution_providers_used: List[str] = Field(default_factory=list)
     track_restriction: str = "any_platform"
     track_commercial_ok: bool = True
 
@@ -116,6 +118,7 @@ class ChannelPublishPayload(BaseModel):
     execute_live_private_test: bool = False
     licensing_cleared: bool = False
     human_approved: bool = False
+    attribution_footer: str = ""
 
 
 class BenchmarkCreatePayload(BaseModel):
@@ -349,7 +352,7 @@ def refresh_trends(payload: TrendRefreshPayload, request: Request) -> Dict[str, 
     with _db(request) as db:
         agent = TrendIntelligenceAgent()
         try:
-            return agent.refresh_trends_for_channel(db, channel_id=payload.channel_id)
+            return agent.refresh_trends_for_channel(db, channel_id=payload.channel_id, region=payload.region)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 
@@ -357,6 +360,12 @@ def refresh_trends(payload: TrendRefreshPayload, request: Request) -> Dict[str, 
 @router.get("/audio/voices-and-lipsync")
 def get_audio_and_lipsync_status() -> Dict[str, Any]:
     return voice_inventory_status()
+
+
+@router.get("/audio/dialogue-sample")
+def get_or_build_human_dialogue_sample(request: Request) -> Dict[str, Any]:
+    out_dir = _settings(request).storage_dir / "multi_channel_pilots" / "dialogue_test"
+    return MultiSpeakerAudioEngine().build_realistic_human_dialogue_sample(out_dir)
 
 
 @router.get("/music/recommendations")
@@ -370,6 +379,7 @@ def run_license_audit(payload: LicenseAuditPayload) -> Dict[str, Any]:
     return MusicDirectorAgent.audit_project_licensing(
         models_used=payload.models_used,
         voice_ids_used=payload.voice_ids_used,
+        execution_providers_used=payload.execution_providers_used,
         track_restriction=payload.track_restriction,
         track_commercial_ok=payload.track_commercial_ok,
     )
@@ -452,8 +462,39 @@ def enqueue_channel_publish(channel_id: str, payload: ChannelPublishPayload, req
             execute_live_private_test=payload.execute_live_private_test,
             licensing_cleared=payload.licensing_cleared,
             human_approved=payload.human_approved,
+            attribution_footer=payload.attribution_footer,
         )
         return serialize_publish_job(job)
+
+
+@router.get("/channels/branding-kits")
+def get_all_channel_branding_kits(request: Request) -> Dict[str, Any]:
+    with _db(request) as db:
+        mgr = MultiChannelSeriesManager()
+        mgr.seed_default_channels_and_seasons(db, default_episodes_per_season=44)
+        channels = db.query(ChannelProfile).order_by(ChannelProfile.created_at).all()
+        svc = MultiChannelYouTubeService(_settings(request))
+        kits = [svc.generate_channel_branding_kit(db, ch) for ch in channels]
+        return {"branding_kits": kits}
+
+
+@router.get("/channels/branding-assets/{slug}/{asset_kind}")
+def get_channel_branding_asset(slug: str, asset_kind: str):
+    if asset_kind not in {"logo", "banner"}:
+        raise HTTPException(status_code=400, detail="asset_kind must be 'logo' or 'banner'.")
+    safe_slug = "".join(c for c in slug if c.isalnum() or c == "_")
+    asset_path = Path(__file__).resolve().parent.parent / "assets" / "branding" / f"{safe_slug}_{asset_kind}.png"
+    if not asset_path.exists():
+        raise HTTPException(status_code=404, detail="Branding asset not generated yet.")
+    return FileResponse(asset_path)
+
+
+@router.get("/oauth-setup-guide")
+def get_oauth_setup_guide() -> Dict[str, Any]:
+    guide_path = Path(__file__).resolve().parent.parent / "documentation" / "YOUTUBE_OAUTH_SETUP.md"
+    if not guide_path.exists():
+        raise HTTPException(status_code=404, detail="OAuth setup guide missing.")
+    return {"path": str(guide_path), "markdown": guide_path.read_text(encoding="utf-8")}
 
 
 @router.get("/channels/{channel_id}/analytics")

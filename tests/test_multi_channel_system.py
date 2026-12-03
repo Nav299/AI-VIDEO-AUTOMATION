@@ -196,3 +196,139 @@ class MultiChannelSystemTests(unittest.TestCase):
         self.assertFalse(adata["is_verified_live"])
         self.assertIsNone(adata["views"])
         self.assertEqual(adata["source"], "not_connected")
+
+    def test_strict_45s_duration_provider_licensing_and_cc_attribution(self) -> None:
+        # Build dummy 9-scene screenplay cleanly
+        sp = build_dialogue_screenplay(
+            channel_slug="wildheart_stories",
+            channel_name="WildHeart Stories",
+            visual_style="anthropomorphic_animals",
+            episode_title="Cedar Test",
+            premise="A squirrel and lion cub find music beneath cedar roots.",
+            characters=[
+                {"id": "c1", "name": "Barnaby", "role": "Hero", "appearance": "red squirrel", "clothing": "green vest", "voice_id": "companion_bright"},
+                {"id": "c2", "name": "Leo", "role": "Friend", "appearance": "lion cub", "clothing": "tan scarf", "voice_id": "narrator_warm"},
+            ],
+            locations=["golden cedar forest"],
+            target_duration_seconds=45,
+            use_live_llm=False,
+        )
+        # 44.9s MUST fail strict 45.000s check
+        fail_dur = evaluate_channel_quality_gates(
+            channel_slug="wildheart_stories",
+            made_for_kids=True,
+            screenplay=sp,
+            models_used=["Wan-AI/Wan2.2-TI2V-5B-Diffusers"],
+            voice_ids_used=["narrator_warm"],
+            actual_duration_seconds=44.9,
+            execution_providers_used=["kaggle_free_notebook"],
+        )
+        self.assertFalse(fail_dur["overall_passed"])
+        self.assertTrue(any("below minimum threshold" in b for b in fail_dur["blockers"]))
+
+        # hf_public_space MUST block commercial_publish_cleared even at 45.5s
+        fail_prov = self.client.post(
+            "/api/license-audit",
+            json={
+                "models_used": ["FLUX.1-schnell", "Wan2.2-TI2V-5B"],
+                "voice_ids_used": ["companion_bright", "telugu_narrator"],
+                "execution_providers_used": ["kaggle_free_notebook", "hf_public_space"],
+            },
+        ).json()
+        self.assertFalse(fail_prov["commercial_publish_cleared"])
+        self.assertTrue(any("hf_public_space" in b for b in fail_prov["blockers"]))
+        self.assertIn("CC BY 4.0", fail_prov["attribution_footer"])
+
+        # Pure Kaggle + Apache-2.0 models + 45.0s passes cleanly and returns CC BY footer
+        ok_gate = evaluate_channel_quality_gates(
+            channel_slug="wildheart_stories",
+            made_for_kids=True,
+            screenplay=sp,
+            models_used=["FLUX.1-schnell", "Wan2.2-TI2V-5B"],
+            voice_ids_used=["companion_bright", "narrator_warm"],
+            actual_duration_seconds=45.0,
+            execution_providers_used=["kaggle_free_notebook"],
+        )
+        self.assertTrue(ok_gate["overall_passed"])
+        self.assertTrue(ok_gate["checks"]["licensing"]["commercial_publish_cleared"])
+
+    def test_commercial_hindi_kokoro_and_honest_lipsync_classification(self) -> None:
+        from engines.multi_voice_audio import evaluate_lipsync_capability
+
+        inv = voice_inventory_status()
+        self.assertIn("en", inv["supported_languages"])
+        self.assertIn("te", inv["supported_languages"])
+        self.assertIn("hi", inv["supported_languages"])
+
+        # Synthesize Hindi turn using Apache-2.0 Kokoro ONNX
+        out_wav = Path(self.tmp_dir.name) / "hi_check.wav"
+        res = MultiSpeakerAudioEngine().synthesize_line(
+            text="नमस्ते, यह एक परीक्षण है।",
+            voice_id="hindi_female",
+            emotion="warm",
+            target_window_s=3.5,
+            output_wav=out_wav,
+            language="hi",
+        )
+        self.assertEqual(res["backend"], "kokoro")
+        self.assertTrue(out_wav.exists())
+        self.assertGreater(res["speech_duration_seconds"], 0.8)
+
+        # Procedural viseme mode never mislabeled as neural face lip-sync
+        proc_cap = evaluate_lipsync_capability("procedural_2d", gpu_available=False)
+        self.assertFalse(proc_cap["is_neural_lipsync"])
+        cpu_neural = evaluate_lipsync_capability("neural_video", gpu_available=False)
+        self.assertFalse(cpu_neural["is_neural_lipsync"])
+
+    def test_branding_kits_oauth_guide_and_attribution_append(self) -> None:
+        kits_res = self.client.get("/api/channels/branding-kits")
+        self.assertEqual(kits_res.status_code, 200)
+        kits = kits_res.json()["branding_kits"]
+        self.assertEqual(len(kits), 5)
+        for k in kits:
+            self.assertFalse(k["handle_availability_verified"])
+            self.assertTrue(Path(k["logo_png"]).exists())
+            self.assertTrue(Path(k["banner_png"]).exists())
+            self.assertEqual(len(k["first_5_episode_titles"]), 5)
+
+        guide = self.client.get("/api/oauth-setup-guide")
+        self.assertEqual(guide.status_code, 200)
+        self.assertIn("YT_WILDHEART", guide.json()["markdown"])
+        self.assertIn("YT_NEXUS_CINEMA", guide.json()["markdown"])
+
+        # Dry-run publish job appends attribution footer cleanly
+        chs = self.client.get("/api/channels").json()["channels"]
+        wild = next(c for c in chs if c["slug"] == "wildheart_stories")
+        dummy_vid = Path(self.tmp_dir.name) / "ep1.mp4"
+        dummy_vid.write_bytes(b"fake_mp4_header")
+        job = self.client.post(
+            f"/api/channels/{wild['id']}/publish",
+            json={
+                "target_channel_slug": "wildheart_stories",
+                "title": "Attribution Test",
+                "description": "Original story.",
+                "content_hash": "abc123",
+                "video_path": str(dummy_vid),
+                "privacy_status": "private",
+                "licensing_cleared": True,
+                "human_approved": True,
+                "attribution_footer": "Attribution: Voice (companion_bright): CC BY 4.0 (LibriTTS-R OpenSLR 141)",
+            },
+        ).json()
+        self.assertEqual(job["status"], "DRY_RUN_VALIDATED")
+        self.assertTrue(any("Appended required attribution footer" in line for line in job["audit_log"]))
+
+    def test_kaggle_duplicate_gpu_queue_guard(self) -> None:
+        from unittest.mock import patch
+        from engines.kaggle_runner import KaggleRunner
+
+        pkg = Path(self.tmp_dir.name) / "pkg"
+        pkg.mkdir(parents=True, exist_ok=True)
+        (pkg / "kernel-metadata.json").write_text('{"id": "naveen321nrom/nexus-speed-benchmark-v1"}', encoding="utf-8")
+
+        runner = KaggleRunner()
+        with patch.object(runner, "auth_status", return_value={"credentials_configured": True, "username": "naveen321nrom"}), \
+             patch.object(runner, "get_kernel_status", return_value={"status": "OK", "raw": 'has status "KernelWorkerStatus.QUEUED"'}):
+            res = runner.push_kernel(pkg)
+            self.assertFalse(res["submitted"])
+            self.assertEqual(res["status"], "ALREADY_QUEUED_OR_RUNNING")

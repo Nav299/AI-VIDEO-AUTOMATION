@@ -109,6 +109,9 @@ export default function MultiChannelMasterHub() {
   const [mcStatus, setMcStatus] = useState<string>("");
   const [editName, setEditName] = useState<string>("");
   const [editTagline, setEditTagline] = useState<string>("");
+  const [brandingKits, setBrandingKits] = useState<Record<string, Record<string, unknown>>>({});
+  const [trendRegion, setTrendRegion] = useState<string>("IN");
+  const [dialogueSample, setDialogueSample] = useState<Record<string, unknown> | null>(null);
   const [scriptDuration, setScriptDuration] = useState<number>(45);
   const [scriptText, setScriptText] = useState<string>("");
   const [busy, setBusy] = useState<boolean>(false);
@@ -117,10 +120,11 @@ export default function MultiChannelMasterHub() {
 
   const loadChannelsAndGlobals = useCallback(async () => {
     try {
-      const [cRes, bRes, vRes] = await Promise.all([
+      const [cRes, bRes, vRes, kRes] = await Promise.all([
         fetch(`${API_BASE}/api/channels`),
         fetch(`${API_BASE}/api/benchmarks/gpu`),
         fetch(`${API_BASE}/api/audio/voices-and-lipsync`),
+        fetch(`${API_BASE}/api/channels/branding-kits`),
       ]);
       if (cRes.ok) {
         const cData = await cRes.json();
@@ -139,6 +143,14 @@ export default function MultiChannelMasterHub() {
       }
       if (vRes.ok) {
         setVoiceInfo(await vRes.json());
+      }
+      if (kRes.ok) {
+        const kd = await kRes.json();
+        const map: Record<string, Record<string, unknown>> = {};
+        for (const item of kd.branding_kits || []) {
+          map[String(item.slug)] = item;
+        }
+        setBrandingKits(map);
       }
     } catch {
       // silently keep state when backend reloads
@@ -283,17 +295,31 @@ export default function MultiChannelMasterHub() {
   async function handleRefreshTrends() {
     if (!selectedChannel) return;
     setBusy(true);
-    setMcStatus("Fetching live public trends (Hacker News, arXiv, Wikipedia, YouTube if configured)...");
+    setMcStatus(`Fetching live public trends for region=${trendRegion} (Hacker News, arXiv, Wikipedia, YouTube if configured)...`);
     try {
       const res = await fetch(`${API_BASE}/api/trends/refresh`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel_id: selectedChannel.id }),
+        body: JSON.stringify({ channel_id: selectedChannel.id, region: trendRegion }),
       });
       if (res.ok) {
         const d = await res.json();
-        setMcStatus(`Trends updated (${d.signals_saved} saved). YouTube API: ${d.source_status?.youtube_data_api?.ok ? "LIVE" : "Unconfigured (not fabricated)"}.`);
+        setMcStatus(`Trends updated (${d.signals_saved} saved, region=${d.region || trendRegion}). YouTube API: ${d.source_status?.youtube_data_api?.ok ? "LIVE" : "Unconfigured (not fabricated)"}.`);
         await loadChannelDetails(selectedChannel);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRunDialogueSample() {
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/audio/dialogue-sample`);
+      if (res.ok) {
+        const d = await res.json();
+        setDialogueSample(d);
+        setMcStatus(`2-speaker realistic human test synthesized cleanly (${d.total_duration_seconds}s, voices: ${(d.voices_used || []).join(", ")}).`);
       }
     } finally {
       setBusy(false);
@@ -434,30 +460,49 @@ export default function MultiChannelMasterHub() {
       </div>
 
       {/* SUBTAB 1: BRANDING */}
-      {subTab === "channels" && selectedChannel && (
-        <div className="card" style={{ background: "#091224", padding: 14 }}>
-          <h3 style={{ marginTop: 0 }}>Channel Branding, Audience &amp; Credential Isolation — {selectedChannel.name}</h3>
-          <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <div>
-              <label style={{ fontSize: "0.78rem" }}>Editable Channel Name</label>
-              <input value={editName} onChange={(e) => setEditName(e.target.value)} />
-              <label style={{ fontSize: "0.78rem", marginTop: 8, display: "block" }}>Channel Tagline</label>
-              <input value={editTagline} onChange={(e) => setEditTagline(e.target.value)} />
-              <button type="button" style={{ marginTop: 10 }} onClick={saveChannelProfile} disabled={busy}>
-                Save Editable Branding
-              </button>
-            </div>
-            <div style={{ fontSize: "0.8rem", color: "var(--muted)", lineHeight: 1.6 }}>
-              <div><strong>Slug (Cross-Channel Lock):</strong> <code>{selectedChannel.slug}</code></div>
-              <div><strong>Credential Env Prefix:</strong> <code>{selectedChannel.credential_env_prefix}_*</code></div>
-              <div><strong>Schedule:</strong> {(selectedChannel.publishing_schedule?.days || []).join(", ")} @ {selectedChannel.publishing_schedule?.time_ist || "18:30"} IST ({selectedChannel.publishing_schedule?.cadence})</div>
-              <div><strong>Daily Quota Limit:</strong> {selectedChannel.daily_quota_limit} uploads/day</div>
-              <div><strong>Branding Accent:</strong> {selectedChannel.branding?.primary_color} • Template: {selectedChannel.branding?.thumbnail_template}</div>
-              <div><strong>Watermark:</strong> {selectedChannel.branding?.watermark}</div>
+      {subTab === "channels" && selectedChannel && (() => {
+        const kit = brandingKits[selectedChannel.slug] || null;
+        const handles = (kit?.suggested_handles as string[] | undefined) || [];
+        const playlists = (kit?.playlists as string[] | undefined) || [];
+        const cat = (kit?.youtube_category as { id?: string; label?: string } | undefined) || {};
+        return (
+          <div className="card" style={{ background: "#091224", padding: 14 }}>
+            <h3 style={{ marginTop: 0 }}>Channel Branding, Audience &amp; Launch Kit — {selectedChannel.name}</h3>
+            <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div>
+                <label style={{ fontSize: "0.78rem" }}>Editable Channel Name</label>
+                <input value={editName} onChange={(e) => setEditName(e.target.value)} />
+                <label style={{ fontSize: "0.78rem", marginTop: 8, display: "block" }}>Channel Tagline</label>
+                <input value={editTagline} onChange={(e) => setEditTagline(e.target.value)} />
+                <button type="button" style={{ marginTop: 10 }} onClick={saveChannelProfile} disabled={busy}>
+                  Save Editable Branding
+                </button>
+                {kit && (
+                  <div style={{ marginTop: 12, fontSize: "0.74rem", color: "var(--muted)" }}>
+                    <div><strong>Unverified Suggested Handles:</strong> {handles.join(", ")} <span className="badge warn">UNVERIFIED</span></div>
+                    <div style={{ marginTop: 4 }}>{String(kit.handle_availability_note || "")}</div>
+                    <div style={{ marginTop: 6 }}><strong>YouTube Category:</strong> {cat.label || "General"} (id={cat.id}) • <strong>Playlists:</strong> {playlists.join(", ")}</div>
+                    <div style={{ marginTop: 6 }}><strong>OAuth Setup Guide:</strong> <code>documentation/YOUTUBE_OAUTH_SETUP.md</code></div>
+                  </div>
+                )}
+              </div>
+              <div style={{ fontSize: "0.8rem", color: "var(--muted)", lineHeight: 1.55 }}>
+                <div><strong>Slug (Cross-Channel Lock):</strong> <code>{selectedChannel.slug}</code></div>
+                <div><strong>Credential Env Prefix:</strong> <code>{selectedChannel.credential_env_prefix}_*</code></div>
+                <div><strong>Schedule:</strong> {(selectedChannel.publishing_schedule?.days || []).join(", ")} @ {selectedChannel.publishing_schedule?.time_ist || "18:30"} IST ({selectedChannel.publishing_schedule?.cadence})</div>
+                <div><strong>Daily Quota Limit:</strong> {selectedChannel.daily_quota_limit} uploads/day</div>
+                <div><strong>Branding Accent:</strong> {selectedChannel.branding?.primary_color} • Template: {selectedChannel.branding?.thumbnail_template}</div>
+                {kit && (
+                  <div className="row" style={{ gap: 10, marginTop: 10, alignItems: "center" }}>
+                    <img src={`${API_BASE}/api/channels/branding-assets/${selectedChannel.slug}/logo`} alt="Logo" style={{ width: 72, height: 72, borderRadius: 8, border: "1px solid #1e293b" }} />
+                    <img src={`${API_BASE}/api/channels/branding-assets/${selectedChannel.slug}/banner`} alt="Banner" style={{ width: 160, height: 90, borderRadius: 8, objectFit: "cover", border: "1px solid #1e293b" }} />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* SUBTAB 2: SERIES & EPISODE MEMORY */}
       {subTab === "series" && primarySeries && (
@@ -539,9 +584,14 @@ export default function MultiChannelMasterHub() {
             <div>
               {selectedEp.pilot_video_path ? (
                 <div>
-                  <strong style={{ fontSize: "0.78rem", color: "#10B981" }}>
-                    Pilot Episode Preview ({selectedEp.quality_report?.overall_passed ? "QUALITY & LICENSING PASSED" : "NEEDS REVIEW"})
+                  <strong style={{ fontSize: "0.78rem", color: selectedEp.quality_report?.overall_passed ? "#10B981" : "#F59E0B" }}>
+                    Pilot Episode Preview ({selectedEp.quality_report?.overall_passed ? "QUALITY & LICENSING PASSED" : "BLOCKED / INCOMPLETE — SEE GATES BELOW"})
                   </strong>
+                  {(selectedEp.quality_report?.blockers || []).length > 0 && (
+                    <ul style={{ margin: "6px 0", paddingLeft: 16, fontSize: "0.72rem", color: "#FCA5A5" }}>
+                      {(selectedEp.quality_report?.blockers || []).map((b, i) => <li key={i}>{b}</li>)}
+                    </ul>
+                  )}
                   <video
                     controls
                     style={{ width: "100%", maxHeight: 340, marginTop: 6, borderRadius: 8, background: "#000" }}
@@ -570,7 +620,17 @@ export default function MultiChannelMasterHub() {
         <div className="card" style={{ background: "#091224", padding: 14 }}>
           <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
             <h3 style={{ margin: 0 }}>Public Trend Intelligence (Verified Sources Only — Zero Fabrication)</h3>
-            <button type="button" onClick={handleRefreshTrends} disabled={busy}>Refresh Live Public Trends</button>
+            <div className="row" style={{ gap: 6 }}>
+              <select value={trendRegion} onChange={(e) => setTrendRegion(e.target.value)} style={{ width: 95 }}>
+                <option value="IN">IN</option>
+                <option value="US">US</option>
+                <option value="GLOBAL">GLOBAL</option>
+              </select>
+              <button type="button" onClick={handleRefreshTrends} disabled={busy}>Refresh Live Public Trends</button>
+            </div>
+          </div>
+          <div style={{ fontSize: "0.72rem", color: "#94A3B8", marginBottom: 8 }}>
+            Shorts Music Rule: Never rip third-party MP3s; use YouTube Shorts Native Audio Library or embedded CC0/Apache-2.0/MIT stems.
           </div>
           {trends.map((t) => (
             <div key={t.id} style={{ padding: "8px 0", borderBottom: "1px solid #142038", fontSize: "0.78rem" }}>
@@ -585,7 +645,15 @@ export default function MultiChannelMasterHub() {
       {/* SUBTAB 5: VOICES, MUSIC & LIP-SYNC AUDIT */}
       {subTab === "audio" && (
         <div className="card" style={{ background: "#091224", padding: 14 }}>
-          <h3 style={{ marginTop: 0 }}>Multi-Speaker Voices, Lip-Sync Audit &amp; Music Director</h3>
+          <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
+            <h3 style={{ margin: 0 }}>Multi-Speaker Voices (EN / TE / HI), Lip-Sync Audit &amp; Music Director</h3>
+            <button type="button" onClick={handleRunDialogueSample} disabled={busy}>Test 2-Speaker Human Dialogue</button>
+          </div>
+          {dialogueSample && (
+            <div className="card" style={{ padding: 10, marginBottom: 10, background: "#0d172e", fontSize: "0.74rem", borderColor: "#10B981" }}>
+              <strong>2-Speaker Realistic Dialogue Sample Verified:</strong> {String(dialogueSample.total_duration_seconds)}s • Speakers: {String(dialogueSample.speaker_count)} • Voices: {((dialogueSample.voices_used as string[]) || []).join(", ")} • Lip-Sync Mode: <code>{String(((dialogueSample.lipsync_capability as Record<string, unknown>) || {}).lipsync_mode)}</code>
+            </div>
+          )}
           <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <div className="card" style={{ padding: 10, background: "#0d172e" }}>
               <strong style={{ fontSize: "0.82rem" }}>Installed Commercial-Safe Piper ONNX Voices</strong>

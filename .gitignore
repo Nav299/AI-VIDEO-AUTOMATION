@@ -23,7 +23,9 @@ storage/free_workflow/
 storage/neural_benchmarks/
 storage/benchmarks/
 storage/multi_channel/
+storage/multi_channel_pilots/
 storage/test_voices/
+assets/branding/
 models/weights/
 *.mp4
 *.wav

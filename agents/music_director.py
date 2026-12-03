@@ -168,16 +168,47 @@ class MusicDirectorAgent:
     def audit_project_licensing(
         models_used: List[str],
         voice_ids_used: List[str],
+        execution_providers_used: Optional[List[str]] = None,
         track_restriction: str = "any_platform",
         track_commercial_ok: bool = True,
     ) -> Dict[str, Any]:
-        """Verify commercial publishing readiness across visual models, voices, and music rights."""
+        """Verify commercial publishing readiness across visual models, hosted providers, voices & music rights."""
         blockers: List[str] = []
         attributions: List[str] = []
         model_details: List[Dict[str, Any]] = []
+        provider_audit: List[Dict[str, Any]] = []
 
+        for prov in sorted(set(p for p in (execution_providers_used or []) if p)):
+            low_p = prov.lower()
+            if any(tok in low_p for tok in ("hf_public_space", "hf_zerogpu", "zerogpu")):
+                provider_audit.append({
+                    "provider": prov,
+                    "commercial_ok": False,
+                    "notes": "HF Public ZeroGPU Spaces are experimental fair-use demo tiers, NOT cleared for commercial batch monetization.",
+                })
+                blockers.append(
+                    f"Hosted execution provider '{prov}' is experimental fair-use demo only; re-render scenes on Kaggle/user GPU before commercial publishing."
+                )
+            elif any(tok in low_p for tok in ("kaggle", "colab", "local_cuda", "procedural")):
+                provider_audit.append({
+                    "provider": prov,
+                    "commercial_ok": True,
+                    "notes": "User-authorized GPU/local runtime running Apache-2.0 / MIT / Open RAIL-M open weights.",
+                })
+            else:
+                provider_audit.append({"provider": prov, "commercial_ok": False, "notes": "Unverified execution provider terms."})
+                blockers.append(f"Unverified execution provider '{prov}' — manual terms verification required.")
+
+        _aliases = {
+            "flux.1-schnell": "black-forest-labs/FLUX.1-schnell",
+            "flux.1-dev": "black-forest-labs/FLUX.1-dev",
+            "wan2.2-ti2v-5b": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+            "wan2.1-t2v-1.3b": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+            "ltx-video-0.9.5": "Lightricks/LTX-Video-0.9.5",
+        }
         for mid in sorted(set(m for m in models_used if m)):
-            info = MODEL_LICENSE_MATRIX.get(mid)
+            canonical = _aliases.get(mid.lower(), mid)
+            info = MODEL_LICENSE_MATRIX.get(canonical)
             if not info:
                 blockers.append(f"Unverified model license: '{mid}' — manual license clearance required before publishing.")
                 model_details.append({"model_id": mid, "license": "UNVERIFIED", "commercial_ok": False})
@@ -201,9 +232,12 @@ class MusicDirectorAgent:
         if track_restriction == "youtube_shorts_native_only":
             attributions.append("Music policy: attach platform-licensed Shorts track only natively inside YouTube Shorts uploader.")
 
+        attribution_footer = "\n".join(f"Attribution: {a}" for a in attributions)
         return {
             "commercial_publish_cleared": len(blockers) == 0,
             "blockers": blockers,
             "attributions_required": attributions,
+            "attribution_footer": attribution_footer,
             "model_audit": model_details,
+            "provider_audit": provider_audit,
         }

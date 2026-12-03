@@ -84,6 +84,17 @@ class KaggleRunner:
             meta["id"] = f"{username}/{slug}"
             meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
+        # Prevent duplicate GPU submissions if kernel is already queued or running
+        cur_status = self.get_kernel_status(meta["id"])
+        raw_stat = str(cur_status.get("raw") or cur_status.get("data") or "").upper()
+        if any(tok in raw_stat for tok in ("QUEUED", "RUNNING")):
+            return {
+                "submitted": False,
+                "status": "ALREADY_QUEUED_OR_RUNNING",
+                "kernel_id": meta["id"],
+                "blocker": f"Duplicate GPU submission prevented: kernel {meta['id']} is already active ({raw_stat[:120]}).",
+            }
+
         if self.kaggle_bin:
             # Ensure referenced private inputs dataset exists if inputs/ folder has keyframes
             inputs_dir = package_dir / "inputs"

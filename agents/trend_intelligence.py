@@ -20,19 +20,21 @@ def _utc_now() -> datetime:
 
 
 def serialize_trend(sig: TrendSignal) -> Dict[str, Any]:
+    raw_metrics = json.loads(sig.raw_metrics_json or "{}")
     return {
         "id": sig.id,
         "channel_id": sig.channel_id,
         "source_name": sig.source_name,
         "source_url": sig.source_url,
         "category": sig.category,
+        "region": raw_metrics.get("region", "GLOBAL"),
         "topic": sig.topic,
         "suggested_idea": sig.suggested_idea,
         "confidence_score": sig.confidence_score,
         "priority_score": sig.priority_score,
         "feasibility_score": sig.feasibility_score,
         "is_live_verified": sig.is_live_verified,
-        "raw_metrics": json.loads(sig.raw_metrics_json or "{}"),
+        "raw_metrics": raw_metrics,
         "retrieved_at": sig.retrieved_at.isoformat() if sig.retrieved_at else None,
     }
 
@@ -121,32 +123,30 @@ class TrendIntelligenceAgent:
                 break
         return out
 
-    def fetch_youtube_trending_if_configured(self) -> Dict[str, Any]:
+    def fetch_youtube_trending_if_configured(self, region: str = "IN") -> Dict[str, Any]:
         api_key = os.getenv("YOUTUBE_DATA_API_KEY", "").strip()
+        region_code = "US" if region.upper() == "GLOBAL" else region.upper()[:2]
         if not api_key:
             return {
                 "available": False,
-                "reason": "YOUTUBE_DATA_API_KEY not set in environment; skipping YouTube mostPopular call honestly without fabricated competitor data.",
+                "reason": "YOUTUBE_DATA_API_KEY not set in environment; skipping YouTube mostPopular & Music chart calls honestly without fabricated competitor data.",
                 "items": [],
             }
         try:
-            r = httpx.get(
-                "https://www.googleapis.com/youtube/v3/videos",
-                params={"part": "snippet,statistics", "chart": "mostPopular", "regionCode": "IN", "maxResults": 5, "key": api_key},
-                timeout=8.0,
-            )
-            r.raise_for_status()
-            items = [
-                {
-                    "source_name": "YouTube Data API v3 (mostPopular)",
-                    "source_url": f"https://www.youtube.com/watch?v={v['id']}",
-                    "category": "competitor",
-                    "topic": v["snippet"]["title"][:200],
-                    "confidence_score": 0.94,
-                    "raw_metrics": v.get("statistics", {}),
-                }
-                for v in r.json().get("items", [])
-            ]
+            items: List[Dict[str, Any]] = []
+            for cat_label, extra in [("competitor", {}), ("music", {"videoCategoryId": "10"})]:
+                params = {"part": "snippet,statistics", "chart": "mostPopular", "regionCode": region_code, "maxResults": 4, "key": api_key, **extra}
+                r = httpx.get("https://www.googleapis.com/youtube/v3/videos", params=params, timeout=8.0)
+                r.raise_for_status()
+                for v in r.json().get("items", []):
+                    items.append({
+                        "source_name": f"YouTube Data API v3 (mostPopular {cat_label}, {region_code})",
+                        "source_url": f"https://www.youtube.com/watch?v={v['id']}",
+                        "category": cat_label,
+                        "topic": v["snippet"]["title"][:200],
+                        "confidence_score": 0.94,
+                        "raw_metrics": {**v.get("statistics", {}), "region": region_code},
+                    })
             return {"available": True, "reason": None, "items": items}
         except Exception as exc:
             return {"available": False, "reason": f"YouTube Data API error: {exc}", "items": []}
@@ -165,8 +165,9 @@ class TrendIntelligenceAgent:
             return f"Heartwarming fictional animal allegory subtly echoing the seasonal theme of '{t}'.", 0.78, 0.90
         return f"Original short-film human drama exploring the human emotion behind '{t}'.", 0.80, 0.85
 
-    def refresh_trends_for_channel(self, db: Session, channel_id: Optional[str] = None) -> Dict[str, Any]:
-        """Pull real public signals cleanly; record sources, timestamps & honest unavailability status."""
+    def refresh_trends_for_channel(self, db: Session, channel_id: Optional[str] = None, region: str = "IN") -> Dict[str, Any]:
+        """Pull real public signals cleanly; record sources, region, timestamps & honest unavailability status."""
+        region_norm = (region or "IN").strip().upper()[:8]
         channels = (
             [db.get(ChannelProfile, channel_id)]
             if channel_id
@@ -186,12 +187,14 @@ class TrendIntelligenceAgent:
         ]:
             try:
                 rows = fn()
+                for row in rows:
+                    row.setdefault("raw_metrics", {})["region"] = row.get("raw_metrics", {}).get("region", region_norm)
                 source_status[label] = {"ok": True, "count": len(rows), "error": None}
                 retrieved_batches.extend(rows)
             except Exception as exc:
                 source_status[label] = {"ok": False, "count": 0, "error": f"{type(exc).__name__}: {exc}"}
 
-        yt_res = self.fetch_youtube_trending_if_configured()
+        yt_res = self.fetch_youtube_trending_if_configured(region=region_norm)
         source_status["youtube_data_api"] = {"ok": yt_res["available"], "count": len(yt_res["items"]), "error": yt_res["reason"]}
         retrieved_batches.extend(yt_res["items"])
 
@@ -234,8 +237,17 @@ class TrendIntelligenceAgent:
         # Recommend Shorts audio format insight cleanly (factual operational pattern, not fake metrics)
         db.commit()
         return {
+            "region": region_norm,
             "channels_updated": [c.slug for c in channels],
             "signals_saved": len(saved),
             "source_status": source_status,
+            "shorts_music_policy": {
+                "ripping_prohibited": True,
+                "eligible_sources": [
+                    "Official YouTube Shorts Audio Library (in-app / Shorts-only terms enforced)",
+                    "NEXUS CC0 Procedural Acoustic Engine",
+                    "Kevin MacLeod / Musopen CC BY 4.0 / CC0 with mandatory attribution",
+                ],
+            },
             "signals": [serialize_trend(s) for s in saved],
         }

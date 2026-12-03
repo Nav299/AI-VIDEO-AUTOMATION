@@ -27,15 +27,18 @@ def evaluate_channel_quality_gates(
     defect_failures: int = 0,
     sources_provided: Optional[List[str]] = None,
     max_freeze_hold_seconds: float = 0.0,
+    execution_providers_used: Optional[List[str]] = None,
+    track_restriction: str = "any_platform",
+    track_commercial_ok: bool = True,
 ) -> Dict[str, Any]:
     """Run holistic Section 10 quality, factual accuracy, COPPA & licensing gate checks."""
     blockers: List[str] = []
     warnings: List[str] = []
     checks: Dict[str, Any] = {}
 
-    # 1. Duration & freeze-frame checks
+    # 1. Strict 45.000s minimum duration & freeze-frame checks
     target_dur = int(screenplay.get("target_duration_seconds") or 45)
-    min_ok = actual_duration_seconds >= 44.5 if target_dur >= 45 else actual_duration_seconds >= 25.0
+    min_ok = actual_duration_seconds >= 45.0 if target_dur >= 45 else actual_duration_seconds >= 25.0
     checks["duration"] = {
         "target_seconds": target_dur,
         "actual_seconds": round(actual_duration_seconds, 3),
@@ -90,8 +93,14 @@ def evaluate_channel_quality_gates(
         "child_targeted_safety": (channel_slug != "wildheart_stories" or made_for_kids is True),
     }
 
-    # 6. License audit
-    lic = MusicDirectorAgent.audit_project_licensing(models_used=models_used, voice_ids_used=voice_ids_used)
+    # 6. License & execution-provider audit
+    lic = MusicDirectorAgent.audit_project_licensing(
+        models_used=models_used,
+        voice_ids_used=voice_ids_used,
+        execution_providers_used=execution_providers_used,
+        track_restriction=track_restriction,
+        track_commercial_ok=track_commercial_ok,
+    )
     checks["licensing"] = lic
     if not lic["commercial_publish_cleared"]:
         blockers.extend(lic["blockers"])

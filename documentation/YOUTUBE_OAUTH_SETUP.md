@@ -1,0 +1,90 @@
+# NEXUS AI Studio — Multi-Channel YouTube & Google Cloud OAuth Setup Guide
+
+Budget: **₹0** (YouTube Data API v3 and YouTube Analytics API v2 provide free quota tiers via Google Cloud Console without paid plans).
+
+Public publishing remains strictly **DISABLED** (`NEXUS_AUTO_PUBLISH_ENABLED=false`) until you intentionally authorize channels, review private uploads, and flip the switch.
+
+---
+
+## 1. Per-Channel Environment Variables (Strict Channel Isolation)
+
+Each NEXUS AI Studio channel uses its own prefix so a video destined for `wildheart_stories` can **never** accidentally upload to `nexus_cinema`:
+
+| Channel | Env Prefix | Audience Setting (`madeForKids`) | Category ID |
+|---|---|---|---|
+| **KnowledgeStream AI** | `YT_KNOWLEDGESTREAM` | `false` (`general`) | `28` (Science & Tech) |
+| **NEXUS Cinema** | `YT_NEXUS_CINEMA` | `false` (`general`) | `1` (Film & Animation) |
+| **Origins Uncovered** | `YT_ORIGINS_UNCOVERED` | `false` (`general`) | `27` (Education) |
+| **WildHeart Stories** | `YT_WILDHEART` | Configurable (`family` default `false` unless targeted for kids) | `15` / `1` (Pets & Animals / Film) |
+| **Beyond Reality** | `YT_BEYOND_REALITY` | `false` (`general`) | `28` (Science & Tech) |
+
+Each channel expects:
+- `<PREFIX>_CLIENT_ID`
+- `<PREFIX>_CLIENT_SECRET`
+- `<PREFIX>_REFRESH_TOKEN`
+
+Optional shared trend read key (read-only public charts, zero upload access):
+- `YOUTUBE_DATA_API_KEY`
+
+---
+
+## 2. One-Time Free Google Cloud Setup
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a project (e.g., `nexus-ai-studio-publisher`). **Do not** attach billing (stays ₹0).
+2. Under **APIs & Services → Library**, enable:
+   - **YouTube Data API v3**
+   - **YouTube Analytics API**
+3. Under **APIs & Services → OAuth consent screen**:
+   - Choose **External** (Testing mode is completely free and avoids third-party app verification while you are the creator).
+   - Add your 5 YouTube Studio Google account emails under **Test users**.
+   - Scopes needed:
+     - `https://www.googleapis.com/auth/youtube.upload`
+     - `https://www.googleapis.com/auth/youtube.readonly`
+     - `https://www.googleapis.com/auth/yt-analytics.readonly`
+4. Under **APIs & Services → Credentials**, create an **OAuth 2.0 Client ID** (Application type: **Desktop app**).
+   - Note the `Client ID` and `Client Secret`.
+
+---
+
+## 3. Generating an Isolated Refresh Token per Channel
+
+When authorizing each channel in a browser, **explicitly select that Brand Account / YouTube Channel** in the Google account chooser:
+
+```powershell
+# Run locally using the Google OAuth installed-app flow (free, offline refresh token)
+python -c "
+from google_auth_oauthlib.flow import InstalledAppFlow
+flow = InstalledAppFlow.from_client_secrets_file(
+    'client_secret.json',
+    scopes=[
+        'https://www.googleapis.com/auth/youtube.upload',
+        'https://www.googleapis.com/auth/youtube.readonly',
+        'https://www.googleapis.com/auth/yt-analytics.readonly',
+    ],
+)
+creds = flow.run_local_server(port=8085, prompt='consent')
+print('REFRESH_TOKEN:', creds.refresh_token)
+"
+```
+
+Store the resulting credentials in your Windows user environment (or `.env`, which is `.gitignore`d — **never commit `.env` or `client_secret*.json`**):
+
+```powershell
+setx YT_WILDHEART_CLIENT_ID "your-client-id"
+setx YT_WILDHEART_CLIENT_SECRET "your-client-secret"
+setx YT_WILDHEART_REFRESH_TOKEN "your-wildheart-refresh-token"
+```
+
+Repeat selecting each respective Brand Account for the other 4 channels.
+
+---
+
+## 4. Private Upload Gate Verification
+
+1. Before testing any live upload, run `/api/license-audit` and confirm `commercial_publish_cleared == true`.
+2. Ensure human approval is recorded for the episode (`/api/episodes/{id}/approve`).
+3. Call `/api/channels/{id}/publish` with `privacy_status: "private"` and `execute_live_private_test: true`.
+4. Confirm in YouTube Studio that:
+   - The video landed on the **matching channel only** as **Private**.
+   - `containsSyntheticMedia` disclosure flag is set cleanly.
+   - Required `CC BY 4.0` attributions (such as AI4Bharat IndicVoices-R or LibriTTS-R) appear in the description footer.

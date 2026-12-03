@@ -17,6 +17,9 @@ from engines.lipsync_engine import PhonemeLipSyncEngine
 
 
 PIPER_WEIGHTS_DIR = ROOT_DIR / "models" / "weights" / "piper"
+KOKORO_WEIGHTS_DIR = ROOT_DIR / "models" / "weights" / "kokoro"
+KOKORO_MODEL_PATH = KOKORO_WEIGHTS_DIR / "kokoro-v1.0.int8.onnx"
+KOKORO_VOICES_PATH = KOKORO_WEIGHTS_DIR / "voices-v1.0.bin"
 
 
 # Strict license-audited commercial-safe voice catalog mapped to installed local ONNX checkpoints
@@ -99,6 +102,7 @@ COMMERCIAL_VOICE_CATALOG: Dict[str, Dict[str, Any]] = {
         "attribution_required": True,
     },
     "telugu_narrator": {
+        "backend": "piper",
         "label": "Telugu Neural Narrator (Venkatesh, TE)",
         "language": "te",
         "model_file": "te_IN-venkatesh-medium.onnx",
@@ -108,6 +112,58 @@ COMMERCIAL_VOICE_CATALOG: Dict[str, Dict[str, Any]] = {
         "license": "CC BY 4.0 (AI4Bharat IndicVoices-R)",
         "commercial_ok": True,
         "attribution_required": True,
+    },
+    "hindi_female": {
+        "backend": "kokoro",
+        "label": "Hindi Conversational Female (Kokoro hf_alpha, HI)",
+        "language": "hi",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "hf_alpha",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "hindi_male": {
+        "backend": "kokoro",
+        "label": "Hindi Conversational Male (Kokoro hm_omega, HI)",
+        "language": "hi",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "hm_omega",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "kokoro_drama_female": {
+        "backend": "kokoro",
+        "label": "Drama Female Natural (Kokoro af_heart, EN)",
+        "language": "en",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "af_heart",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "kokoro_drama_male": {
+        "backend": "kokoro",
+        "label": "Drama Male Natural (Kokoro am_michael, EN)",
+        "language": "en",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "am_michael",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
     },
 }
 
@@ -152,13 +208,25 @@ LIPSYNC_ENGINE_AUDIT: List[Dict[str, Any]] = [
 
 
 def voice_inventory_status() -> Dict[str, Any]:
-    """Inspect installed commercial-safe Piper ONNX voices and honest multi-language readiness."""
+    """Inspect installed commercial-safe Piper + Kokoro ONNX voices and honest multi-language readiness."""
     installed = []
     missing = []
+    kokoro_ready = (
+        KOKORO_MODEL_PATH.exists()
+        and KOKORO_MODEL_PATH.stat().st_size > 1_000_000
+        and KOKORO_VOICES_PATH.exists()
+        and KOKORO_VOICES_PATH.stat().st_size > 100_000
+    )
     for vid, meta in COMMERCIAL_VOICE_CATALOG.items():
-        mpath = PIPER_WEIGHTS_DIR / meta["model_file"]
+        backend = meta.get("backend", "piper")
+        if backend == "kokoro":
+            is_installed = kokoro_ready
+        else:
+            mpath = PIPER_WEIGHTS_DIR / meta["model_file"]
+            is_installed = mpath.exists() and mpath.stat().st_size > 1000
         row = {
             "voice_id": vid,
+            "backend": backend,
             "label": meta["label"],
             "language": meta["language"],
             "model_file": meta["model_file"],
@@ -166,18 +234,55 @@ def voice_inventory_status() -> Dict[str, Any]:
             "license": meta["license"],
             "commercial_ok": meta["commercial_ok"],
             "attribution_required": meta["attribution_required"],
-            "installed": mpath.exists() and mpath.stat().st_size > 1000,
+            "installed": is_installed,
         }
         if row["installed"]:
             installed.append(row)
         else:
             missing.append(row)
 
+    langs = sorted({r["language"] for r in installed})
+    hindi_note = (
+        "Commercial Apache-2.0 Kokoro-82M Hindi & English ONNX weights installed locally (hf_alpha, hm_omega; CC-BY-NC-SA Piper Hindi models excluded)."
+        if kokoro_ready
+        else "Commercial Hindi neural ONNX weights not installed yet (CC-BY-NC-SA Piper Hindi excluded; download Apache-2.0 kokoro-v1.0.int8.onnx + voices-v1.0.bin)."
+    )
     return {
         "installed_commercial_voices": installed,
         "missing_voices": missing,
-        "hindi_note": "Commercial Hindi neural ONNX weights are not installed (CC-BY-NC-SA Piper Hindi models excluded; install Apache-2.0 Kokoro-82M or Indic-Parler-TTS for commercial Hindi).",
+        "supported_languages": langs,
+        "hindi_note": hindi_note,
         "lipsync_audit": LIPSYNC_ENGINE_AUDIT,
+    }
+
+
+def evaluate_lipsync_capability(render_mode: str = "neural_video", gpu_available: bool = False) -> Dict[str, Any]:
+    """Honest classification separating CUDA neural MuseTalk lip-sync from procedural 2D/3D visemes."""
+    if render_mode in {"procedural_2d", "procedural_3d"}:
+        return {
+            "render_mode": render_mode,
+            "lipsync_mode": "procedural_viseme_curve",
+            "is_neural_lipsync": False,
+            "engine": "NEXUS PhonemeLipSyncEngine (Piper IPA + RMS)",
+            "commercial_ok": True,
+            "notes": "Drives 2D/3D mouth rig visemes cleanly on CPU. Never labeled as pixel-level neural lip-sync.",
+        }
+    if gpu_available:
+        return {
+            "render_mode": render_mode,
+            "lipsync_mode": "neural_lipsync_ready",
+            "is_neural_lipsync": True,
+            "engine": "TMElyralab/MuseTalk (MIT)",
+            "commercial_ok": True,
+            "notes": "Real neural pixel lip-sync for human/character faces using MuseTalk inside CUDA GPU worker.",
+        }
+    return {
+        "render_mode": render_mode,
+        "lipsync_mode": "audio_timed_dialogue_no_neural_face_warp",
+        "is_neural_lipsync": False,
+        "engine": "MultiSpeakerAudioEngine + Timed Dialogue Cuts (MuseTalk GPU pending)",
+        "commercial_ok": True,
+        "notes": "Host lacks CUDA GPU for real-time MuseTalk. Uses genuine speaker-distinct audio, natural pauses, and cut-away/profile framing until CUDA MuseTalk worker runs.",
     }
 
 
@@ -186,6 +291,7 @@ class MultiSpeakerAudioEngine:
 
     def __init__(self) -> None:
         self._voices: Dict[str, Any] = {}
+        self._kokoro: Any = None
 
     def _load_piper(self, model_file: str):
         if model_file not in self._voices:
@@ -196,6 +302,17 @@ class MultiSpeakerAudioEngine:
                 raise RuntimeError(f"Commercial Piper voice checkpoint missing: {mpath}")
             self._voices[model_file] = PiperVoice.load(str(mpath))
         return self._voices[model_file]
+
+    def _load_kokoro(self):
+        if self._kokoro is None:
+            if not KOKORO_MODEL_PATH.exists() or not KOKORO_VOICES_PATH.exists():
+                raise RuntimeError(
+                    f"Commercial Apache-2.0 Kokoro weights missing under {KOKORO_WEIGHTS_DIR}."
+                )
+            from kokoro_onnx import Kokoro
+
+            self._kokoro = Kokoro(str(KOKORO_MODEL_PATH), str(KOKORO_VOICES_PATH))
+        return self._kokoro
 
     def synthesize_line(
         self,
@@ -211,41 +328,70 @@ class MultiSpeakerAudioEngine:
         if language == "te" and voice_id != "telugu_narrator":
             meta = COMMERCIAL_VOICE_CATALOG["telugu_narrator"]
         elif language == "hi":
-            raise RuntimeError(
-                "No commercial-licensed Hindi voice weights installed locally (CC-BY-NC-SA voices excluded by policy)."
-            )
+            if voice_id in {"hindi_female", "hindi_male"}:
+                meta = COMMERCIAL_VOICE_CATALOG[voice_id]
+            elif any(tok in voice_id for tok in ("male", "host", "elder")) and "female" not in voice_id:
+                meta = COMMERCIAL_VOICE_CATALOG["hindi_male"]
+            else:
+                meta = COMMERCIAL_VOICE_CATALOG["hindi_female"]
         else:
             meta = COMMERCIAL_VOICE_CATALOG.get(voice_id, COMMERCIAL_VOICE_CATALOG["narrator_warm"])
 
+        backend = meta.get("backend", "piper")
         model_file = meta["model_file"]
-        if not (PIPER_WEIGHTS_DIR / model_file).exists():
-            meta = COMMERCIAL_VOICE_CATALOG["narrator_warm"]
-            model_file = meta["model_file"]
-
-        from piper.config import SynthesisConfig
-
-        voice = self._load_piper(model_file)
-        emo_rate = {
-            "excited": 0.94,
-            "intense": 0.95,
-            "tense": 0.96,
-            "sad": 1.12,
-            "empathetic": 1.08,
-            "reflective": 1.10,
-        }.get(emotion.lower(), 1.0)
-        length_scale = round(float(meta["length_scale"]) * emo_rate, 3)
-
-        syn_kwargs: Dict[str, Any] = {
-            "length_scale": length_scale,
-            "noise_scale": 0.52,
-            "noise_w_scale": 0.72,
-        }
-        if meta["speaker_id"] is not None:
-            syn_kwargs["speaker_id"] = int(meta["speaker_id"])
-
         raw_wav = output_wav.with_suffix(".raw.wav")
-        with wave.open(str(raw_wav), "wb") as wf:
-            voice.synthesize_wav(text, wf, syn_config=SynthesisConfig(**syn_kwargs))
+
+        if backend == "kokoro":
+            kokoro = self._load_kokoro()
+            emo_speed = {
+                "excited": 1.07,
+                "intense": 1.05,
+                "tense": 1.04,
+                "sad": 0.90,
+                "empathetic": 0.94,
+                "reflective": 0.92,
+            }.get(emotion.lower(), 1.0)
+            lang_code = "hi" if meta["language"] == "hi" else "en-us"
+            samples, sr = kokoro.create(
+                text,
+                voice=str(meta["kokoro_voice"]),
+                speed=round(emo_speed, 2),
+                lang=lang_code,
+            )
+            pcm = (np.clip(samples, -1.0, 1.0) * 32767.0).astype(np.int16)
+            with wave.open(str(raw_wav), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(int(sr))
+                wf.writeframes(pcm.tobytes())
+        else:
+            if not (PIPER_WEIGHTS_DIR / model_file).exists():
+                meta = COMMERCIAL_VOICE_CATALOG["narrator_warm"]
+                model_file = meta["model_file"]
+
+            from piper.config import SynthesisConfig
+
+            voice = self._load_piper(model_file)
+            emo_rate = {
+                "excited": 0.94,
+                "intense": 0.95,
+                "tense": 0.96,
+                "sad": 1.12,
+                "empathetic": 1.08,
+                "reflective": 1.10,
+            }.get(emotion.lower(), 1.0)
+            length_scale = round(float(meta["length_scale"]) * emo_rate, 3)
+
+            syn_kwargs: Dict[str, Any] = {
+                "length_scale": length_scale,
+                "noise_scale": 0.52,
+                "noise_w_scale": 0.72,
+            }
+            if meta["speaker_id"] is not None:
+                syn_kwargs["speaker_id"] = int(meta["speaker_id"])
+
+            with wave.open(str(raw_wav), "wb") as wf:
+                voice.synthesize_wav(text, wf, syn_config=SynthesisConfig(**syn_kwargs))
 
         # Apply subtle character pitch shift when configured cleanly via FFmpeg
         semitones = float(meta["pitch_semitones"])
@@ -299,6 +445,7 @@ class MultiSpeakerAudioEngine:
 
         return {
             "voice_id": voice_id,
+            "backend": backend,
             "model_file": model_file,
             "speaker_id": meta["speaker_id"],
             "license": meta["license"],
@@ -308,6 +455,121 @@ class MultiSpeakerAudioEngine:
             "padded_duration_seconds": read_wav_duration(output_wav),
             "path": str(output_wav),
         }
+
+    def synthesize_dialogue_sequence(
+        self,
+        turns: List[Dict[str, Any]],
+        output_dir: Path,
+        output_wav_name: str = "dialogue_sequence_master.wav",
+        language: str = "en",
+        target_sr: int = 24000,
+    ) -> Dict[str, Any]:
+        """Synthesize multi-speaker conversation with natural pauses, turn gaps, and honest lip-sync mode."""
+        output_dir.mkdir(parents=True, exist_ok=True)
+        seg_paths: List[Path] = []
+        turn_reports: List[Dict[str, Any]] = []
+        cursor_s = 0.0
+        for idx, turn in enumerate(turns, start=1):
+            text = str(turn.get("text") or "").strip()
+            if not text:
+                continue
+            voice_id = str(turn.get("voice_id") or "kokoro_drama_male")
+            emotion = str(turn.get("emotion") or "neutral")
+            pause_after = float(turn.get("pause_after_s", 0.35))
+            est_dur = max(1.6, min(9.5, round(len(text.split()) / 2.35 + pause_after + 0.45, 2)))
+            seg_raw = output_dir / f"turn_{idx:02d}_raw.wav"
+            seg_norm = output_dir / f"turn_{idx:02d}_24k.wav"
+            res = self.synthesize_line(
+                text=text,
+                voice_id=voice_id,
+                emotion=emotion,
+                target_window_s=est_dur,
+                output_wav=seg_raw,
+                language=str(turn.get("language") or language),
+            )
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(seg_raw), "-ar", str(target_sr), "-ac", "1", str(seg_norm)],
+                capture_output=True, check=True, timeout=30,
+            )
+            seg_paths.append(seg_norm)
+            actual_d = read_wav_duration(seg_norm)
+            turn_reports.append({
+                "turn_index": idx,
+                "speaker": str(turn.get("speaker") or f"Speaker {idx}"),
+                "voice_id": voice_id,
+                "backend": res["backend"],
+                "license": res["license"],
+                "emotion": emotion,
+                "start_s": round(cursor_s, 3),
+                "end_s": round(cursor_s + actual_d, 3),
+                "pause_after_s": pause_after,
+                "text": text,
+            })
+            cursor_s += actual_d
+
+        master_wav = (output_dir / output_wav_name).resolve()
+        concat_txt = (output_dir / "dialogue_concat.txt").resolve()
+        concat_txt.write_text("\n".join(f"file '{p.resolve().as_posix()}'" for p in seg_paths), encoding="utf-8")
+        subprocess.run(
+            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c:a", "pcm_s16le", str(master_wav)],
+            capture_output=True, check=True, timeout=30,
+        )
+        with wave.open(str(master_wav), "rb") as wf:
+            m_sr = wf.getframerate()
+            pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float64) / 32767.0
+        step = max(1, m_sr // 24)
+        viseme_frames = [
+            round(float(np.sqrt(np.mean(pcm[i : i + step] ** 2))), 4)
+            for i in range(0, len(pcm), step)
+        ]
+        return {
+            "master_wav": str(master_wav),
+            "total_duration_seconds": read_wav_duration(master_wav),
+            "speaker_count": len({t["speaker"] for t in turn_reports}),
+            "voices_used": sorted({t["voice_id"] for t in turn_reports}),
+            "turns": turn_reports,
+            "procedural_viseme_frame_count": len(viseme_frames),
+            "lipsync_capability": evaluate_lipsync_capability("neural_video", gpu_available=False),
+        }
+
+    def build_realistic_human_dialogue_sample(self, output_dir: Path) -> Dict[str, Any]:
+        """Generate a realistic 2-speaker fictional human scene audio test (Kabir & Meera) for QA."""
+        turns = [
+            {
+                "speaker": "Kabir",
+                "voice_id": "kokoro_drama_male",
+                "emotion": "tense",
+                "pause_after_s": 0.42,
+                "text": "Wait—don't close the studio door yet. Did you check the late train schedule?",
+            },
+            {
+                "speaker": "Meera",
+                "voice_id": "kokoro_drama_female",
+                "emotion": "empathetic",
+                "pause_after_s": 0.48,
+                "text": "I checked ten minutes ago, Kabir. Honestly... maybe missing this train isn't the worst thing.",
+            },
+            {
+                "speaker": "Kabir",
+                "voice_id": "kokoro_drama_male",
+                "emotion": "reflective",
+                "pause_after_s": 0.38,
+                "text": "Hah... after three hours of waiting in the rain, you actually sound relieved.",
+            },
+            {
+                "speaker": "Meera",
+                "voice_id": "kokoro_drama_female",
+                "emotion": "excited",
+                "pause_after_s": 0.30,
+                "text": "Look outside—the coffee stall just reopened! Come on, let's warm up first.",
+            },
+        ]
+        return self.synthesize_dialogue_sequence(
+            turns=turns,
+            output_dir=output_dir,
+            output_wav_name="realistic_human_2speaker_dialogue.wav",
+            language="en",
+        )
 
     @staticmethod
     def build_ambient_bed(ambient_cue: str, duration_s: float, output_wav: Path) -> Path:

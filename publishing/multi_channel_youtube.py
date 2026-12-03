@@ -10,14 +10,41 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
+from PIL import Image, ImageDraw, ImageFont
 
-from backend.config import Settings
+from backend.config import ROOT_DIR, Settings
 from backend.db_models import (
     ChannelAnalyticsSnapshot,
     ChannelProfile,
     ChannelPublishJob,
+    SeriesBible,
     SeriesEpisode,
 )
+
+
+CATEGORY_LABELS = {
+    "28": "Science & Technology",
+    "1": "Film & Animation",
+    "27": "Education",
+    "15": "Pets & Animals",
+    "22": "People & Blogs",
+}
+
+CHANNEL_HANDLE_SUGGESTIONS: Dict[str, List[str]] = {
+    "knowledgestream_ai": ["@KnowledgeStreamAI", "@KnowledgeStreamStudio", "@NexusKnowledgeAI"],
+    "nexus_cinema": ["@NEXUSCinemaShorts", "@NexusCinemaOriginals", "@NexusShortFilms"],
+    "origins_uncovered": ["@OriginsUncoveredLab", "@OriginsUncoveredHistory", "@NexusOrigins"],
+    "wildheart_stories": ["@WildHeartTales", "@WildHeartAnimated", "@WildHeartShorts"],
+    "beyond_reality": ["@BeyondRealitySciFi", "@BeyondRealityWhatIf", "@NexusBeyondReality"],
+}
+
+CHANNEL_PLAYLISTS: Dict[str, List[str]] = {
+    "knowledgestream_ai": ["AI Workflows & Agents", "Open-Weight Neural Video Guides", "NEXUS Studio Architecture"],
+    "nexus_cinema": ["Season 1: Midnight Signals", "2-Minute Emotional Shorts", "Dialogue & Drama Lab"],
+    "origins_uncovered": ["Human Evolution Chronicles", "Lost Civilizations & Metallurgy", "Science Milestones"],
+    "wildheart_stories": ["Season 1: The Whispering Pines", "Barnaby & Leo Mini-Adventures", "Forest Rescue Tales"],
+    "beyond_reality": ["What-If Physics Scenarios", "Future Megastructures", "Speculative Space Horizons"],
+}
 
 
 def _now_iso() -> str:
@@ -104,9 +131,16 @@ class MultiChannelYouTubeService:
         execute_live_private_test: bool = False,
         licensing_cleared: bool = False,
         human_approved: bool = False,
+        attribution_footer: str = "",
     ) -> ChannelPublishJob:
         """Create a channel-isolated YouTube publish job with cross-channel & kill-switch guards."""
+        full_description = description.strip()
+        if attribution_footer.strip() and attribution_footer.strip() not in full_description:
+            full_description = (f"{full_description}\n\n{attribution_footer.strip()}").strip()
+
         audit = [f"[{_now_iso()}] Queued for channel={channel.slug} target_slug={target_channel_slug} privacy={privacy_status}"]
+        if attribution_footer.strip():
+            audit.append(f"[{_now_iso()}] Appended required attribution footer ({len(attribution_footer.strip())} chars).")
         blockers: List[str] = []
 
         verified_match = (channel.slug == target_channel_slug)
@@ -163,7 +197,7 @@ class MultiChannelYouTubeService:
             body = {
                 "snippet": {
                     "title": title[:98],
-                    "description": description[:4500],
+                    "description": full_description[:4800],
                     "tags": json.loads(channel.metadata_defaults_json or "{}").get("tags", []),
                     "categoryId": json.loads(channel.metadata_defaults_json or "{}").get("category_id", "22"),
                 },
@@ -193,7 +227,7 @@ class MultiChannelYouTubeService:
             verified_channel_match=verified_match,
             privacy_status="private" if not self.settings.auto_publish_enabled else privacy_status,
             title=title[:140],
-            description=description,
+            description=full_description,
             tags_json=json.dumps(json.loads(channel.metadata_defaults_json or "{}").get("tags", [])),
             playlist_name=playlist_name,
             scheduled_for=scheduled_for,
@@ -281,3 +315,137 @@ class MultiChannelYouTubeService:
         db.commit()
         db.refresh(snap)
         return snap
+
+    @staticmethod
+    def _hex_to_rgb(hex_color: str, fallback: tuple[int, int, int] = (14, 165, 233)) -> tuple[int, int, int]:
+        raw = hex_color.strip().lstrip("#")
+        if len(raw) == 6:
+            return (int(raw[0:2], 16), int(raw[2:4], 16), int(raw[4:6], 16))
+        return fallback
+
+    @staticmethod
+    def _load_pil_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        for cand in [
+            Path("C:/Windows/Fonts/arialbd.ttf"),
+            Path("C:/Windows/Fonts/segoeui.ttf"),
+            Path("C:/Windows/Fonts/arial.ttf"),
+        ]:
+            if cand.exists():
+                return ImageFont.truetype(str(cand), size=size)
+        return ImageFont.load_default()
+
+    def generate_channel_branding_kit(self, db: Session, channel: ChannelProfile) -> Dict[str, Any]:
+        """Generate crisp local PNG Logo (1024x1024), Banner (2560x1440), editable descriptions, & unverified handles."""
+        branding = json.loads(channel.branding_json or "{}")
+        meta_defaults = json.loads(channel.metadata_defaults_json or "{}")
+        schedule = json.loads(channel.publishing_schedule_json or "{}")
+
+        primary_rgb = self._hex_to_rgb(branding.get("primary_color", "#0EA5E9"))
+        accent_rgb = self._hex_to_rgb(branding.get("accent_color", "#38BDF8"), fallback=(56, 189, 248))
+
+        out_dir = ROOT_DIR / "assets" / "branding"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        logo_path = out_dir / f"{channel.slug}_logo.png"
+        banner_path = out_dir / f"{channel.slug}_banner.png"
+
+        # 1. Square Logo PNG (1024x1024)
+        logo_img = Image.new("RGB", (1024, 1024), (10, 14, 24))
+        ld = ImageDraw.Draw(logo_img)
+        for y in range(1024):
+            blend = y / 1023.0
+            row_col = tuple(int(10 + blend * primary_rgb[i] * 0.25) for i in range(3))
+            ld.line([(0, y), (1024, y)], fill=row_col)
+        ld.ellipse([132, 132, 892, 892], outline=primary_rgb, width=18)
+        ld.ellipse([172, 172, 852, 852], outline=accent_rgb, width=6)
+        initials = "".join(w[0].upper() for w in channel.name.split()[:2]) or "NX"
+        font_big = self._load_pil_font(250)
+        font_sub = self._load_pil_font(54)
+        tb = ld.textbbox((0, 0), initials, font=font_big)
+        ld.text(((1024 - (tb[2] - tb[0])) // 2, 300), initials, fill=(248, 250, 252), font=font_big)
+        wm = str(branding.get("watermark") or channel.name.upper())[:22]
+        tw = ld.textbbox((0, 0), wm, font=font_sub)
+        ld.text(((1024 - (tw[2] - tw[0])) // 2, 625), wm, fill=accent_rgb, font=font_sub)
+        logo_img.save(logo_path)
+
+        # 2. YouTube Channel Banner PNG (2560x1440, centered TV/desktop/mobile safe zone 1546x423)
+        banner_img = Image.new("RGB", (2560, 1440), (8, 12, 20))
+        bd = ImageDraw.Draw(banner_img)
+        for y in range(1440):
+            blend = y / 1439.0
+            row_col = tuple(int(8 + blend * primary_rgb[i] * 0.28) for i in range(3))
+            bd.line([(0, y), (2560, y)], fill=row_col)
+        # Safe center box guide subtle border
+        bd.rectangle([507, 508, 2053, 931], outline=primary_rgb, width=6)
+        bd.rectangle([507, 508, 535, 931], fill=accent_rgb)
+        font_btitle = self._load_pil_font(112)
+        font_btag = self._load_pil_font(48)
+        title_box = bd.textbbox((0, 0), channel.name, font=font_btitle)
+        bd.text(((2560 - (title_box[2] - title_box[0])) // 2, 585), channel.name, fill=(255, 255, 255), font=font_btitle)
+        tag_box = bd.textbbox((0, 0), channel.tagline[:72], font=font_btag)
+        bd.text(((2560 - (tag_box[2] - tag_box[0])) // 2, 745), channel.tagline[:72], fill=accent_rgb, font=font_btag)
+        banner_img.save(banner_path)
+
+        first_5 = (
+            db.query(SeriesEpisode)
+            .filter(SeriesEpisode.channel_id == channel.id)
+            .order_by(SeriesEpisode.episode_number)
+            .limit(5)
+            .all()
+        )
+        cat_id = str(meta_defaults.get("category_id") or "22")
+        disclosure = (
+            "Fictional animated story generated with open-weight AI models (Apache-2.0)."
+            if channel.slug in {"wildheart_stories", "nexus_cinema"}
+            else (
+                "Speculative scenario clearly distinguishes hypotheses from established scientific consensus."
+                if channel.slug == "beyond_reality"
+                else (
+                    "Historical educational documentary; visual reconstructions accompany cited primary sources."
+                    if channel.slug == "origins_uncovered"
+                    else "Covers verified workflows and documented NEXUS AI Studio engineering capabilities."
+                )
+            )
+        )
+        editable_description = (
+            f"{channel.name} — {channel.tagline}\n\n"
+            f"Focus: {channel.niche}\n"
+            f"Cadence: {schedule.get('cadence', 'Weekly')} ({', '.join(schedule.get('days', []))} at {schedule.get('time_ist', '18:30')} IST)\n\n"
+            f"Transparency Disclosure: {disclosure}\n"
+            "Voice/Model Attributions (if applicable for episode): Auto-appended upon private upload.\n"
+        )
+        return {
+            "channel_id": channel.id,
+            "slug": channel.slug,
+            "name": channel.name,
+            "logo_png": str(logo_path),
+            "banner_png": str(banner_path),
+            "logo_size": "1024x1024",
+            "banner_size": "2560x1440 (safe center 1546x423)",
+            "suggested_handles": CHANNEL_HANDLE_SUGGESTIONS.get(channel.slug, [f"@{channel.slug}"]),
+            "handle_availability_verified": False,
+            "handle_availability_note": "Unverified suggestions — check handle availability manually inside YouTube Studio before creating the channel.",
+            "audience_setting": {
+                "classification": channel.audience_classification,
+                "made_for_kids_default": channel.made_for_kids_default,
+            },
+            "youtube_category": {
+                "id": cat_id,
+                "label": CATEGORY_LABELS.get(cat_id, "Entertainment"),
+            },
+            "playlists": CHANNEL_PLAYLISTS.get(channel.slug, ["Season 1"]),
+            "first_5_episode_titles": [
+                {"episode_number": ep.episode_number, "title": ep.title, "status": ep.status}
+                for ep in first_5
+            ],
+            "thumbnail_design_guidelines": {
+                "template": branding.get("thumbnail_template", "cinematic_framed"),
+                "primary_color": branding.get("primary_color"),
+                "accent_color": branding.get("accent_color"),
+                "typography": branding.get("font_style"),
+                "rules": "2-4 word high-contrast hook (>=48px header, bottom-left safe zone clear of Shorts UI overlays, sharp subject contrast).",
+            },
+            "publishing_schedule": schedule,
+            "editable_description_template": editable_description,
+            "oauth_credentials": self.channel_credentials_status(channel),
+            "oauth_setup_guide_path": str(ROOT_DIR / "documentation" / "YOUTUBE_OAUTH_SETUP.md"),
+        }

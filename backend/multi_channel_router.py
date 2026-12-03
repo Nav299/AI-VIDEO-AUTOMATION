@@ -15,9 +15,11 @@ from backend.security_guard import require_studio_admin
 
 from agents.channel_series_engine import (
     MultiChannelSeriesManager,
+    compute_episode_media_checksums,
     serialize_channel,
     serialize_episode,
     serialize_series,
+    sync_and_invalidate_stale_approval,
 )
 from agents.dialogue_screenplay_engine import build_dialogue_screenplay
 from agents.music_director import MusicDirectorAgent
@@ -91,6 +93,7 @@ class ApproveEpisodePayload(BaseModel):
     approved: bool = True
     approved_by: str = "Human Studio Producer"
     notes: str = ""
+    expected_video_sha256: Optional[str] = None
 
 
 class TrendRefreshPayload(BaseModel):
@@ -216,6 +219,8 @@ def get_channel_series(channel_id: str, request: Request) -> Dict[str, Any]:
             .order_by(SeriesEpisode.episode_number)
             .all()
         )
+        for ep_item in episodes:
+            sync_and_invalidate_stale_approval(db, ep_item)
         return {
             "channel": serialize_channel(ch),
             "series": [serialize_series(s) for s in series_list],
@@ -309,6 +314,30 @@ def approve_episode(episode_id: str, payload: ApproveEpisodePayload, request: Re
         ep = db.get(SeriesEpisode, episode_id)
         if not ep:
             raise HTTPException(status_code=404, detail="Episode not found.")
+        sync_and_invalidate_stale_approval(db, ep)
+        if payload.approved:
+            qr = json.loads(ep.quality_report_json or "{}")
+            checks = compute_episode_media_checksums(ep)
+            if not checks["video_exists"] or not checks["current_video_sha256"]:
+                raise HTTPException(status_code=400, detail="DEFECTIVE_OR_MISSING_MEDIA: Rendered pilot video does not exist on disk.")
+            if checks["is_defective"]:
+                blockers = qr.get("blockers") or [f"Episode status is '{ep.status}'"]
+                raise HTTPException(status_code=400, detail=f"DEFECTIVE_EPISODE_BLOCKED: {'; '.join(str(b) for b in blockers)}")
+            if payload.expected_video_sha256 and payload.expected_video_sha256 != checks["current_video_sha256"]:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"CHECKSUM_MISMATCH: Previewed video hash {payload.expected_video_sha256[:12]} differs from current revision {checks['current_video_sha256'][:12]}. Refresh preview before approving.",
+                )
+            if ep.pilot_video_sha256 and ep.pilot_video_sha256 != checks["current_video_sha256"]:
+                raise HTTPException(
+                    status_code=409,
+                    detail="CHECKSUM_MISMATCH: Video bytes on disk differ from recorded pilot_video_sha256. Re-validate before approval.",
+                )
+            ep.pilot_video_sha256 = checks["current_video_sha256"]
+            qr["approved_video_sha256"] = checks["current_video_sha256"]
+            qr["approved_audio_sha256"] = checks["current_audio_sha256"]
+            qr["approved_media_bundle_sha256"] = checks["media_bundle_sha256"]
+            ep.quality_report_json = json.dumps(qr)
         ep.approval_status = "approved" if payload.approved else "rejected"
         ep.approved_by = payload.approved_by
         ep.approval_notes = payload.notes
@@ -371,7 +400,8 @@ def download_episode_pilot_artifact(episode_id: str, artifact: str, request: Req
         target = mapping.get(artifact)
         if not target or not Path(target).exists():
             raise HTTPException(status_code=404, detail=f"Pilot artifact '{artifact}' not available.")
-        return FileResponse(target)
+        sync_and_invalidate_stale_approval(db, ep)
+        return FileResponse(target, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 @router.get("/trends")

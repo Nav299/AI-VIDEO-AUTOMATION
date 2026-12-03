@@ -39,6 +39,7 @@ class ProVideoEditor:
         width: int,
         height: int,
         output_dir: Path,
+        speech_durations: Optional[List[float]] = None,
     ) -> Tuple[Path, Path]:
         output_dir.mkdir(parents=True, exist_ok=True)
         srt_path = output_dir / "captions_speaker.srt"
@@ -62,18 +63,28 @@ class ProVideoEditor:
             if text:
                 full_disp = f"{spk_name}: {text}" if spk_id != "narrator" else text
                 chunks = _split_caption_chunks(full_disp, max_chars=36 if width <= 1080 else 56)
+                # Lock caption onset to MultiSpeakerAudioEngine pad_start (0.22s) and span actual spoken window
                 speech_start = cursor + 0.22
-                speech_span = max(1.0, dur - 0.45)
+                measured_speech = (
+                    speech_durations[i]
+                    if speech_durations is not None and i < len(speech_durations) and speech_durations[i] > 0.2
+                    else float(line.get("speech_duration_seconds") or 0.0)
+                )
+                if measured_speech > 0.2:
+                    speech_span = min(max(0.75, measured_speech + 0.08), max(0.85, dur - 0.30))
+                else:
+                    speech_span = max(1.0, dur - 0.45)
                 total_words = max(1, sum(len(c.split()) for c in chunks))
                 sub_c = speech_start
                 for chunk in chunks:
-                    cd = max(0.65, speech_span * (len(chunk.split()) / float(total_words)))
-                    end_t = min(cursor + dur - 0.08, sub_c + cd)
-                    srt_lines.append(f"{cue_idx}\n{_fmt_srt_time(sub_c)} --> {_fmt_srt_time(end_t)}\n{chunk}\n")
-                    ass_events.append(
-                        f"Dialogue: 0,{_fmt_ass_time(sub_c)},{_fmt_ass_time(end_t)},{speaker_styles[spk_id]},,0,0,0,,{chunk}"
-                    )
-                    cue_idx += 1
+                    cd = max(0.55, speech_span * (len(chunk.split()) / float(total_words)))
+                    end_t = min(cursor + dur - 0.08, speech_start + speech_span, sub_c + cd)
+                    if end_t > sub_c + 0.15:
+                        srt_lines.append(f"{cue_idx}\n{_fmt_srt_time(sub_c)} --> {_fmt_srt_time(end_t)}\n{chunk}\n")
+                        ass_events.append(
+                            f"Dialogue: 0,{_fmt_ass_time(sub_c)},{_fmt_ass_time(end_t)},{speaker_styles[spk_id]},,0,0,0,,{chunk}"
+                        )
+                        cue_idx += 1
                     sub_c = end_t
             cursor += dur
 
@@ -306,24 +317,37 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         music_wav = out_dir / "music_bed.wav"
         self.music_engine.generate_background_music(music_mood, total_dur + 0.5, music_wav)
 
-        # Mix dialogue + ducked music + subtle ambient bed + EBU R128 loudness normalization (-14 LUFS)
+        # Mix dialogue + scene transition SFX + ducked music + ambient bed -> EBU R128 (-14 LUFS)
+        sfx_concat = out_dir / "sfx_timeline.wav"
+        sfx_delay_inputs: List[str] = ["-i", str(dialogue_full), "-i", str(music_wav), "-i", str(ambient_full)]
+        sfx_filters: List[str] = []
+        sfx_mix_labels: List[str] = []
+        cursor_s = 0.0
+        sfx_idx_map = []
+        for si, (sdur, spath) in enumerate(zip(clip_durs, sfx_wavs)):
+            if si % 3 == 0:
+                sfx_idx_map.append((len(sfx_delay_inputs) // 2, int(round(cursor_s * 1000)), spath))
+                sfx_delay_inputs.extend(["-i", str(spath)])
+            cursor_s += sdur
+        for inp_i, delay_ms, _ in sfx_idx_map:
+            lbl = f"sx{inp_i}"
+            sfx_filters.append(f"[{inp_i}:a]adelay={delay_ms}|{delay_ms},volume=0.28[{lbl}]")
+            sfx_mix_labels.append(f"[{lbl}]")
+        filter_str = (
+            "[1:a]volume=0.22[m];[2:a]volume=0.30[amb];"
+            "[m][0:a]sidechaincompress=threshold=0.025:ratio=5:attack=15:release=220[duck];"
+            + (";".join(sfx_filters) + ";" if sfx_filters else "")
+            + f"[0:a][duck][amb]{''.join(sfx_mix_labels)}amix=inputs={3 + len(sfx_mix_labels)}:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=9[outa]"
+        )
         mixed_wav = out_dir / "mixed_master.wav"
         subprocess.run(
-            [
-                "ffmpeg", "-y",
-                "-i", str(dialogue_full),
-                "-i", str(music_wav),
-                "-i", str(ambient_full),
-                "-filter_complex",
-                "[1:a]volume=0.22[m];[2:a]volume=0.30[amb];[m][0:a]sidechaincompress=threshold=0.025:ratio=5:attack=15:release=220[duck];[0:a][duck][amb]amix=inputs=3:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=9[outa]",
-                "-map", "[outa]", "-ar", "48000", "-ac", "1",
-                str(mixed_wav),
-            ],
+            ["ffmpeg", "-y", *sfx_delay_inputs, "-filter_complex", filter_str, "-map", "[outa]", "-ar", "48000", "-ac", "1", str(mixed_wav)],
             capture_output=True, check=True, timeout=120,
         )
 
-        # Generate speaker-aware ASS + SRT subtitles and burn into vertical master
-        srt_path, ass_path = self.build_speaker_aware_captions(dialogue_lines, clip_durs, width, height, out_dir)
+        # Generate speaker-aware ASS + SRT subtitles locked tightly to measured spoken speech durations
+        speech_durs = [float(r.get("speech_duration_seconds") or 0.0) for r in voice_reports]
+        srt_path, ass_path = self.build_speaker_aware_captions(dialogue_lines, clip_durs, width, height, out_dir, speech_durations=speech_durs)
         final_mp4 = out_dir / f"pilot_master_{width}x{height}.mp4"
         ass_escaped = ass_path.resolve().as_posix().replace(":", r"\:")
         subprocess.run(

@@ -57,8 +57,16 @@ interface SeriesEpisodeItem {
   pilot_video_path?: string | null;
   pilot_video_sha256?: string | null;
   thumbnail_paths?: string[];
-  quality_report?: { overall_passed?: boolean; blockers?: string[] };
+  quality_report?: { overall_passed?: boolean; blockers?: string[]; rollback_original_path?: string };
   approval_status: string;
+  media_checksums?: {
+    current_video_sha256?: string | null;
+    current_audio_sha256?: string;
+    approval_valid?: boolean;
+    invalidation_reasons?: string[];
+    is_defective?: boolean;
+    rollback_original_path?: string | null;
+  };
 }
 
 interface TrendSignalItem {
@@ -291,11 +299,19 @@ export default function MultiChannelMasterHub() {
       const res = await fetch(`${API_BASE}/api/episodes/${ep.id}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ approved, approved_by: "Studio Producer", notes: approved ? "Reviewed via Master Dashboard" : "Needs revisions" }),
+        body: JSON.stringify({
+          approved,
+          approved_by: "Studio Producer",
+          notes: approved ? "Reviewed via Master Dashboard" : "Needs revisions",
+          expected_video_sha256: ep.media_checksums?.current_video_sha256 || ep.pilot_video_sha256 || null,
+        }),
       });
       if (res.ok) {
-        setMcStatus(`Episode ${ep.episode_number} marked ${approved ? "APPROVED" : "REJECTED"}.`);
+        setMcStatus(`Episode ${ep.episode_number} marked ${approved ? "APPROVED" : "REJECTED"} (SHA-256: ${(ep.pilot_video_sha256 || "").slice(0, 12)}).`);
         if (selectedChannel) await loadChannelDetails(selectedChannel);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setMcStatus(`Approval blocked: ${err.detail || `HTTP ${res.status}`}`);
       }
     } finally {
       setBusy(false);
@@ -663,7 +679,14 @@ export default function MultiChannelMasterHub() {
               </select>
               <button type="button" onClick={() => handleGenerateScript(selectedEp)} disabled={busy}>Generate Script</button>
               <button type="button" className="secondary" onClick={handleSaveScript} disabled={busy}>Save JSON</button>
-              <button type="button" onClick={() => handleApproveEp(selectedEp, true)} disabled={busy}>Approve</button>
+              <button
+                type="button"
+                onClick={() => handleApproveEp(selectedEp, true)}
+                disabled={busy || Boolean(selectedEp.media_checksums?.is_defective) || selectedEp.quality_report?.overall_passed === false || selectedEp.status === "NEEDS_REPAIR"}
+                title={selectedEp.quality_report?.overall_passed === false || selectedEp.status === "NEEDS_REPAIR" ? "Blocked until defects are repaired" : "Approve exact SHA-256 revision"}
+              >
+                Approve
+              </button>
               <button type="button" className="danger" onClick={() => handleApproveEp(selectedEp, false)} disabled={busy}>Reject</button>
             </div>
           </div>
@@ -683,15 +706,20 @@ export default function MultiChannelMasterHub() {
                   <strong style={{ fontSize: "0.78rem", color: selectedEp.quality_report?.overall_passed ? "#10B981" : "#F59E0B" }}>
                     Pilot Episode Preview ({selectedEp.quality_report?.overall_passed ? "QUALITY & LICENSING PASSED" : "BLOCKED / INCOMPLETE — SEE GATES BELOW"})
                   </strong>
+                  <div style={{ fontSize: "0.68rem", color: "var(--muted)", marginTop: 3 }}>
+                    Active SHA-256: <code>{(selectedEp.media_checksums?.current_video_sha256 || selectedEp.pilot_video_sha256 || "none").slice(0, 12)}</code>
+                    {selectedEp.media_checksums?.rollback_original_path ? " • Rollback original preserved" : ""}
+                  </div>
                   {(selectedEp.quality_report?.blockers || []).length > 0 && (
                     <ul style={{ margin: "6px 0", paddingLeft: 16, fontSize: "0.72rem", color: "#FCA5A5" }}>
                       {(selectedEp.quality_report?.blockers || []).map((b, i) => <li key={i}>{b}</li>)}
                     </ul>
                   )}
                   <video
+                    key={`${selectedEp.id}-${selectedEp.media_checksums?.current_video_sha256 || selectedEp.pilot_video_sha256 || "init"}`}
                     controls
                     style={{ width: "100%", maxHeight: 340, marginTop: 6, borderRadius: 8, background: "#000" }}
-                    src={`${API_BASE}/api/episodes/${selectedEp.id}/pilot/video`}
+                    src={`${API_BASE}/api/episodes/${selectedEp.id}/pilot/video?v=${(selectedEp.media_checksums?.current_video_sha256 || selectedEp.pilot_video_sha256 || "latest").slice(0, 12)}`}
                   />
                   <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: "wrap" }}>
                     <a href={`${API_BASE}/api/episodes/${selectedEp.id}/pilot/horizontal_video`} target="_blank" rel="noreferrer"><button type="button" className="secondary" style={{ fontSize: "0.72rem" }}>16:9 Companion</button></a>

@@ -230,7 +230,17 @@ class MultiChannelYouTubeService:
                     blockers.append(
                         f"APPROVAL_BYPASS_BLOCKED: Episode in database is '{ep_row.approval_status}', must be 'approved' before upload."
                     )
+                else:
+                    from agents.channel_series_engine import compute_episode_media_checksums
+
+                    m_checks = compute_episode_media_checksums(ep_row)
+                    if m_checks["invalidation_reasons"] or (content_hash and m_checks["current_video_sha256"] and content_hash != m_checks["current_video_sha256"]):
+                        blockers.append(
+                            f"CHECKSUM_MISMATCH_APPROVAL_INVALIDATED: Video/audio revision changed since approval ({'; '.join(m_checks['invalidation_reasons']) or 'content_hash mismatch'})."
+                        )
                 qr = json.loads(ep_row.quality_report_json or "{}")
+                if ep_row.status == "NEEDS_REPAIR":
+                    blockers.append("DEFECTIVE_EPISODE_BLOCKED: Episode status is NEEDS_REPAIR and cannot be published.")
                 if qr and qr.get("public_publish_cleared") is False and privacy_status == "public":
                     blockers.append(
                         "PUBLIC_ORIGINALITY_BLOCKED: Generic fallback or failed quality/repetition/visual-diversity episode cannot be published publicly."

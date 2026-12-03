@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -314,6 +317,96 @@ def serialize_series(sr: SeriesBible) -> Dict[str, Any]:
     }
 
 
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.read(1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def compute_episode_media_checksums(ep: SeriesEpisode) -> Dict[str, Any]:
+    """Compute live video + audio/MLA checksums and verify whether any recorded human approval matches current files."""
+    qr = json.loads(ep.quality_report_json or "{}")
+    v_path = Path(ep.pilot_video_path) if ep.pilot_video_path else None
+    v_exists = bool(v_path and v_path.exists() and v_path.is_file())
+    cur_video_sha = _sha256_file(v_path) if v_exists and v_path is not None else None
+
+    audio_h = hashlib.sha256()
+    audio_files_hashed: List[str] = []
+    if v_exists and v_path is not None:
+        pilot_dir = v_path.parent
+        candidates = [
+            pilot_dir / "mixed_master.wav",
+            pilot_dir / "localization" / "en" / "audio_track_en_48k.m4a",
+            pilot_dir / "localization" / "te" / "audio_track_te_48k.m4a",
+        ]
+        for ap in candidates:
+            if ap.exists() and ap.is_file():
+                fsha = _sha256_file(ap)
+                audio_h.update(f"{ap.name}:{fsha}\n".encode("utf-8"))
+                audio_files_hashed.append(ap.name)
+    cur_audio_sha = audio_h.hexdigest() if audio_files_hashed else "no_audio_files"
+    bundle_sha = hashlib.sha256(f"{cur_video_sha or 'none'}|{cur_audio_sha}".encode("utf-8")).hexdigest()
+
+    app_video_sha = qr.get("approved_video_sha256")
+    app_audio_sha = qr.get("approved_audio_sha256")
+    is_defective = (
+        ep.status == "NEEDS_REPAIR"
+        or qr.get("overall_passed") is False
+        or qr.get("public_publish_cleared") is False
+    )
+
+    invalidation_reasons: List[str] = []
+    if ep.approval_status == "approved":
+        if not v_exists or not cur_video_sha:
+            invalidation_reasons.append("Pilot video missing on disk.")
+        elif ep.pilot_video_sha256 and cur_video_sha != ep.pilot_video_sha256:
+            invalidation_reasons.append("Live video checksum changed relative to database pilot_video_sha256.")
+        elif app_video_sha and cur_video_sha != app_video_sha:
+            invalidation_reasons.append("Video updated since last approval — re-approval required.")
+        if app_audio_sha and cur_audio_sha != app_audio_sha:
+            invalidation_reasons.append("Audio or localized MLA tracks updated since last approval — re-approval required.")
+        if is_defective:
+            invalidation_reasons.append("Episode failed quality/identity checks and cannot remain approved.")
+
+    return {
+        "video_exists": v_exists,
+        "current_video_sha256": cur_video_sha,
+        "recorded_video_sha256": ep.pilot_video_sha256,
+        "current_audio_sha256": cur_audio_sha,
+        "audio_files_hashed": audio_files_hashed,
+        "media_bundle_sha256": bundle_sha,
+        "approved_video_sha256": app_video_sha,
+        "approved_audio_sha256": app_audio_sha,
+        "is_defective": is_defective,
+        "approval_valid": ep.approval_status == "approved" and not invalidation_reasons,
+        "invalidation_reasons": invalidation_reasons,
+        "rollback_original_path": qr.get("rollback_original_path"),
+    }
+
+
+def sync_and_invalidate_stale_approval(db: Session, ep: SeriesEpisode) -> bool:
+    """Automatically invalidate prior approval if video or audio content changed or episode became defective."""
+    if ep.approval_status != "approved":
+        return False
+    checks = compute_episode_media_checksums(ep)
+    if not checks["invalidation_reasons"]:
+        return False
+    ep.approval_status = "pending"
+    ep.status = "NEEDS_REPAIR" if checks["is_defective"] else "PILOT_READY"
+    reason_str = "; ".join(checks["invalidation_reasons"])
+    prev_notes = (ep.approval_notes or "").strip()
+    invalidation_note = f"[Auto-invalidated: {reason_str}]"
+    ep.approval_notes = f"{prev_notes} {invalidation_note}".strip()
+    db.add(ep)
+    db.commit()
+    return True
+
+
 def serialize_episode(ep: SeriesEpisode) -> Dict[str, Any]:
     return {
         "id": ep.id,
@@ -338,6 +431,7 @@ def serialize_episode(ep: SeriesEpisode) -> Dict[str, Any]:
         "approval_status": ep.approval_status,
         "approved_by": ep.approved_by,
         "approval_notes": ep.approval_notes,
+        "media_checksums": compute_episode_media_checksums(ep),
     }
 
 

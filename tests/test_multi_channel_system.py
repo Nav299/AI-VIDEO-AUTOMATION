@@ -1000,3 +1000,102 @@ class MultiChannelSystemTests(unittest.TestCase):
             headers=self.admin_headers,
         ).json()
         self.assertEqual(ig_bad["status"], "blocked_music_rights")
+
+    def test_checksum_bound_approval_invalidation_and_telugu_sync(self) -> None:
+        import hashlib
+        import json
+        import subprocess
+        from PIL import Image
+        from engines.pro_video_editor import ProVideoEditor
+        from publishing.localization_mla import sanitize_telugu_tts_text
+
+        # 1. Telugu pronunciation sanitization converts Latin acronyms/names cleanly into Telugu script
+        sanitized = sanitize_telugu_tts_text("NEXUS GPU Wonderwerk FTIR PNAS Dr. Kabir Meera")
+        self.assertIn("నెక్సస్", sanitized)
+        self.assertIn("జీపీయూ", sanitized)
+        self.assertIn("వండర్\u200cవర్క్", sanitized)
+        self.assertNotIn("Wonderwerk", sanitized)
+
+        # 2. Speech-locked captions end cleanly near actual spoken speech duration rather than drifting over silent tail
+        ed = ProVideoEditor()
+        srt_p, _ = ed.build_speaker_aware_captions(
+            dialogue_lines=[{"speaker_id": "narrator", "speaker_name": "Narrator", "text": "Short spoken test sentence."}],
+            clip_durations=[5.0],
+            width=1080,
+            height=1920,
+            output_dir=self.storage_dir / "cap_sync_test",
+            speech_durations=[1.6],
+        )
+        srt_text = srt_p.read_text(encoding="utf-8")
+        # 0.22s onset + 1.6s + 0.08s = 1.900s -> strictly before 2.1s, leaving ~3.0s intentional silence
+        self.assertIn("00:00:00,220 --> 00:00:01,900", srt_text)
+
+        # 3. Dashboard preview Cache-Control, defective blocking, checksum binding & auto-invalidation
+        chans = self.client.get("/api/channels").json()["channels"]
+        wh = next(c for c in chans if c["slug"] == "wildheart_stories")
+        ep = self.client.get(f"/api/channels/{wh['id']}/series").json()["episodes"][0]
+
+        ep_dir = self.storage_dir / "checksum_ep"
+        ep_dir.mkdir(parents=True, exist_ok=True)
+        vid = ep_dir / "pilot_master_1080x1920.mp4"
+        png = ep_dir / "f.png"
+        Image.new("RGB", (360, 640), (20, 80, 120)).save(png)
+        subprocess.run(
+            ["ffmpeg", "-y", "-loop", "1", "-i", str(png), "-t", "1.0", "-c:v", "libx264", "-preset", "ultrafast", str(vid)],
+            capture_output=True, check=True,
+        )
+        v_sha = hashlib.sha256(vid.read_bytes()).hexdigest()
+        te_dir = ep_dir / "localization" / "te"
+        te_dir.mkdir(parents=True, exist_ok=True)
+        te_m4a = te_dir / "audio_track_te_48k.m4a"
+        te_m4a.write_bytes(b"initial-te-audio-bytes")
+
+        with self.app.state.db_manager.SessionLocal() as db:
+            from backend.db_models import SeriesEpisode
+            row = db.get(SeriesEpisode, ep["id"])
+            row.pilot_video_path = str(vid)
+            row.pilot_video_sha256 = v_sha
+            row.status = "NEEDS_REPAIR"
+            row.quality_report_json = json.dumps({"overall_passed": False, "public_publish_cleared": False, "blockers": ["Face morph unresolved"]})
+            db.commit()
+
+        # Defective episode MUST be blocked from approval
+        bad_app = self.client.post(
+            f"/api/episodes/{ep['id']}/approve",
+            json={"approved": True, "expected_video_sha256": v_sha},
+        )
+        self.assertEqual(bad_app.status_code, 400)
+        self.assertIn("DEFECTIVE_EPISODE_BLOCKED", bad_app.json()["detail"])
+
+        # Mark episode clean and test wrong checksum mismatch -> 409, then exact checksum -> 200
+        with self.app.state.db_manager.SessionLocal() as db:
+            from backend.db_models import SeriesEpisode
+            row = db.get(SeriesEpisode, ep["id"])
+            row.status = "PILOT_READY"
+            row.quality_report_json = json.dumps({"overall_passed": True, "public_publish_cleared": True, "blockers": []})
+            db.commit()
+
+        stale_app = self.client.post(
+            f"/api/episodes/{ep['id']}/approve",
+            json={"approved": True, "expected_video_sha256": "0" * 64},
+        )
+        self.assertEqual(stale_app.status_code, 409)
+
+        ok_app = self.client.post(
+            f"/api/episodes/{ep['id']}/approve",
+            json={"approved": True, "expected_video_sha256": v_sha},
+        )
+        self.assertEqual(ok_app.status_code, 200)
+        self.assertEqual(ok_app.json()["approval_status"], "approved")
+        self.assertTrue(ok_app.json()["media_checksums"]["approval_valid"])
+
+        # Preview header prevents stale caching
+        prev_res = self.client.get(f"/api/episodes/{ep['id']}/pilot/video")
+        self.assertEqual(prev_res.status_code, 200)
+        self.assertIn("no-store", prev_res.headers.get("cache-control", ""))
+
+        # Mutate Telugu audio track -> approval MUST automatically invalidate on next read
+        te_m4a.write_bytes(b"modified-te-audio-revision")
+        eps_after_audio = self.client.get(f"/api/channels/{wh['id']}/series").json()["episodes"][0]
+        self.assertEqual(eps_after_audio["approval_status"], "pending")
+        self.assertIn("Audio or localized MLA tracks updated", eps_after_audio["approval_notes"] or "")

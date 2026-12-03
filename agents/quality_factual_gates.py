@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
-from typing import Any, Dict, List
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 from agents.music_director import MusicDirectorAgent
 
@@ -15,6 +18,17 @@ _UNSUPPORTED_CLAIM_WORDS = {
     "instant millionaire",
     "miracle cure",
 }
+
+_GENERIC_TEMPLATE_PHRASES = (
+    "check what just shifted here",
+    "steady now. let us trace",
+    "nothing stays quiet for long",
+    "did you hear that signal beyond the ridge",
+)
+
+
+def _normalize_line(txt: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", "", txt.lower())).strip()
 
 
 def evaluate_channel_quality_gates(
@@ -30,6 +44,7 @@ def evaluate_channel_quality_gates(
     execution_providers_used: Optional[List[str]] = None,
     track_restriction: str = "any_platform",
     track_commercial_ok: bool = True,
+    scene_clip_paths: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Run holistic Section 10 quality, factual accuracy, COPPA & licensing gate checks."""
     blockers: List[str] = []
@@ -55,22 +70,81 @@ def evaluate_channel_quality_gates(
     if defect_failures > 0:
         blockers.append(f"{defect_failures} scene(s) failed visual defect screening.")
 
-    # 3. Dialogue timing & text sanity
+    # 3. Dialogue timing, originality & semantic repetition gates
     dialogue_lines = screenplay.get("dialogue_lines") or []
+    scenes = screenplay.get("scenes") or []
     full_text = " ".join(str(ln.get("text", "")) for ln in dialogue_lines).lower()
     checks["dialogue_count"] = len(dialogue_lines)
 
+    norm_lines = [_normalize_line(str(ln.get("text", ""))) for ln in dialogue_lines if str(ln.get("text", "")).strip()]
+    unique_line_ratio = (len(set(norm_lines)) / len(norm_lines)) if norm_lines else 0.0
+    template_hits = [p for p in _GENERIC_TEMPLATE_PHRASES if p in full_text]
+    norm_visuals = [_normalize_line(str(sc.get("visual_action") or sc.get("keyframe_prompt") or "")) for sc in scenes if sc.get("visual_action") or sc.get("keyframe_prompt")]
+    unique_visual_prompt_ratio = (len(set(norm_visuals)) / len(norm_visuals)) if norm_visuals else 1.0
+
+    is_fallback_flagged = bool(
+        screenplay.get("is_generic_fallback")
+        or screenplay.get("generation_mode") in {"deterministic_template_fallback", "deterministic_dialogue_composer"}
+        or len(template_hits) >= 2
+    )
+    rep_ok = (unique_line_ratio >= 0.78 or len(norm_lines) < 4) and unique_visual_prompt_ratio >= 0.75
+    checks["semantic_repetition"] = {
+        "total_lines": len(norm_lines),
+        "unique_lines": len(set(norm_lines)),
+        "unique_line_ratio": round(unique_line_ratio, 3),
+        "unique_visual_prompt_ratio": round(unique_visual_prompt_ratio, 3),
+        "template_phrase_hits": template_hits,
+        "passed": bool(rep_ok and not template_hits),
+    }
+    if not rep_ok:
+        blockers.append(
+            f"Semantic repetition detected (unique dialogue ratio={unique_line_ratio:.2f}, unique visual prompts={unique_visual_prompt_ratio:.2f}); regenerate distinct episode script."
+        )
+    if template_hits:
+        blockers.append(f"Generic fallback template phrases detected: {template_hits}. Replace with original script before publishing.")
+
+    checks["originality"] = {
+        "is_generic_fallback": is_fallback_flagged,
+        "public_publish_allowed": not is_fallback_flagged,
+        "passed": not is_fallback_flagged,
+    }
+    if is_fallback_flagged:
+        warnings.append("Generic fallback episode blocked from public publishing under YouTube originality policy.")
+
+    # 3b. Visual diversity check across rendered/staged scene visuals when paths exist
+    visual_hashes: List[str] = []
+    for cp in scene_clip_paths or []:
+        p = Path(str(cp))
+        png_sidecar = p.with_suffix(".png")
+        sample_p = png_sidecar if png_sidecar.exists() else (p if p.exists() else None)
+        if sample_p is not None:
+            h = hashlib.sha256(sample_p.read_bytes()[:262144]).hexdigest()
+            visual_hashes.append(h)
+    visual_diversity_ratio = (len(set(visual_hashes)) / len(visual_hashes)) if visual_hashes else 1.0
+    vis_ok = (len(visual_hashes) < 4) or (visual_diversity_ratio >= 0.70)
+    checks["visual_diversity"] = {
+        "checked_scenes": len(visual_hashes),
+        "unique_visual_assets": len(set(visual_hashes)),
+        "visual_diversity_ratio": round(visual_diversity_ratio, 3),
+        "passed": vis_ok,
+    }
+    if not vis_ok:
+        blockers.append(
+            f"Low visual diversity ({len(set(visual_hashes))}/{len(visual_hashes)} unique visuals). Replace repeated banner/logo frames with distinct demonstrations."
+        )
+
     # 4. Channel-specific factual / safety accuracy
     if channel_slug in {"origins_uncovered", "beyond_reality"}:
-        srcs = [s for s in (sources_provided or []) if str(s).strip()]
+        srcs = [s for s in (sources_provided or []) if str(s).strip() and "automated verified" not in str(s).lower()]
         has_label = bool(screenplay.get("disclosure"))
         checks["factual_sourcing"] = {
             "sources_count": len(srcs),
+            "min_sources_required": 1,
             "distinguishes_evidence_vs_speculation": has_label,
             "passed": len(srcs) >= 1 and has_label,
         }
         if not srcs:
-            blockers.append(f"Channel '{channel_slug}' requires at least 1 verifiable reference source citation.")
+            blockers.append(f"Channel '{channel_slug}' requires at least 1 concrete verifiable source citation.")
         if not has_label:
             blockers.append(f"Channel '{channel_slug}' requires explicit evidence vs dramatization/speculation labeling.")
 
@@ -79,6 +153,10 @@ def evaluate_channel_quality_gates(
         checks["product_claim_accuracy"] = {"unsupported_phrases": bad_claims, "passed": len(bad_claims) == 0}
         if bad_claims:
             blockers.append(f"Unsupported promotional claims found in KnowledgeStream script: {bad_claims}")
+        srcs = [s for s in (sources_provided or []) if str(s).strip() and "automated verified" not in str(s).lower()]
+        checks["factual_sourcing"] = {"sources_count": len(srcs), "passed": len(srcs) >= 1 or bool(screenplay.get("is_generic_fallback"))}
+        if not srcs and not screenplay.get("is_generic_fallback"):
+            warnings.append("KnowledgeStream AI episodes for public release should cite specific measured product/benchmark paths.")
 
     elif channel_slug == "wildheart_stories":
         fictional_ok = "not real" in str(screenplay.get("disclosure", "")).lower() or "fictional" in str(screenplay.get("disclosure", "")).lower()
@@ -107,6 +185,7 @@ def evaluate_channel_quality_gates(
 
     return {
         "overall_passed": len(blockers) == 0,
+        "public_publish_cleared": len(blockers) == 0 and bool(lic.get("commercial_publish_cleared")) and not is_fallback_flagged,
         "blockers": blockers,
         "warnings": warnings,
         "checks": checks,

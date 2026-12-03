@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import base64
+import ctypes
+import ctypes.wintypes
 import hashlib
 import json
 import os
 import secrets
+import sys
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
-from urllib.parse import urlencode
+from typing import Any, Callable, Dict, Iterator, Optional
+from urllib.parse import urlencode, urlparse
 
 import httpx
 from sqlalchemy.orm import Session
@@ -52,13 +56,86 @@ def _atomic_write_json(path: Path, data: Any) -> None:
                 pass
 
 
+def _dpapi_protect(plaintext: str) -> str:
+    """Encrypt secret via Windows DPAPI CryptProtectData (current user scope)."""
+    if not plaintext:
+        return ""
+    if sys.platform != "win32":
+        return plaintext
+    class _DataBlob(ctypes.Structure):
+        _fields_ = [("cbData", ctypes.wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    raw = plaintext.encode("utf-8")
+    in_blob = _DataBlob(len(raw), ctypes.create_string_buffer(raw, len(raw)))
+    out_blob = _DataBlob()
+    ok = ctypes.windll.crypt32.CryptProtectData(ctypes.byref(in_blob), "NEXUS-OAuth", None, None, None, 0x01, ctypes.byref(out_blob))
+    if not ok:
+        raise RuntimeError("Windows DPAPI CryptProtectData failed for OAuth token storage.")
+    try:
+        enc_bytes = ctypes.string_at(out_blob.pbData, out_blob.cbData)
+        return "dpapi:v1:" + base64.b64encode(enc_bytes).decode("ascii")
+    finally:
+        ctypes.windll.kernel32.LocalFree(out_blob.pbData)
+
+
+def _dpapi_unprotect(stored: str) -> str:
+    """Decrypt Windows DPAPI encrypted blob (backward-compatible with legacy unprefixed strings)."""
+    if not stored:
+        return ""
+    if not stored.startswith("dpapi:v1:"):
+        return stored
+    if sys.platform != "win32":
+        raise RuntimeError("Cannot decrypt Windows DPAPI token on non-Windows host.")
+    class _DataBlob(ctypes.Structure):
+        _fields_ = [("cbData", ctypes.wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    raw = base64.b64decode(stored[len("dpapi:v1:"):])
+    in_blob = _DataBlob(len(raw), ctypes.create_string_buffer(raw, len(raw)))
+    out_blob = _DataBlob()
+    ok = ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(in_blob), None, None, None, None, 0x01, ctypes.byref(out_blob))
+    if not ok:
+        raise RuntimeError("Windows DPAPI CryptUnprotectData failed — reauthorize OAuth token under current Windows user.")
+    try:
+        return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
+    finally:
+        ctypes.windll.kernel32.LocalFree(out_blob.pbData)
+
+
+@contextmanager
+def _cross_process_lock(lock_path: Path) -> Iterator[None]:
+    """Acquire exclusive file lock across processes for atomic OAuth state consumption."""
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a+b") as fh:
+        if sys.platform == "win32":
+            import msvcrt
+            msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                try:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+
 class YouTubeOAuthWizard:
-    """Manages isolated per-channel OAuth client config, PKCE loopback flow, token refresh & disconnect."""
+    """Manages isolated per-channel OAuth client config, DPAPI token protection, PKCE loopback flow & replay lock."""
+
+    _SECRET_KEYS = ("client_secret", "refresh_token", "access_token")
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.vault_dir = settings.storage_dir / "oauth_tokens"
         self.pending_path = self.vault_dir / "_pending_states.json"
+        self.state_lock_path = self.vault_dir / ".oauth_state.lock"
 
     @staticmethod
     def _safe_slug(slug: str) -> str:
@@ -71,10 +148,22 @@ class YouTubeOAuthWizard:
         p = self._channel_vault_path(channel_slug)
         if p.exists():
             try:
-                return json.loads(p.read_text(encoding="utf-8"))
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                for sk in self._SECRET_KEYS:
+                    if isinstance(raw.get(sk), str) and raw[sk]:
+                        raw[sk] = _dpapi_unprotect(raw[sk])
+                return raw
             except Exception:
                 return {}
         return {}
+
+    def _write_vault(self, channel_slug: str, data: Dict[str, Any]) -> None:
+        payload = dict(data)
+        for sk in self._SECRET_KEYS:
+            if isinstance(payload.get(sk), str) and payload[sk]:
+                payload[sk] = _dpapi_protect(payload[sk])
+        payload["protection_mode"] = "windows_dpapi_current_user" if sys.platform == "win32" else "chmod_0600_posix"
+        _atomic_write_json(self._channel_vault_path(channel_slug), payload)
 
     def _load_pending(self) -> Dict[str, Any]:
         if self.pending_path.exists():
@@ -145,6 +234,7 @@ class YouTubeOAuthWizard:
             "reauth_required": bool(vault.get("reauth_required", False)),
             "last_error": vault.get("last_error"),
             "scopes": vault.get("scopes") or (YOUTUBE_OAUTH_SCOPES if creds else []),
+            "protection_mode": vault.get("protection_mode") or ("windows_dpapi_current_user" if sys.platform == "win32" else "chmod_0600_posix"),
             "vault_file": f"storage/oauth_tokens/{self._safe_slug(channel.slug)}.json",
             "isolation_guarantee": f"Isolated per-channel token vault ({channel.slug}.json) and {prefix}_* env vars only.",
         }
@@ -159,6 +249,9 @@ class YouTubeOAuthWizard:
     ) -> Dict[str, Any]:
         """Configure channel OAuth client locally (no manual refresh token copy) and return PKCE Google auth URL."""
         vault = self._read_vault(channel.slug)
+        parsed_redir = urlparse(redirect_uri)
+        if parsed_redir.scheme != "http" or parsed_redir.hostname not in {"127.0.0.1", "localhost"}:
+            raise ValueError("Redirect URI must target loopback host 127.0.0.1 or localhost.")
         prefix = channel.credential_env_prefix.strip().upper()
 
         cid = (client_id or "").strip()
@@ -178,24 +271,24 @@ class YouTubeOAuthWizard:
         vault["client_secret"] = csec
         vault["reauth_required"] = False
         vault["last_error"] = None
-        _atomic_write_json(self._channel_vault_path(channel.slug), vault)
+        self._write_vault(channel.slug, vault)
 
         state = secrets.token_urlsafe(24)
         code_verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode("ascii")).digest()).decode("ascii").rstrip("=")
 
-        pending = self._load_pending()
-        # Prune states older than 30 minutes
-        cutoff = (_utc_now() - timedelta(minutes=30)).isoformat()
-        pending = {k: v for k, v in pending.items() if str(v.get("created_at", "")) >= cutoff}
-        pending[state] = {
-            "channel_id": channel.id,
-            "channel_slug": channel.slug,
-            "redirect_uri": redirect_uri,
-            "code_verifier": code_verifier,
-            "created_at": _utc_now().isoformat(),
-        }
-        _atomic_write_json(self.pending_path, pending)
+        with _cross_process_lock(self.state_lock_path):
+            pending = self._load_pending()
+            cutoff = (_utc_now() - timedelta(minutes=15)).isoformat()
+            pending = {k: v for k, v in pending.items() if str(v.get("created_at", "")) >= cutoff}
+            pending[state] = {
+                "channel_id": channel.id,
+                "channel_slug": channel.slug,
+                "redirect_uri": redirect_uri,
+                "code_verifier": code_verifier,
+                "created_at": _utc_now().isoformat(),
+            }
+            _atomic_write_json(self.pending_path, pending)
 
         params = {
             "client_id": cid,
@@ -228,12 +321,16 @@ class YouTubeOAuthWizard:
         token_post_fn: Optional[Callable[..., Dict[str, Any]]] = None,
         channel_lookup_fn: Optional[Callable[[str, str, str, str], Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
-        """Exchange OAuth code via PKCE, verify matching YouTube channel ID, and save isolated vault token."""
-        pending = self._load_pending()
-        entry = pending.pop(state, None)
-        _atomic_write_json(self.pending_path, pending)
+        """Exchange OAuth code via PKCE + single-use replay lock, verify YouTube channel ID & store DPAPI vault token."""
+        with _cross_process_lock(self.state_lock_path):
+            pending = self._load_pending()
+            entry = pending.pop(state, None)
+            _atomic_write_json(self.pending_path, pending)
         if not entry:
-            raise ValueError("Invalid or expired OAuth state parameter. Restart authorization from the channel wizard.")
+            raise ValueError("Invalid, replayed, or expired OAuth state parameter. Restart authorization from the channel wizard.")
+        cutoff = (_utc_now() - timedelta(minutes=15)).isoformat()
+        if str(entry.get("created_at", "")) < cutoff:
+            raise ValueError("OAuth state expired (>15m). Restart authorization from the channel wizard.")
 
         ch = db.get(ChannelProfile, entry["channel_id"])
         if not ch or ch.slug != entry["channel_slug"]:
@@ -297,7 +394,7 @@ class YouTubeOAuthWizard:
         is_explicit_ref = bool(expected_ref and not expected_ref.startswith("UNBOUND_"))
         if is_explicit_ref and actual_id != expected_ref:
             vault["last_error"] = f"CHANNEL_ID_MISMATCH: expected '{expected_ref}', authorized '{actual_id}' ({actual_title})."
-            _atomic_write_json(self._channel_vault_path(ch.slug), vault)
+            self._write_vault(ch.slug, vault)
             raise ValueError(vault["last_error"])
 
         if not is_explicit_ref and actual_id:
@@ -317,7 +414,7 @@ class YouTubeOAuthWizard:
                 "connected_at": _utc_now().isoformat(),
             }
         )
-        _atomic_write_json(self._channel_vault_path(ch.slug), vault)
+        self._write_vault(ch.slug, vault)
         return {
             "connected": True,
             "channel_slug": ch.slug,
@@ -361,7 +458,7 @@ class YouTubeOAuthWizard:
                     "last_error": None,
                 }
             )
-            _atomic_write_json(self._channel_vault_path(channel.slug), vault)
+            self._write_vault(channel.slug, vault)
             return {
                 "refreshed": True,
                 "status": "REFRESHED",
@@ -372,7 +469,7 @@ class YouTubeOAuthWizard:
             vault["reauth_required"] = True
             vault["last_error"] = str(exc)[:220]
             if vault.get("client_id"):
-                _atomic_write_json(self._channel_vault_path(channel.slug), vault)
+                self._write_vault(channel.slug, vault)
             return {
                 "refreshed": False,
                 "status": "REAUTH_REQUIRED",

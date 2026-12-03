@@ -7,9 +7,11 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
+
+from backend.security_guard import require_studio_admin
 
 from agents.channel_series_engine import (
     MultiChannelSeriesManager,
@@ -447,7 +449,12 @@ def list_channel_publish_jobs(channel_id: str, request: Request) -> Dict[str, An
 
 
 @router.post("/channels/{channel_id}/publish")
-def enqueue_channel_publish(channel_id: str, payload: ChannelPublishPayload, request: Request) -> Dict[str, Any]:
+def enqueue_channel_publish(
+    channel_id: str,
+    payload: ChannelPublishPayload,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
     with _db(request) as db:
         ch = db.get(ChannelProfile, channel_id)
         if not ch:
@@ -525,6 +532,7 @@ def get_multi_channel_scheduler_plan(request: Request) -> Dict[str, Any]:
 def execute_multi_channel_scheduler_cycle(
     request: Request,
     force_channel_slug: Optional[str] = Query(default=None),
+    _: None = Depends(require_studio_admin),
 ) -> Dict[str, Any]:
     from scheduler.daemon import MultiChannelProductionScheduler
 
@@ -548,6 +556,7 @@ async def toggle_periodic_scheduler(
     request: Request,
     enabled: bool = Query(...),
     interval_seconds: Optional[int] = Query(default=None),
+    _: None = Depends(require_studio_admin),
 ) -> Dict[str, Any]:
     runner = getattr(request.app.state, "mc_periodic_runner", None)
     if runner is None:
@@ -575,6 +584,7 @@ def start_channel_oauth_wizard(
     channel_id: str,
     payload: OAuthWizardStartPayload,
     request: Request,
+    _: None = Depends(require_studio_admin),
 ) -> Dict[str, Any]:
     with _db(request) as db:
         ch = db.get(ChannelProfile, channel_id)
@@ -631,7 +641,11 @@ def youtube_oauth_loopback_callback(
 
 
 @router.post("/channels/{channel_id}/oauth/refresh")
-def refresh_channel_oauth_token(channel_id: str, request: Request) -> Dict[str, Any]:
+def refresh_channel_oauth_token(
+    channel_id: str,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
     with _db(request) as db:
         ch = db.get(ChannelProfile, channel_id)
         if not ch:
@@ -640,7 +654,11 @@ def refresh_channel_oauth_token(channel_id: str, request: Request) -> Dict[str, 
 
 
 @router.delete("/channels/{channel_id}/oauth/disconnect")
-def disconnect_channel_oauth(channel_id: str, request: Request) -> Dict[str, Any]:
+def disconnect_channel_oauth(
+    channel_id: str,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
     with _db(request) as db:
         ch = db.get(ChannelProfile, channel_id)
         if not ch:

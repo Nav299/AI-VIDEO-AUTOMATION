@@ -219,6 +219,18 @@ class MultiChannelYouTubeService:
             blockers.append("Licensing audit failed or incomplete — publishing blocked when rights are uncertain.")
         if not video_path or not Path(video_path).exists():
             blockers.append("Rendered episode video file does not exist on disk.")
+        if episode_id:
+            ep_row = db.get(SeriesEpisode, episode_id)
+            if ep_row is not None:
+                qr = json.loads(ep_row.quality_report_json or "{}")
+                if qr and qr.get("public_publish_cleared") is False and privacy_status == "public":
+                    blockers.append(
+                        "PUBLIC_ORIGINALITY_BLOCKED: Generic fallback or failed quality/repetition/visual-diversity episode cannot be published publicly."
+                    )
+                if qr and qr.get("checks", {}).get("semantic_repetition", {}).get("passed") is False:
+                    blockers.append("SEMANTIC_REPETITION_BLOCKED: Episode dialogue/visual repetition failed originality gate.")
+                if qr and qr.get("checks", {}).get("visual_diversity", {}).get("passed") is False:
+                    blockers.append("VISUAL_DIVERSITY_BLOCKED: Episode repeated static visuals failed diversity gate.")
 
         dup = (
             db.query(ChannelPublishJob)

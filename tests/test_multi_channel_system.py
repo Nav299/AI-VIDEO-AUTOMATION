@@ -34,6 +34,9 @@ class MultiChannelSystemTests(unittest.TestCase):
         self.app = create_app(load_settings())
         self.client_cm = TestClient(self.app)
         self.client = self.client_cm.__enter__()
+        self.admin_headers = {
+            "X-Nexus-Admin-Token": self.client.get("/api/security/session-token").json()["admin_token"]
+        }
 
     def tearDown(self) -> None:
         self.client_cm.__exit__(None, None, None)
@@ -175,6 +178,7 @@ class MultiChannelSystemTests(unittest.TestCase):
         # Attempt cross-channel publish -> MUST BE BLOCKED
         bad_pub = self.client.post(
             f"/api/channels/{wild['id']}/publish",
+            headers=self.admin_headers,
             json={
                 "target_channel_slug": "nexus_cinema",
                 "title": "Cross Post Attempt",
@@ -303,6 +307,7 @@ class MultiChannelSystemTests(unittest.TestCase):
         dummy_vid.write_bytes(b"fake_mp4_header")
         job = self.client.post(
             f"/api/channels/{wild['id']}/publish",
+            headers=self.admin_headers,
             json={
                 "target_channel_slug": "wildheart_stories",
                 "title": "Attribution Test",
@@ -449,7 +454,8 @@ class MultiChannelSystemTests(unittest.TestCase):
                     continue
                 rendered_indices.append(sj["scene_index"])
                 png = clips_dir / f"test_clip_{sj['scene_index']:02d}.png"
-                Image.new("RGB", (1080, 1920), (15, 40, 80)).save(png)
+                sidx = int(sj["scene_index"])
+                Image.new("RGB", (1080, 1920), (15 + sidx * 22, 40 + sidx * 18, 80)).save(png)
                 subprocess.run(
                     [
                         "ffmpeg", "-y", "-loop", "1", "-i", str(png),
@@ -468,7 +474,7 @@ class MultiChannelSystemTests(unittest.TestCase):
         for idx in (1, 2, 3):
             png = clips_dir / f"test_clip_{idx:02d}.png"
             mp4 = clips_dir / f"test_clip_{idx:02d}.mp4"
-            Image.new("RGB", (1080, 1920), (20, 50, 90)).save(png)
+            Image.new("RGB", (1080, 1920), (20 + idx * 25, 50 + idx * 15, 90)).save(png)
             subprocess.run(
                 ["ffmpeg", "-y", "-loop", "1", "-i", str(png), "-t", "5.04", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4)],
                 capture_output=True, check=True, timeout=60,
@@ -503,7 +509,10 @@ class MultiChannelSystemTests(unittest.TestCase):
         # Verify HTTP execute route enforces Kaggle concurrency quota without making network calls
         sched2.register_active_kernel("naveen321nrom/nexus-wildheart-ep01", "wildheart_stories", 1, "RUNNING")
         sched2.register_active_kernel("naveen321nrom/nexus-origins-ep01", "origins_uncovered", 1, "RUNNING")
-        r = self.client.post("/api/scheduler/multi-channel/execute?force_channel_slug=beyond_reality")
+        r = self.client.post(
+            "/api/scheduler/multi-channel/execute?force_channel_slug=beyond_reality",
+            headers=self.admin_headers,
+        )
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["status"], "deferred_quota_exhausted")
 
@@ -604,7 +613,10 @@ class MultiChannelSystemTests(unittest.TestCase):
         self.assertTrue(st0["requires_os_service_for_24_7_reboot_survival"])
 
         # Start periodic runner at 1s interval and verify background ticks execute automatically
-        t_on = self.client.post("/api/scheduler/multi-channel/periodic-toggle?enabled=true&interval_seconds=1")
+        t_on = self.client.post(
+            "/api/scheduler/multi-channel/periodic-toggle?enabled=true&interval_seconds=1",
+            headers=self.admin_headers,
+        )
         self.assertEqual(t_on.status_code, 200)
         self.assertTrue(t_on.json()["enabled"])
 
@@ -612,7 +624,10 @@ class MultiChannelSystemTests(unittest.TestCase):
         st1 = self.client.get("/api/scheduler/multi-channel/periodic-status").json()
         self.assertGreaterEqual(st1["ticks_executed"], 1)
 
-        t_off = self.client.post("/api/scheduler/multi-channel/periodic-toggle?enabled=false")
+        t_off = self.client.post(
+            "/api/scheduler/multi-channel/periodic-toggle?enabled=false",
+            headers=self.admin_headers,
+        )
         self.assertEqual(t_off.status_code, 200)
         self.assertFalse(t_off.json()["running"])
 
@@ -627,6 +642,7 @@ class MultiChannelSystemTests(unittest.TestCase):
         # 1. Start wizard for KnowledgeStream AI (no client_secret leaked in response)
         r_start = self.client.post(
             f"/api/channels/{ks['id']}/oauth/start",
+            headers=self.admin_headers,
             json={"client_id": "test-client-id-123", "client_secret": "super-secret-xyz"},
         )
         self.assertEqual(r_start.status_code, 200)
@@ -654,7 +670,11 @@ class MultiChannelSystemTests(unittest.TestCase):
                 )
 
             # Re-start and succeed with matching channel ID
-            start_d2 = self.client.post(f"/api/channels/{ks['id']}/oauth/start", json={}).json()
+            start_d2 = self.client.post(
+                f"/api/channels/{ks['id']}/oauth/start",
+                headers=self.admin_headers,
+                json={},
+            ).json()
             done = svc.oauth_wizard.complete_callback(
                 db=db,
                 code="auth-code-2",
@@ -706,7 +726,7 @@ class MultiChannelSystemTests(unittest.TestCase):
             self.assertTrue(any("vid_ep1" in r for r in tb["data_driven_recommendations"]))
 
         # Disconnect wipes ONLY KnowledgeStream token vault cleanly
-        r_disc = self.client.delete(f"/api/channels/{ks['id']}/oauth/disconnect")
+        r_disc = self.client.delete(f"/api/channels/{ks['id']}/oauth/disconnect", headers=self.admin_headers)
         self.assertEqual(r_disc.status_code, 200)
         self.assertFalse(self.client.get(f"/api/channels/{ks['id']}/oauth/status").json()["oauth_configured"])
 
@@ -718,3 +738,101 @@ class MultiChannelSystemTests(unittest.TestCase):
         self.assertEqual(d["youtube_api_limits_and_ypp_policy"]["videos_insert_daily_bucket_calls"], 100)
         self.assertTrue(d["youtube_api_limits_and_ypp_policy"]["synthetic_media_disclosure_required"])
         self.assertLessEqual(d["sustainable_weekly_initial_queue"]["total_weekly_kaggle_gpu_hours_estimated"], 30.0)
+
+    def test_security_dpapi_vault_replay_protection_cross_process_lock_and_admin_auth(self) -> None:
+        import sys
+        from publishing.multi_channel_youtube import MultiChannelYouTubeService
+        from scheduler.daemon import MultiChannelProductionScheduler
+
+        chans = self.client.get("/api/channels").json()["channels"]
+        ks = next(c for c in chans if c["slug"] == "knowledgestream_ai")
+
+        # 1. Sensitive endpoints MUST reject unauthorized local callers (401) & cross-origin CSRF (403)
+        self.assertEqual(self.client.post(f"/api/channels/{ks['id']}/oauth/start", json={}).status_code, 401)
+        self.assertEqual(self.client.post(f"/api/channels/{ks['id']}/publish", json={"target_channel_slug": "knowledgestream_ai", "title": "Unauth"}).status_code, 401)
+        self.assertEqual(self.client.post("/api/scheduler/multi-channel/execute").status_code, 401)
+        self.assertEqual(self.client.post("/api/scheduler/multi-channel/periodic-toggle?enabled=false").status_code, 401)
+        self.assertEqual(
+            self.client.get("/api/security/session-token", headers={"Origin": "https://evil.example.com"}).status_code,
+            403,
+        )
+
+        # 2. Verify Windows DPAPI protection + single-use replay rejection
+        st = self.client.post(
+            f"/api/channels/{ks['id']}/oauth/start",
+            headers=self.admin_headers,
+            json={"client_id": "cid-1", "client_secret": "plain-client-secret-never-raw"},
+        ).json()
+        svc = MultiChannelYouTubeService(self.app.state.settings)
+        with self.app.state.db_manager.SessionLocal() as db:
+            svc.oauth_wizard.complete_callback(
+                db=db,
+                code="code-once",
+                state=st["state"],
+                token_post_fn=lambda _u, _d: {"access_token": "acc-val", "refresh_token": "plain-refresh-never-raw", "expires_in": 3600},
+                channel_lookup_fn=lambda *_a: {"actual_channel_id": "UC_KS_DPAPI", "actual_channel_title": "KS Official"},
+            )
+            # Replay with exact same state MUST fail cleanly
+            with self.assertRaises(ValueError):
+                svc.oauth_wizard.complete_callback(
+                    db=db,
+                    code="code-once",
+                    state=st["state"],
+                    token_post_fn=lambda _u, _d: {"access_token": "acc-2", "refresh_token": "ref-2", "expires_in": 3600},
+                    channel_lookup_fn=lambda *_a: {"actual_channel_id": "UC_KS_DPAPI", "actual_channel_title": "KS"},
+                )
+
+        vault_file = self.storage_dir / "oauth_tokens" / "knowledgestream_ai.json"
+        raw_vault = vault_file.read_text(encoding="utf-8")
+        if sys.platform == "win32":
+            self.assertIn("dpapi:v1:", raw_vault)
+            self.assertNotIn("plain-refresh-never-raw", raw_vault)
+            self.assertNotIn("plain-client-secret-never-raw", raw_vault)
+
+        # 3. Verify cross-process OS lock prevents concurrent scheduler execution
+        sched = MultiChannelProductionScheduler(self.app.state.settings)
+        held = sched._acquire_process_lock()
+        self.assertIsNotNone(held)
+        try:
+            with self.app.state.db_manager.SessionLocal() as db:
+                conc = sched.execute_cycle(db, force_channel_slug="knowledgestream_ai")
+                self.assertEqual(conc["status"], "skipped_concurrent_execution")
+        finally:
+            sched._release_process_lock(held)
+
+    def test_originality_repetition_visual_diversity_and_fallback_public_block(self) -> None:
+        from PIL import Image
+        from agents.quality_factual_gates import evaluate_channel_quality_gates
+
+        # Create 2 identical static PNGs across 9 scenes to trigger visual diversity blocker
+        static_clips = []
+        p_same = self.storage_dir / "same.png"
+        Image.new("RGB", (200, 200), (10, 20, 40)).save(p_same)
+        for i in range(9):
+            fp = self.storage_dir / f"dup_{i}.png"
+            Image.new("RGB", (200, 200), (10, 20, 40)).save(fp)
+            static_clips.append(str(fp))
+
+        repeated_sp = {
+            "target_duration_seconds": 45,
+            "generation_mode": "deterministic_template_fallback",
+            "is_generic_fallback": True,
+            "disclosure": "Test fallback.",
+            "dialogue_lines": [{"text": "Check what just shifted here."}] * 9,
+            "scenes": [{"visual_action": "Identical static banner"}] * 9,
+        }
+        gate = evaluate_channel_quality_gates(
+            channel_slug="knowledgestream_ai",
+            made_for_kids=False,
+            screenplay=repeated_sp,
+            models_used=[],
+            voice_ids_used=["narrator_warm"],
+            actual_duration_seconds=45.5,
+            execution_providers_used=["procedural_local_ffmpeg"],
+            scene_clip_paths=static_clips,
+        )
+        self.assertFalse(gate["overall_passed"])
+        self.assertFalse(gate["public_publish_cleared"])
+        self.assertFalse(gate["checks"]["semantic_repetition"]["passed"])
+        self.assertFalse(gate["checks"]["visual_diversity"]["passed"])
+        self.assertFalse(gate["checks"]["originality"]["passed"])

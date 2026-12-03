@@ -124,8 +124,10 @@ class TestEndToEndPipelineAndAPI(unittest.TestCase):
                 self.assertTrue(all(item["commercial_use_allowed"] for item in prov["items"]))
 
                 # 5. Publish blocked before approval
+                admin_hdrs = {"X-Nexus-Admin-Token": client.get("/api/security/session-token").json()["admin_token"]}
                 pub_blocked = client.post(
                     f"/api/jobs/{job['id']}/publish",
+                    headers=admin_hdrs,
                     json={"platform": "youtube", "execute_live_api": False},
                 ).json()
                 self.assertEqual(pub_blocked["status"], "blocked_approval")
@@ -140,12 +142,14 @@ class TestEndToEndPipelineAndAPI(unittest.TestCase):
 
                 pub_ok = client.post(
                     f"/api/jobs/{job['id']}/publish",
+                    headers=admin_hdrs,
                     json={"platform": "youtube", "execute_live_api": False},
                 ).json()
                 self.assertEqual(pub_ok["status"], "dry_run_validated")
 
                 pub_dup = client.post(
                     f"/api/jobs/{job['id']}/publish",
+                    headers=admin_hdrs,
                     json={"platform": "youtube", "execute_live_api": False},
                 ).json()
                 self.assertEqual(pub_dup["status"], "blocked_duplicate")

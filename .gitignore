@@ -29,6 +29,8 @@ storage/multi_channel/
 storage/multi_channel_pilots/
 storage/test_voices/
 storage/oauth_tokens/
+storage/.studio_admin_token
+storage/.scheduler.lock
 assets/branding/
 models/weights/
 *.mp4

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 import tempfile
 import threading
 from dataclasses import dataclass
@@ -137,6 +138,41 @@ class MultiChannelProductionScheduler:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.state_path = settings.storage_dir / "scheduler_state.json"
+        self.lock_path = settings.storage_dir / ".scheduler.lock"
+
+    def _acquire_process_lock(self) -> Optional[Any]:
+        """Acquire non-blocking cross-process OS file lock alongside in-process thread mutex."""
+        self.lock_path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(self.lock_path, "a+b")
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fh
+        except OSError:
+            fh.close()
+            return None
+
+    @staticmethod
+    def _release_process_lock(fh: Optional[Any]) -> None:
+        if fh is None:
+            return
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        finally:
+            fh.close()
 
     @staticmethod
     def _atomic_write_json(target: Path, data: Any) -> None:
@@ -264,7 +300,14 @@ class MultiChannelProductionScheduler:
         if not self._EXECUTION_LOCK.acquire(blocking=False):
             return {
                 "status": "skipped_concurrent_execution",
-                "reason": "Another multi-channel scheduler execution is already running.",
+                "reason": "Another multi-channel scheduler execution thread is already running.",
+            }
+        proc_lock = self._acquire_process_lock()
+        if proc_lock is None:
+            self._EXECUTION_LOCK.release()
+            return {
+                "status": "skipped_concurrent_execution",
+                "reason": "Another OS process holds the multi-channel scheduler lock.",
             }
         try:
             return self._execute_cycle_locked(
@@ -274,6 +317,7 @@ class MultiChannelProductionScheduler:
                 gpu_runner=gpu_runner,
             )
         finally:
+            self._release_process_lock(proc_lock)
             self._EXECUTION_LOCK.release()
 
     def _execute_cycle_locked(
@@ -588,8 +632,9 @@ class MultiChannelProductionScheduler:
             models_used=models_used,
             voice_ids_used=voices_used,
             actual_duration_seconds=comp["final_duration_seconds"],
-            sources_provided=["Automated verified product/episode repository workflow"] if ch.slug in {"knowledgestream_ai", "origins_uncovered", "beyond_reality"} else [],
+            sources_provided=["NEXUS verified telemetry / local repository execution"] if ch.slug in {"knowledgestream_ai", "origins_uncovered", "beyond_reality"} else [],
             execution_providers_used=[policy["provider"] if policy["provider"] != "local_ffmpeg_ui_screenshots" else "procedural_local_ffmpeg"],
+            scene_clip_paths=[str(cp) for cp in clips],
         )
         ep.pilot_video_path = comp["final_video_path"]
         ep.pilot_video_sha256 = hashlib.sha256(Path(comp["final_video_path"]).read_bytes()).hexdigest()

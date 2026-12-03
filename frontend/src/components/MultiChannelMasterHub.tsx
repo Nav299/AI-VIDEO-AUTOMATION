@@ -336,13 +336,27 @@ export default function MultiChannelMasterHub() {
     }
   }
 
+  async function getAdminHeaders(): Promise<Record<string, string>> {
+    try {
+      const r = await fetch(`${API_BASE}/api/security/session-token`);
+      if (r.ok) {
+        const d = await r.json();
+        if (d.admin_token) return { "X-Nexus-Admin-Token": String(d.admin_token) };
+      }
+    } catch {
+      // fallback cleanly if session endpoint temporarily unavailable
+    }
+    return {};
+  }
+
   async function handleDryRunPublish(ep: SeriesEpisodeItem) {
     if (!selectedChannel) return;
     setBusy(true);
     try {
+      const adminHdrs = await getAdminHeaders();
       const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/publish`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...adminHdrs },
         body: JSON.stringify({
           target_channel_slug: selectedChannel.slug,
           episode_id: ep.id,
@@ -385,9 +399,10 @@ export default function MultiChannelMasterHub() {
     if (!selectedChannel) return;
     setBusy(true);
     try {
+      const adminHdrs = await getAdminHeaders();
       const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/oauth/start`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...adminHdrs },
         body: JSON.stringify({
           client_id: oauthClientId || undefined,
           client_secret: oauthClientSecret || undefined,
@@ -426,7 +441,8 @@ export default function MultiChannelMasterHub() {
     if (!selectedChannel) return;
     setBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/oauth/refresh`, { method: "POST" });
+      const adminHdrs = await getAdminHeaders();
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/oauth/refresh`, { method: "POST", headers: adminHdrs });
       const data = await res.json();
       setMcStatus(`OAuth Token Refresh (${selectedChannel.slug}): ${data.status}`);
       await loadChannelDetails(selectedChannel);
@@ -439,7 +455,8 @@ export default function MultiChannelMasterHub() {
     if (!selectedChannel) return;
     setBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/oauth/disconnect`, { method: "DELETE" });
+      const adminHdrs = await getAdminHeaders();
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/oauth/disconnect`, { method: "DELETE", headers: adminHdrs });
       if (res.ok) {
         setOauthAuthUrl("");
         setMcStatus(`Disconnected YouTube OAuth token vault for ${selectedChannel.slug}. Other channels untouched.`);

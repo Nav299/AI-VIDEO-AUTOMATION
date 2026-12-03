@@ -193,18 +193,22 @@ def build_dialogue_screenplay(
             camera = base[2]
             lighting = base[3]
             ambient = base[4]
-            if idx == 0:
-                text = f"Look closely at {loc} — nothing stays quiet for long."
-                action = f"{c_primary['name']} pauses near edge of {loc}, scanning the warm horizon"
-            elif idx == scene_count - 1:
-                text = "Hold on — did you hear that signal beyond the ridge?"
-                action = f"{c_primary['name']} and {c_partner['name']} turn together toward a faint golden glow"
-            elif idx % 2 == 0:
-                text = f"{c_partner['name']}, wait a second — check what just shifted here."
-                action = f"{c_primary['name']} leans forward speaking warmly to {c_partner['name']} in {loc}"
-            else:
-                text = "Steady now. Let us trace the evidence one step at a time."
-                action = f"{c_partner['name']} nods calmly and steps beside {c_primary['name']}"
+            beat_templates = [
+                f"Look closely at {loc} — something new is shifting in {episode_title}.",
+                f"{c_partner['name']}, check our timeline as we step across {loc}.",
+                f"Every trace inside {loc} points back toward our core premise.",
+                f"Hold position beside {loc} while I verify the first reading.",
+                f"Compare what we expected with what is actually changing right here.",
+                f"Do not rush — look at how the light settles along {loc}.",
+                f"This turning point changes everything we assumed at the start.",
+                f"Watch closely as both threads converge right in front of us.",
+                f"Now we see why {c_primary['name']} insisted on checking again.",
+                f"Keep recording every detail before the next transition arrives.",
+                f"Notice how calm follows once the noise clears across {loc}.",
+                f"Beyond the far ridge of {loc}, the next chapter is already waking.",
+            ]
+            text = beat_templates[idx % len(beat_templates)]
+            action = f"{spk_char['name']} reacts with {emotion} expression near {loc} ({base[0]})"
 
         # Keep concise speech (<=14 words) so natural timing fits comfortably inside ~4.6-5.0s neural clip without freezes
         words = text.split()
@@ -271,6 +275,7 @@ def build_dialogue_screenplay(
         "target_duration_seconds": duration_s,
         "scene_count": scene_count,
         "generation_mode": generation_mode,
+        "is_generic_fallback": not bool(llm_data),
         "llm_provider_used": llm_provider_used,
         "llm_blocker_reason": None if llm_data else llm_info.get("blocker"),
         "hook": str((llm_data or {}).get("hook") or dialogue_lines[0]["text"]),

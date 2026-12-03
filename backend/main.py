@@ -21,6 +21,11 @@ from agents.cinematic_director import CinematicDirectorAgent, DialogueCue
 from agents.story_brain import compute_story_fingerprint
 from analytics.service import AnalyticsService
 from backend.config import Settings, load_settings
+from backend.security_guard import (
+    get_or_create_studio_admin_token,
+    require_studio_admin,
+    validate_trusted_local_origin,
+)
 from backend.database import DatabaseManager
 from backend.db_models import (
     AssetProvenance,
@@ -177,6 +182,13 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     @app.get("/api/security/status")
     def security_status() -> Dict[str, Any]:
         return settings.security_status()
+
+    @app.get("/api/security/session-token")
+    def studio_session_token(
+        request: Request,
+        _: None = Depends(validate_trusted_local_origin),
+    ) -> Dict[str, str]:
+        return {"admin_token": get_or_create_studio_admin_token(settings)}
 
     @app.get("/api/styles")
     def list_visual_styles() -> Dict[str, Any]:
@@ -503,7 +515,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/jobs/{job_id}/publish")
     def publish_job(
-        job_id: str, payload: PublishRequest, db: Session = Depends(get_db)
+        job_id: str,
+        payload: PublishRequest,
+        db: Session = Depends(get_db),
+        _: None = Depends(require_studio_admin),
     ) -> Dict[str, Any]:
         job = db.get(ProductionJob, job_id)
         if not job:
@@ -631,11 +646,15 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         return scheduler.status(db)
 
     @app.post("/api/scheduler/toggle")
-    def scheduler_toggle(enabled: bool) -> Dict[str, Any]:
+    def scheduler_toggle(enabled: bool, _: None = Depends(require_studio_admin)) -> Dict[str, Any]:
         return scheduler.toggle(enabled)
 
     @app.post("/api/scheduler/tick")
-    def scheduler_tick(force: bool = False, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    def scheduler_tick(
+        force: bool = False,
+        db: Session = Depends(get_db),
+        _: None = Depends(require_studio_admin),
+    ) -> Dict[str, Any]:
         return scheduler.tick(db, force=force)
 
     # ---------------- Zero-Cost Free Neural Execution Workflow ---------------- #

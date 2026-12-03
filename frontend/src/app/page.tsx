@@ -825,9 +825,19 @@ export default function StudioDashboard() {
   }
 
   async function dryRunPublish(jobId: string, platform: "youtube" | "instagram" | "facebook") {
+    let adminHdrs: Record<string, string> = {};
+    try {
+      const sr = await fetch(`${API_BASE}/api/security/session-token`);
+      if (sr.ok) {
+        const sd = await sr.json();
+        if (sd.admin_token) adminHdrs = { "X-Nexus-Admin-Token": String(sd.admin_token) };
+      }
+    } catch {
+      // ignore if offline
+    }
     const res = await fetch(`${API_BASE}/api/jobs/${jobId}/publish`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...adminHdrs },
       body: JSON.stringify({
         platform,
         execute_live_api: false,

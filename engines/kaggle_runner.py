@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -26,7 +27,8 @@ class KaggleRunner:
     """Interfaces with official Kaggle CLI/API safely without storing or exposing credentials."""
 
     def __init__(self) -> None:
-        self.kaggle_bin = shutil.which("kaggle")
+        venv_bin = Path(sys.executable).parent / ("kaggle.exe" if sys.platform == "win32" else "kaggle")
+        self.kaggle_bin = shutil.which("kaggle") or (str(venv_bin) if venv_bin.exists() else None)
 
     @staticmethod
     def _read_kaggle_credentials() -> Optional[Tuple[str, str]]:
@@ -83,11 +85,36 @@ class KaggleRunner:
             meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
         if self.kaggle_bin:
+            # Ensure referenced private inputs dataset exists if inputs/ folder has keyframes
+            inputs_dir = package_dir / "inputs"
+            ds_sources = list(meta.get("dataset_sources") or [])
+            if inputs_dir.exists() and any(inputs_dir.glob("*.png")) and ds_sources:
+                ds_id = ds_sources[0]
+                ds_meta = inputs_dir / "dataset-metadata.json"
+                ds_slug = ds_id.split("/", 1)[1] if "/" in ds_id else ds_id
+                ds_meta.write_text(
+                    json.dumps(
+                        {"title": ds_slug, "id": f"{username}/{ds_slug}", "licenses": [{"name": "CC0-1.0"}]},
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
+                # Try create private dataset first; if already exists, create a new version cleanly
+                cr = subprocess.run(
+                    [self.kaggle_bin, "datasets", "create", "-p", str(inputs_dir)],
+                    capture_output=True, text=True, timeout=120,
+                )
+                if cr.returncode != 0:
+                    subprocess.run(
+                        [self.kaggle_bin, "datasets", "version", "-p", str(inputs_dir), "-m", "Update keyframes"],
+                        capture_output=True, text=True, timeout=120,
+                    )
+
             proc = subprocess.run(
-                [self.kaggle_bin, "kernels", "push", "-p", str(package_dir)],
+                [self.kaggle_bin, "kernels", "push", "-p", str(package_dir), "--accelerator", "NvidiaTeslaT4"],
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=90,
             )
             if proc.returncode != 0:
                 return {

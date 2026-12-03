@@ -84,12 +84,19 @@ class FreeNeuralWorkflowTests(unittest.TestCase):
             self.assertIn("nexus_colab_t4_480p_story.ipynb", names)
             self.assertIn("kernel-metadata.json", names)
 
+            import ast
             kaggle_nb = json.loads(zf.read("nexus_kaggle_t4_480p_story.ipynb").decode("utf-8"))
             self.assertEqual(kaggle_nb["nbformat"], 4)
+            for cell in kaggle_nb["cells"]:
+                if cell.get("cell_type") == "code":
+                    py_lines = [ln for ln in "".join(cell["source"]).splitlines() if not ln.strip().startswith("!")]
+                    ast.parse("\n".join(py_lines))
             code_src = "\n".join(
                 "".join(c["source"]) for c in kaggle_nb["cells"] if c.get("cell_type") == "code"
             ).lower()
             self.assertIn("wan2.2-ti2v-5b", code_src)
+            self.assertIn("umt5encodermodel", code_src)
+            self.assertIn("uint8", code_src)
             self.assertNotIn("ngrok", code_src)
             self.assertNotIn("pinggy", code_src)
             self.assertNotIn("cloudflared", code_src)

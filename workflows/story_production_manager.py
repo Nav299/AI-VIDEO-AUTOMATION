@@ -219,13 +219,15 @@ class StoryProductionManager:
         inputs_dir.mkdir(parents=True, exist_ok=True)
         w, h = (480, 832) if proj.aspect_ratio == "9:16" else (832, 480)
         sorted_scenes = sorted(proj.scenes, key=lambda x: x.scene_index)
+        import base64  # noqa: F401
         copied_inputs: List[Path] = []
         shots = []
         for s in sorted_scenes:
             has_ref = bool(s.ref_image_path and Path(s.ref_image_path).exists())
             if has_ref and s.status != "CLIP_READY":
+                raw_ref = Path(s.ref_image_path).read_bytes()
                 dst = inputs_dir / f"ref_scene_{s.scene_index:02d}.png"
-                dst.write_bytes(Path(s.ref_image_path).read_bytes())
+                dst.write_bytes(raw_ref)
                 copied_inputs.append(dst)
             shots.append({
                 "scene_number": s.scene_index,
@@ -240,6 +242,7 @@ class StoryProductionManager:
                 "narration_text": s.narration_text,
             })
 
+        ds_id = f"{kaggle_username}/nexus-refs-{proj.id[:8].lower()}"
         bundle = {
             "project_id": proj.id,
             "title": proj.title,
@@ -253,10 +256,10 @@ class StoryProductionManager:
         kaggle_path = pdir / "nexus_kaggle_t4_480p_story.ipynb"
         colab_path = pdir / "nexus_colab_t4_480p_story.ipynb"
         meta_path = pdir / "kernel-metadata.json"
-        slug = f"nexus-story-480p-{proj.id[:8].lower()}"
+        slug = f"nexus-batch-{proj.id[:8].lower()}-v2"
         kernel_meta = {
             "id": f"{kaggle_username}/{slug}",
-            "title": f"NEXUS Batch 480p Story ({proj.id[:8]})",
+            "title": slug,
             "code_file": "nexus_kaggle_t4_480p_story.ipynb",
             "language": "python",
             "kernel_type": "notebook",
@@ -264,7 +267,7 @@ class StoryProductionManager:
             "enable_gpu": "true",
             "enable_tpu": "false",
             "enable_internet": "true",
-            "dataset_sources": [],
+            "dataset_sources": [ds_id] if copied_inputs else [],
             "competition_sources": [],
             "kernel_sources": [],
             "model_sources": [],

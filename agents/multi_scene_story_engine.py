@@ -271,7 +271,14 @@ def detect_free_llm_backend() -> Dict[str, Any]:
         if r.status_code == 200:
             models = [m.get("name") for m in r.json().get("models", []) if m.get("name")]
             if models:
-                return {"available": True, "provider": "ollama_local", "model": models[0], "blocker": None}
+                # Prefer lightweight fast models that complete cleanly on CPU RAM without 120s timeouts
+                preferred_order = ["phi:latest", "qwen2.5:3b", "llama3.2:3b", "mistral:latest"]
+                chosen = next((p for p in preferred_order if p in models), None)
+                if not chosen:
+                    # Skip >20GB parameter models like 30b when lighter ones exist
+                    small = [m for m in models if not any(b in m for b in ("30b", "32b", "70b"))]
+                    chosen = small[0] if small else models[0]
+                return {"available": True, "provider": "ollama_local", "model": chosen, "blocker": None}
             return {
                 "available": False,
                 "provider": "deterministic_template_composer",
@@ -283,13 +290,18 @@ def detect_free_llm_backend() -> Dict[str, Any]:
     else:
         ollama_err = "Ollama unreachable"
 
-    hf_tok = (os.getenv("HF_TOKEN") or "").strip()
-    if not hf_tok:
-        tok_file = Path.home() / ".cache" / "huggingface" / "token"
-        if tok_file.exists():
-            hf_tok = tok_file.read_text(encoding="utf-8").strip()
+    from workflows.free_execution import FreeExecutionManager
+    hf_tok = FreeExecutionManager._resolve_hf_token()
     if hf_tok:
-        return {"available": True, "provider": "huggingface_inference_free", "model": "Qwen/Qwen2.5-7B-Instruct", "blocker": None}
+        return {
+            "available": False,
+            "provider": "deterministic_template_composer",
+            "model": None,
+            "blocker": (
+                f"Ollama offline ({ollama_err[:60]}); free HF_TOKEN lacks pre-paid Inference Router credits (HTTP 402). "
+                "Start local Ollama (`ollama serve`) for live free LLM story generation."
+            ),
+        }
 
     return {
         "available": False,
@@ -312,15 +324,42 @@ def _try_live_llm_story_outline(
     if not backend_info.get("available"):
         return None
     sys_msg = (
-        "You are a children's cinema screenplay writer. Return strict JSON with keys: "
-        "`title`, `premise`, `environment`, `lighting`, `characters` (list of {id,name,species,appearance,clothing,proportions}), "
-        "and `beats` (list of exact scene_count dicts with keys {title,emotion,action,camera,scene_desc,motion,narration} "
-        "where `narration` is <= 11 words)."
+        f"Write a gentle original {scene_count}-beat children story JSON. "
+        f"Keep every string concise (narration <= 10 words per beat)."
     )
     user_msg = (
-        f"Style: {visual_style}. Scene count: {scene_count}. "
-        f"Story premise: {user_prompt or 'Create a heartwarming original child-safe animal friendship story.'}"
+        f"Style={visual_style}. Create an original heartwarming child-safe story with {scene_count} beats. "
+        f"Seed idea: {user_prompt or 'Two woodland animals help each other.'}"
     )
+    story_schema = {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "premise": {"type": "string"},
+            "environment": {"type": "string"},
+            "hero_name": {"type": "string"},
+            "hero_desc": {"type": "string"},
+            "companion_name": {"type": "string"},
+            "companion_desc": {"type": "string"},
+            "beats": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": scene_count,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "emotion": {"type": "string"},
+                        "scene_desc": {"type": "string"},
+                        "motion": {"type": "string"},
+                        "narration": {"type": "string"},
+                    },
+                    "required": ["title", "emotion", "scene_desc", "motion", "narration"],
+                },
+            },
+        },
+        "required": ["title", "premise", "environment", "hero_name", "hero_desc", "companion_name", "companion_desc", "beats"],
+    }
     try:
         if backend_info["provider"] == "ollama_local":
             resp = httpx.post(
@@ -328,15 +367,57 @@ def _try_live_llm_story_outline(
                 json={
                     "model": backend_info["model"],
                     "stream": False,
-                    "format": "json",
+                    "format": story_schema,
+                    "options": {"num_predict": 1400, "temperature": 0.35},
                     "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}],
                 },
-                timeout=45.0,
+                timeout=150.0,
             )
             resp.raise_for_status()
             parsed = json.loads(resp.json()["message"]["content"])
-            if isinstance(parsed, dict) and isinstance(parsed.get("beats"), list) and len(parsed["beats"]) >= 3:
-                return parsed
+            raw_beats = parsed.get("beats") or parsed.get("scenes") or []
+            if isinstance(parsed, dict) and isinstance(raw_beats, list) and len(raw_beats) >= 3:
+                env_val = parsed.get("environment")
+                if isinstance(env_val, dict):
+                    parsed["environment"] = ", ".join(f"{k}: {v}" for k, v in env_val.items() if v)
+                chars = parsed.get("characters")
+                if not isinstance(chars, list) or not chars:
+                    chars = [
+                        {
+                            "id": "hero_llm",
+                            "name": str(parsed.get("hero_name") or "Bramble"),
+                            "species": "story protagonist",
+                            "appearance": str(parsed.get("hero_desc") or "expressive realistic young animal with warm eyes"),
+                            "clothing": "simple woven linen shirt" if visual_style == "anthropomorphic_animals" else "natural fur coat",
+                            "proportions": "small gentle protagonist",
+                        },
+                        {
+                            "id": "companion_llm",
+                            "name": str(parsed.get("companion_name") or "Sunny"),
+                            "species": "companion animal",
+                            "appearance": str(parsed.get("companion_desc") or "soft furry woodland companion"),
+                            "clothing": "natural fur",
+                            "proportions": "compact young companion",
+                        },
+                    ]
+                norm_beats = []
+                for idx, b in enumerate(raw_beats[:scene_count]):
+                    if not isinstance(b, dict):
+                        continue
+                    norm_beats.append({
+                        "title": str(b.get("title") or f"Scene {idx + 1}"),
+                        "emotion": str(b.get("emotion") or "warm"),
+                        "action": str(b.get("action") or "moving_gently"),
+                        "camera": str(b.get("camera") or "smooth cinematic push-in"),
+                        "scene_desc": str(b.get("scene_desc") or b.get("description") or parsed.get("premise") or ""),
+                        "motion": str(b.get("motion") or "gentle natural character movement and expressive blinking"),
+                        "narration": str(b.get("narration") or b.get("scene_desc") or "Kindness makes every friend feel safe."),
+                    })
+                if len(norm_beats) >= 3:
+                    parsed["characters"] = chars
+                    parsed["beats"] = norm_beats
+                    parsed["lighting"] = str(parsed.get("lighting") or "warm golden-hour forest light")
+                    return parsed
     except Exception:
         return None
     return None
@@ -353,10 +434,14 @@ def pick_autonomous_seed(existing_titles: Set[str], preferred_style: Optional[st
     return random.choice(pool)
 
 
-def _trim_narration_to_fit(text: str, max_words: int = 12) -> str:
-    words = text.strip().split()
+def _trim_narration_to_fit(text: str, max_words: int = 13) -> str:
+    clean = text.strip()
+    first_sent = re.split(r"(?<=[.!?])\s+", clean)[0].strip()
+    if 3 <= len(first_sent.split()) <= max_words:
+        return first_sent
+    words = clean.split()
     if len(words) <= max_words:
-        return text.strip()
+        return clean
     trimmed = " ".join(words[:max_words]).rstrip(",;:")
     if not trimmed.endswith((".", "!", "?")):
         trimmed += "."
@@ -379,6 +464,8 @@ def build_multi_scene_screenplay(
     style_key = visual_style if visual_style in STYLE_DIRECTIVES else "anthropomorphic_animals"
     style_tag = STYLE_DIRECTIVES[style_key]
     framing_tag = "vertical 9:16 composition" if aspect_ratio == "9:16" else "cinematic 16:9 widescreen"
+    if user_prompt:
+        check_story_safety(user_prompt)
 
     llm_info = detect_free_llm_backend()
     live_outline = _try_live_llm_story_outline(llm_info, style_key, count, user_prompt)

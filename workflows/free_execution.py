@@ -7,11 +7,17 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
+
+if sys.platform == "win32":
+    import winreg
+else:
+    winreg = None  # type: ignore[assignment]
 
 import httpx
 from PIL import Image
@@ -156,17 +162,32 @@ class FreeExecutionManager:
         self._save_ledger(ledger)
         return self.get_quota_and_provider_status()
 
+    @staticmethod
+    def _resolve_hf_token() -> str:
+        tok = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN") or "").strip()
+        if not tok and winreg is not None:
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+                    val, _ = winreg.QueryValueEx(key, "HF_TOKEN")
+                    tok = str(val).strip()
+            except OSError:
+                pass
+        if not tok:
+            tok_path = Path.home() / ".cache" / "huggingface" / "token"
+            if tok_path.exists():
+                tok = tok_path.read_text(encoding="utf-8").strip()
+        return tok
+
     def _detect_credentials(self) -> Dict[str, Any]:
         home = Path.home()
         kaggle_json = home / ".kaggle" / "kaggle.json"
-        kaggle_cli = shutil.which("kaggle")
-        hf_token_file = home / ".cache" / "huggingface" / "token"
-        hf_env = bool(os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN"))
+        venv_kaggle = Path(sys.executable).parent / ("kaggle.exe" if sys.platform == "win32" else "kaggle")
+        kaggle_cli = shutil.which("kaggle") or (str(venv_kaggle) if venv_kaggle.exists() else None)
         return {
             "kaggle_cli_installed": kaggle_cli is not None,
             "kaggle_json_configured": kaggle_json.exists(),
             "kaggle_ready_for_cli_push": bool(kaggle_cli and kaggle_json.exists()),
-            "hf_token_configured": hf_env or hf_token_file.exists(),
+            "hf_token_configured": bool(self._resolve_hf_token()),
             "colab_ready_via_browser": True,
         }
 
@@ -333,11 +354,7 @@ class FreeExecutionManager:
     # ---------------- Hugging Face ZeroGPU Execution ---------------- #
 
     def _hf_headers(self) -> Dict[str, str]:
-        token = os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN")
-        if not token:
-            tok_path = Path.home() / ".cache" / "huggingface" / "token"
-            if tok_path.exists():
-                token = tok_path.read_text(encoding="utf-8").strip()
+        token = self._resolve_hf_token()
         if token:
             return {"Authorization": f"Bearer {token}"}
         return {}

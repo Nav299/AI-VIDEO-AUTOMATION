@@ -331,14 +331,42 @@ def download_episode_pilot_artifact(episode_id: str, artifact: str, request: Req
         pilot_dir = Path(ep.pilot_video_path).parent if ep.pilot_video_path else None
         mapping = {
             "video": ep.pilot_video_path,
-            "horizontal_video": str(pilot_dir / "pilot_companion_1920x1080.mp4") if pilot_dir else None,
+            "horizontal_video": str(
+                next(
+                    (
+                        p
+                        for p in (
+                            pilot_dir / "pilot_companion_1920x1080.mp4",
+                            pilot_dir / "the_future_of_education_starts_here_1920x1080.mp4",
+                        )
+                        if p.exists()
+                    ),
+                    pilot_dir / "pilot_companion_1920x1080.mp4",
+                )
+            )
+            if pilot_dir
+            else None,
             "thumbnail_a": thumbs[0] if len(thumbs) > 0 else None,
             "thumbnail_b": thumbs[1] if len(thumbs) > 1 else None,
             "thumbnail_c": thumbs[2] if len(thumbs) > 2 else None,
             "thumbnail_comparison": str(pilot_dir / "thumbnails" / "thumbnail_comparison.png") if pilot_dir else None,
             "audio": str(pilot_dir / "mixed_master.wav") if pilot_dir else None,
             "captions_srt": str(pilot_dir / "captions_speaker.srt") if pilot_dir else None,
-            "contact_sheet": str(pilot_dir / "pilot_contact_sheet.png") if pilot_dir else None,
+            "contact_sheet": str(
+                next(
+                    (
+                        p
+                        for p in (
+                            pilot_dir / "pilot_contact_sheet.png",
+                            pilot_dir / "flagship_contact_sheet.png",
+                        )
+                        if p.exists()
+                    ),
+                    pilot_dir / "pilot_contact_sheet.png",
+                )
+            )
+            if pilot_dir
+            else None,
         }
         target = mapping.get(artifact)
         if not target or not Path(target).exists():

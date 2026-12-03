@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -186,8 +186,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     @app.get("/api/security/session-token")
     def studio_session_token(
         request: Request,
+        response: Response,
         _: None = Depends(validate_trusted_local_origin),
     ) -> Dict[str, str]:
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
         return {"admin_token": get_or_create_studio_admin_token(settings)}
 
     @app.get("/api/styles")

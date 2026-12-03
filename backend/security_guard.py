@@ -43,11 +43,39 @@ def get_or_create_studio_admin_token(settings: Settings) -> str:
     return val
 
 
+def _extract_host_without_port(host_header: str) -> str:
+    raw = host_header.strip().lower()
+    if raw.startswith("["):
+        end_idx = raw.find("]")
+        return raw[: end_idx + 1] if end_idx != -1 else raw
+    return raw.split(":", 1)[0]
+
+
 def validate_trusted_local_origin(request: Request) -> None:
-    """Reject non-loopback IPs and cross-origin browser requests (CSRF protection)."""
+    """Reject non-loopback IPs, DNS-rebinding Host headers, forwarded proxies & cross-origin CSRF."""
     client_host = (request.client.host if request.client else "127.0.0.1") or ""
     if client_host not in ALLOWED_LOOPBACK_IPS:
         raise HTTPException(status_code=403, detail="Blocked non-loopback client host.")
+
+    # Block reverse-proxy forwarding headers on local admin endpoints
+    for fwd_hdr in ("x-forwarded-for", "x-forwarded-host", "forwarded"):
+        if request.headers.get(fwd_hdr, "").strip():
+            raise HTTPException(status_code=403, detail=f"Blocked forwarded proxy request header '{fwd_hdr}'.")
+
+    # Block DNS rebinding via Host header inspection
+    host_hdr = request.headers.get("host", "").strip()
+    if host_hdr:
+        host_only = _extract_host_without_port(host_hdr)
+        if host_only not in {"127.0.0.1", "localhost", "::1", "[::1]", "testserver"}:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Blocked potential DNS rebinding Host '{host_only}'.",
+            )
+
+    # Block cross-site browser requests via Sec-Fetch-Site when present
+    sec_fetch = request.headers.get("sec-fetch-site", "").strip().lower()
+    if sec_fetch == "cross-site":
+        raise HTTPException(status_code=403, detail="Blocked cross-site browser request.")
 
     for hdr in ("origin", "referer"):
         raw = request.headers.get(hdr, "").strip()

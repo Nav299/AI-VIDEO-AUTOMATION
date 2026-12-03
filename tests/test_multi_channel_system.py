@@ -756,6 +756,43 @@ class MultiChannelSystemTests(unittest.TestCase):
             self.client.get("/api/security/session-token", headers={"Origin": "https://evil.example.com"}).status_code,
             403,
         )
+        # DNS rebinding, forwarded proxy headers & cross-site requests MUST be blocked (403)
+        self.assertEqual(
+            self.client.get("/api/security/session-token", headers={"Host": "evil.attacker.com:8000"}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get("/api/security/session-token", headers={"X-Forwarded-For": "203.0.113.5"}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get("/api/security/session-token", headers={"Sec-Fetch-Site": "cross-site"}).status_code,
+            403,
+        )
+
+        # Test upload cannot specify non-private visibility or bypass DB approval / identity check
+        eps = self.client.get(f"/api/channels/{ks['id']}/series").json()["episodes"]
+        ep1_id = eps[0]["id"]
+        dummy_mp4 = self.storage_dir / "ep_unapp.mp4"
+        dummy_mp4.write_bytes(b"mp4bytes")
+        bad_vis = self.client.post(
+            f"/api/channels/{ks['id']}/publish",
+            headers=self.admin_headers,
+            json={
+                "target_channel_slug": "knowledgestream_ai",
+                "episode_id": ep1_id,
+                "title": "Bypass Test",
+                "content_hash": "hash999",
+                "video_path": str(dummy_mp4),
+                "privacy_status": "unlisted",
+                "execute_live_private_test": True,
+                "licensing_cleared": True,
+                "human_approved": True,
+            },
+        ).json()
+        self.assertEqual(bad_vis["status"], "BLOCKED")
+        self.assertIn("PRIVATE_VISIBILITY_REQUIRED", bad_vis["blocker_reason"])
+        self.assertIn("APPROVAL_BYPASS_BLOCKED", bad_vis["blocker_reason"])
 
         # 2. Verify Windows DPAPI protection + single-use replay rejection
         st = self.client.post(

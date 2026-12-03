@@ -213,6 +213,10 @@ class MultiChannelYouTubeService:
             blockers.append(f"Channel '{channel.slug}' emergency stop is ACTIVE.")
         if privacy_status == "public" and not self.settings.auto_publish_enabled:
             blockers.append("PUBLIC_PUBLISHING_DISABLED: global NEXUS_AUTO_PUBLISH_ENABLED kill switch is False (private/dry-run only).")
+        if execute_live_private_test and privacy_status != "private":
+            blockers.append(
+                f"PRIVATE_VISIBILITY_REQUIRED: Test uploads must explicitly specify privacy_status='private' (got '{privacy_status}')."
+            )
         if not human_approved:
             blockers.append("Human approval required before upload.")
         if not licensing_cleared:
@@ -222,6 +226,10 @@ class MultiChannelYouTubeService:
         if episode_id:
             ep_row = db.get(SeriesEpisode, episode_id)
             if ep_row is not None:
+                if ep_row.approval_status != "approved":
+                    blockers.append(
+                        f"APPROVAL_BYPASS_BLOCKED: Episode in database is '{ep_row.approval_status}', must be 'approved' before upload."
+                    )
                 qr = json.loads(ep_row.quality_report_json or "{}")
                 if qr and qr.get("public_publish_cleared") is False and privacy_status == "public":
                     blockers.append(
@@ -255,39 +263,49 @@ class MultiChannelYouTubeService:
         external_id: Optional[str] = None
 
         if not blockers and execute_live_private_test:
-            # Official YouTube Data API v3 upload forced strictly to privacyStatus='private' unless kill-switch explicitly lifted
-            assert loaded is not None
-            from google.oauth2.credentials import Credentials
-            from googleapiclient.discovery import build
-            from googleapiclient.http import MediaFileUpload
+            # Verify live OAuth channel identity strictly BEFORE upload (zero wrong-channel risk)
+            ident = self.verify_channel_identity(channel)
+            if not ident.get("identity_verified"):
+                blockers.append(
+                    f"CHANNEL_IDENTITY_UNVERIFIED: {ident.get('status')} ({ident.get('error') or ident.get('expected_channel_ref')})"
+                )
+                status = "BLOCKED"
+            else:
+                # Enforce privacyStatus='private' strictly for test uploads
+                assert loaded is not None
+                from google.oauth2.credentials import Credentials
+                from googleapiclient.discovery import build
+                from googleapiclient.http import MediaFileUpload
 
-            creds = Credentials(
-                token=loaded.get("access_token"),
-                refresh_token=loaded["refresh_token"],
-                token_uri="https://oauth2.googleapis.com/token",
-                client_id=loaded["client_id"],
-                client_secret=loaded["client_secret"],
-                scopes=["https://www.googleapis.com/auth/youtube.upload"],
-            )
-            youtube = build("youtube", "v3", credentials=creds)
-            body = {
-                "snippet": {
-                    "title": title[:98],
-                    "description": full_description[:4800],
-                    "tags": json.loads(channel.metadata_defaults_json or "{}").get("tags", []),
-                    "categoryId": json.loads(channel.metadata_defaults_json or "{}").get("category_id", "22"),
-                },
-                "status": {
-                    "privacyStatus": "private" if not self.settings.auto_publish_enabled else privacy_status,
-                    "selfDeclaredMadeForKids": channel.made_for_kids_default,
-                    "containsSyntheticMedia": True,
-                },
-            }
-            media = MediaFileUpload(str(video_path), chunksize=-1, resumable=True)
-            res = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
-            external_id = str(res["id"])
-            status = "UPLOADED_PRIVATE"
-            audit.append(f"[{_now_iso()}] Uploaded privately via YouTube Data API v3: video_id={external_id}")
+                creds = Credentials(
+                    token=loaded.get("access_token"),
+                    refresh_token=loaded["refresh_token"],
+                    token_uri="https://oauth2.googleapis.com/token",
+                    client_id=loaded["client_id"],
+                    client_secret=loaded["client_secret"],
+                    scopes=["https://www.googleapis.com/auth/youtube.upload"],
+                )
+                youtube = build("youtube", "v3", credentials=creds)
+                body = {
+                    "snippet": {
+                        "title": title[:98],
+                        "description": full_description[:4800],
+                        "tags": json.loads(channel.metadata_defaults_json or "{}").get("tags", []),
+                        "categoryId": json.loads(channel.metadata_defaults_json or "{}").get("category_id", "22"),
+                    },
+                    "status": {
+                        "privacyStatus": "private",
+                        "selfDeclaredMadeForKids": channel.made_for_kids_default,
+                        "containsSyntheticMedia": True,
+                    },
+                }
+                media = MediaFileUpload(str(video_path), chunksize=-1, resumable=True)
+                res = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
+                external_id = str(res["id"])
+                status = "UPLOADED_PRIVATE"
+                audit.append(
+                    f"[{_now_iso()}] Verified channel {ident.get('actual_channel_id')} & uploaded privately: video_id={external_id}"
+                )
         elif not blockers:
             audit.append(f"[{_now_iso()}] Dry-run validated cleanly (privacyStatus=private, kill-switch respected).")
 

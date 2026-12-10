@@ -130,6 +130,7 @@ class YouTubeOAuthWizard:
     """Manages isolated per-channel OAuth client config, DPAPI token protection, PKCE loopback flow & replay lock."""
 
     _SECRET_KEYS = ("client_secret", "refresh_token", "access_token")
+    _PERSONAL_BLOCK_TOKENS = ("naveen roman", "naveenrom")
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -174,14 +175,77 @@ class YouTubeOAuthWizard:
         return {}
 
     @staticmethod
-    def parse_client_secret_json(raw_json: str) -> tuple[str, str]:
+    def validate_desktop_client_json(
+        raw_json: str,
+        expected_project_id: Optional[str] = "nexus-ai-studio-516618",
+    ) -> Dict[str, Any]:
+        """Validate Google Desktop OAuth JSON structure and project ID without exposing secrets."""
         data = json.loads(raw_json)
-        block = data.get("installed") or data.get("web") or data
+        if "installed" in data and isinstance(data["installed"], dict):
+            client_type = "installed"
+            block = data["installed"]
+        elif "web" in data and isinstance(data["web"], dict):
+            client_type = "web"
+            block = data["web"]
+        else:
+            client_type = "unknown"
+            block = data if isinstance(data, dict) else {}
+
         cid = str(block.get("client_id") or "").strip()
         csec = str(block.get("client_secret") or "").strip()
+        proj_id = str(block.get("project_id") or "").strip()
+        redirect_uris = list(block.get("redirect_uris") or [])
         if not cid or not csec:
             raise ValueError("Invalid Google OAuth client_secret.json: missing client_id or client_secret.")
-        return cid, csec
+        if expected_project_id and proj_id and proj_id != expected_project_id:
+            raise ValueError(
+                f"OAUTH_PROJECT_MISMATCH: expected Google Cloud project '{expected_project_id}', got '{proj_id}'."
+            )
+        return {
+            "client_type": client_type,
+            "project_id": proj_id or expected_project_id,
+            "redirect_uris": redirect_uris,
+            "client_id": cid,
+            "client_secret": csec,
+        }
+
+    @staticmethod
+    def parse_client_secret_json(raw_json: str) -> tuple[str, str]:
+        info = YouTubeOAuthWizard.validate_desktop_client_json(raw_json, expected_project_id=None)
+        return info["client_id"], info["client_secret"]
+
+    def import_desktop_client_to_channels(
+        self,
+        channels: list[ChannelProfile],
+        client_json_path: Path,
+        expected_project_id: str = "nexus-ai-studio-516618",
+    ) -> Dict[str, Any]:
+        """Import and validate Desktop OAuth client into each isolated DPAPI channel vault without printing secrets."""
+        raw_json = client_json_path.read_text(encoding="utf-8")
+        meta = self.validate_desktop_client_json(raw_json, expected_project_id=expected_project_id)
+        if meta["client_type"] != "installed":
+            raise ValueError(f"Expected Desktop ('installed') OAuth client JSON, got '{meta['client_type']}'.")
+
+        updated_channels: list[str] = []
+        for ch in channels:
+            vault = self._read_vault(ch.slug)
+            vault["client_id"] = meta["client_id"]
+            vault["client_secret"] = meta["client_secret"]
+            vault["oauth_project_id"] = meta["project_id"]
+            vault["oauth_client_type"] = meta["client_type"]
+            vault["oauth_client_file_name"] = client_json_path.name
+            self._write_vault(ch.slug, vault)
+            updated_channels.append(ch.slug)
+
+        return {
+            "validated": True,
+            "project_id": meta["project_id"],
+            "client_type": meta["client_type"],
+            "redirect_uris": meta["redirect_uris"],
+            "file_name": client_json_path.name,
+            "channels_configured": updated_channels,
+            "protection_mode": "windows_dpapi_current_user" if sys.platform == "win32" else "chmod_0600_posix",
+        }
 
     def load_channel_credentials(self, channel: ChannelProfile) -> Optional[Dict[str, Any]]:
         """Return isolated credential dict strictly for target channel (vault first, then {PREFIX}_* env vars)."""
@@ -210,6 +274,69 @@ class YouTubeOAuthWizard:
             }
         return None
 
+    @staticmethod
+    def lookup_channel_identity(yt: Any, expected_handle: str = "") -> Dict[str, Any]:
+        """Resolve YouTube channel ID, title, handle, and audience status safely across mine/id/forHandle."""
+        resp = yt.channels().list(part="snippet,contentDetails,status", mine=True).execute()
+        items = resp.get("items") or []
+        if not items:
+            return {"actual_channel_id": "", "actual_channel_title": "", "actual_channel_handle": "", "status": {}}
+        first = items[0]
+        actual_id = str(first.get("id") or "").strip()
+        snippet = first.get("snippet") or {}
+        actual_title = str(snippet.get("title") or "").strip()
+        actual_handle = str(snippet.get("customUrl") or "").strip()
+        status_obj = first.get("status") or {}
+
+        # Google OAuth mine=true occasionally omits customUrl on newly created channels; query by id / forHandle
+        if actual_id and not actual_handle:
+            try:
+                id_resp = yt.channels().list(part="snippet,status", id=actual_id).execute()
+                id_items = id_resp.get("items") or []
+                if id_items:
+                    id_snip = id_items[0].get("snippet") or {}
+                    actual_handle = str(id_snip.get("customUrl") or "").strip() or actual_handle
+                    actual_title = str(id_snip.get("title") or "").strip() or actual_title
+                    status_obj = id_items[0].get("status") or status_obj
+            except Exception:
+                pass
+        if actual_id and not actual_handle and expected_handle:
+            try:
+                hdl_resp = yt.channels().list(part="id,snippet,status", forHandle=expected_handle).execute()
+                hdl_items = hdl_resp.get("items") or []
+                if hdl_items and str(hdl_items[0].get("id") or "").strip() == actual_id:
+                    hdl_snip = hdl_items[0].get("snippet") or {}
+                    actual_handle = str(hdl_snip.get("customUrl") or "").strip() or actual_handle
+            except Exception:
+                pass
+        return {
+            "actual_channel_id": actual_id,
+            "actual_channel_title": actual_title,
+            "actual_channel_handle": actual_handle,
+            "status": status_obj,
+        }
+
+    def ensure_valid_access_token(self, channel: ChannelProfile) -> Optional[Dict[str, Any]]:
+        """Return credentials for channel, proactively refreshing via DPAPI vault if expired or <5m remaining."""
+        creds = self.load_channel_credentials(channel)
+        if not creds:
+            return None
+        expires_raw = str(creds.get("expires_at") or "").strip()
+        needs_refresh = not bool(creds.get("access_token"))
+        if expires_raw and not needs_refresh:
+            try:
+                exp_dt = datetime.fromisoformat(expires_raw.replace("Z", "+00:00"))
+                if exp_dt.tzinfo is None:
+                    exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                needs_refresh = exp_dt <= (_utc_now() + timedelta(minutes=5))
+            except Exception:
+                needs_refresh = True
+        if needs_refresh:
+            ref = self.refresh_channel_token(channel)
+            if ref.get("refreshed"):
+                return self.load_channel_credentials(channel)
+        return creds
+
     def connection_status(self, channel: ChannelProfile) -> Dict[str, Any]:
         vault = self._read_vault(channel.slug)
         creds = self.load_channel_credentials(channel)
@@ -219,6 +346,11 @@ class YouTubeOAuthWizard:
             or (os.getenv(f"{prefix}_CLIENT_ID", "").strip() and os.getenv(f"{prefix}_CLIENT_SECRET", "").strip())
             or (os.getenv("YOUTUBE_OAUTH_CLIENT_ID", "").strip() and os.getenv("YOUTUBE_OAUTH_CLIENT_SECRET", "").strip())
         )
+        meta_defaults = {}
+        try:
+            meta_defaults = json.loads(channel.metadata_defaults_json or "{}")
+        except Exception:
+            meta_defaults = {}
         return {
             "channel_id": channel.id,
             "channel_slug": channel.slug,
@@ -228,10 +360,16 @@ class YouTubeOAuthWizard:
             "oauth_configured": creds is not None,
             "credential_source": creds["source"] if creds else "none",
             "expected_channel_ref": channel.youtube_channel_ref,
+            "expected_youtube_handle": meta_defaults.get("youtube_handle"),
             "verified_channel_id": vault.get("verified_channel_id"),
             "verified_channel_title": vault.get("verified_channel_title"),
+            "verified_channel_handle": vault.get("verified_channel_handle"),
+            "oauth_project_id": vault.get("oauth_project_id"),
+            "oauth_client_type": vault.get("oauth_client_type"),
+            "connected_at": vault.get("connected_at"),
             "expires_at": vault.get("expires_at"),
             "reauth_required": bool(vault.get("reauth_required", False)),
+            "testing_mode_expired": bool(vault.get("testing_mode_expired", False)),
             "last_error": vault.get("last_error"),
             "scopes": vault.get("scopes") or (YOUTUBE_OAUTH_SCOPES if creds else []),
             "protection_mode": vault.get("protection_mode") or ("windows_dpapi_current_user" if sys.platform == "win32" else "chmod_0600_posix"),
@@ -296,7 +434,7 @@ class YouTubeOAuthWizard:
             "response_type": "code",
             "scope": " ".join(YOUTUBE_OAUTH_SCOPES),
             "access_type": "offline",
-            "prompt": "consent",
+            "prompt": "select_account consent",
             "include_granted_scopes": "true",
             "state": state,
             "code_challenge": challenge,
@@ -363,6 +501,13 @@ class YouTubeOAuthWizard:
         if not access_token or not refresh_token:
             raise ValueError("Google OAuth token exchange did not return access/refresh tokens (ensure prompt=consent).")
 
+        meta_defaults: Dict[str, Any] = {}
+        try:
+            meta_defaults = json.loads(ch.metadata_defaults_json or "{}")
+        except Exception:
+            meta_defaults = {}
+        expected_handle = str(meta_defaults.get("youtube_handle") or "").strip()
+
         # Verify Google account owns expected YouTube channel before saving refresh token
         if channel_lookup_fn is not None:
             yt_info = channel_lookup_fn(access_token, cid, csec, refresh_token)
@@ -379,23 +524,74 @@ class YouTubeOAuthWizard:
                 scopes=YOUTUBE_OAUTH_SCOPES,
             )
             yt = build("youtube", "v3", credentials=creds)
-            resp = yt.channels().list(part="snippet,contentDetails", mine=True).execute()
-            items = resp.get("items") or []
-            if not items:
+            yt_info = self.lookup_channel_identity(yt, expected_handle=expected_handle)
+            if not yt_info.get("actual_channel_id"):
                 raise ValueError("Authorized Google account has no active YouTube channel.")
-            yt_info = {
-                "actual_channel_id": str(items[0].get("id") or ""),
-                "actual_channel_title": str((items[0].get("snippet") or {}).get("title") or ""),
-            }
 
         actual_id = str(yt_info.get("actual_channel_id") or "").strip()
         actual_title = str(yt_info.get("actual_channel_title") or "").strip()
+        actual_handle = str(yt_info.get("actual_channel_handle") or "").strip()
+
+        if self.is_blocked_personal_channel(actual_title, actual_handle):
+            err_msg = (
+                f"PERSONAL_CHANNEL_BLOCKED: Refusing to bind personal YouTube channel '{actual_title}' "
+                f"({actual_handle or 'no-handle'}, {actual_id}). Select the dedicated Brand Channel for '{ch.name}'."
+            )
+            vault["last_error"] = err_msg
+            self._write_vault(ch.slug, vault)
+            raise ValueError(err_msg)
+
+        if expected_handle and actual_handle and actual_handle.lower() != expected_handle.lower():
+            err_msg = (
+                f"CHANNEL_HANDLE_MISMATCH: Expected '{expected_handle}' for '{ch.name}', "
+                f"got '{actual_handle}' ({actual_title}, {actual_id}). Select the matching Brand Channel and retry."
+            )
+            vault["last_error"] = err_msg
+            self._write_vault(ch.slug, vault)
+            raise ValueError(err_msg)
+
+        # Prevent duplicate or cross-channel identity bindings across all 5 studio profiles
+        other_channels = db.query(ChannelProfile).filter(ChannelProfile.id != ch.id).all()
+        for other in other_channels:
+            other_ref = (other.youtube_channel_ref or "").strip()
+            other_vault_id = str(self._read_vault(other.slug).get("verified_channel_id") or "").strip()
+            if actual_id and actual_id in {other_ref, other_vault_id}:
+                err_msg = (
+                    f"DUPLICATE_CHANNEL_BINDING_BLOCKED: YouTube channel '{actual_title}' ({actual_id}) "
+                    f"is already connected to '{other.name}' ({other.slug}). Select the dedicated channel for '{ch.name}'."
+                )
+                vault["last_error"] = err_msg
+                self._write_vault(ch.slug, vault)
+                raise ValueError(err_msg)
+            if (
+                actual_title
+                and other.name.strip().lower() == actual_title.strip().lower()
+                and ch.name.strip().lower() != actual_title.strip().lower()
+            ):
+                err_msg = (
+                    f"CROSS_CHANNEL_IDENTITY_MISMATCH: Selected channel '{actual_title}' matches '{other.name}', "
+                    f"not '{ch.name}'. Re-run OAuth choosing '{ch.name}'."
+                )
+                vault["last_error"] = err_msg
+                self._write_vault(ch.slug, vault)
+                raise ValueError(err_msg)
+
         expected_ref = (ch.youtube_channel_ref or "").strip()
         is_explicit_ref = bool(expected_ref and not expected_ref.startswith("UNBOUND_"))
         if is_explicit_ref and actual_id != expected_ref:
             vault["last_error"] = f"CHANNEL_ID_MISMATCH: expected '{expected_ref}', authorized '{actual_id}' ({actual_title})."
             self._write_vault(ch.slug, vault)
             raise ValueError(vault["last_error"])
+
+        if not is_explicit_ref and not self._title_matches_channel(ch.name, actual_title, actual_handle):
+            err_msg = (
+                f"INCORRECT_CHANNEL_IDENTITY: Authorized YouTube channel '{actual_title}' ({actual_handle or 'no-handle'}, {actual_id}) "
+                f"does not match target profile '{ch.name}'. Select the dedicated Brand Channel for '{ch.name}' in Google's account chooser "
+                f"(or create it at https://www.youtube.com/channel_switcher) and retry."
+            )
+            vault["last_error"] = err_msg
+            self._write_vault(ch.slug, vault)
+            raise ValueError(err_msg)
 
         if not is_explicit_ref and actual_id:
             ch.youtube_channel_ref = actual_id
@@ -409,7 +605,9 @@ class YouTubeOAuthWizard:
                 "scopes": YOUTUBE_OAUTH_SCOPES,
                 "verified_channel_id": actual_id,
                 "verified_channel_title": actual_title,
+                "verified_channel_handle": actual_handle or None,
                 "reauth_required": False,
+                "testing_mode_expired": False,
                 "last_error": None,
                 "connected_at": _utc_now().isoformat(),
             }
@@ -420,6 +618,7 @@ class YouTubeOAuthWizard:
             "channel_slug": ch.slug,
             "verified_channel_id": actual_id,
             "verified_channel_title": actual_title,
+            "verified_channel_handle": actual_handle or None,
             "expires_at": vault["expires_at"],
         }
 
@@ -451,10 +650,11 @@ class YouTubeOAuthWizard:
                 {
                     "client_id": creds["client_id"],
                     "client_secret": creds["client_secret"],
-                    "refresh_token": creds["refresh_token"],
+                    "refresh_token": tok.get("refresh_token") or creds["refresh_token"],
                     "access_token": tok.get("access_token"),
                     "expires_at": (_utc_now() + timedelta(seconds=expires_in)).isoformat(),
                     "reauth_required": False,
+                    "testing_mode_expired": False,
                     "last_error": None,
                 }
             )
@@ -466,16 +666,74 @@ class YouTubeOAuthWizard:
                 "expires_at": vault["expires_at"],
             }
         except Exception as exc:
+            err_s = str(exc)[:220]
+            testing_exp = "invalid_grant" in err_s.lower() or "expired or revoked" in err_s.lower()
             vault["reauth_required"] = True
-            vault["last_error"] = str(exc)[:220]
+            vault["testing_mode_expired"] = testing_exp
+            vault["last_error"] = err_s
             if vault.get("client_id"):
                 self._write_vault(channel.slug, vault)
             return {
                 "refreshed": False,
-                "status": "REAUTH_REQUIRED",
+                "status": "REAUTH_REQUIRED_TESTING_MODE_EXPIRED" if testing_exp else "REAUTH_REQUIRED",
+                "testing_mode_expired": testing_exp,
                 "channel_slug": channel.slug,
-                "error": str(exc)[:220],
+                "error": err_s,
             }
+
+    @classmethod
+    def is_blocked_personal_channel(cls, actual_title: str, actual_handle: str = "") -> bool:
+        """Hard-block personal channels (e.g. Naveen Roman) from ever binding or receiving uploads."""
+        combined = f"{actual_title} {actual_handle}".strip().lower()
+        return any(tok in combined for tok in cls._PERSONAL_BLOCK_TOKENS)
+
+    @staticmethod
+    def _title_matches_channel(expected_name: str, actual_title: str, actual_handle: str = "") -> bool:
+        """Verify an unbound YouTube channel title or @handle reasonably matches the intended NEXUS channel brand."""
+        exp = expected_name.strip().lower()
+        act = actual_title.strip().lower()
+        hdl = actual_handle.strip().lower()
+        if not act and not hdl:
+            return False
+        words = [
+            w
+            for w in "".join(c if c.isalnum() else " " for c in exp).split()
+            if w not in {"ai", "nexus", "stories", "tales", "uncovered", "reality"}
+        ]
+        primary = words or [w for w in "".join(c if c.isalnum() else " " for c in exp).split() if len(w) >= 3]
+        if any(tok in act or tok in hdl for tok in primary):
+            return True
+        if "knowledgestream" in exp and (act == "ks" or act.startswith("ks ") or "knowledgestreamai" in hdl):
+            return True
+        return False
+
+    def clear_channel_binding_preserve_client(self, db: Session, channel: ChannelProfile) -> Dict[str, Any]:
+        """Safely revoke/remove tokens & incorrect UC binding while preserving DPAPI Desktop OAuth client credentials."""
+        vault = self._read_vault(channel.slug)
+        prev_id = vault.get("verified_channel_id")
+        prev_title = vault.get("verified_channel_title")
+        for key in ("access_token", "refresh_token", "verified_channel_id", "verified_channel_title", "connected_at", "expires_at"):
+            vault.pop(key, None)
+        vault["reauth_required"] = False
+        vault["testing_mode_expired"] = False
+        vault["last_error"] = None
+        if vault.get("client_id"):
+            self._write_vault(channel.slug, vault)
+        default_unbound = f"UNBOUND_YT_{channel.credential_env_prefix.replace('YT_', '').upper()}"
+        if channel.slug == "knowledgestream_ai":
+            default_unbound = "UNBOUND_YT_KNOWLEDGESTREAM"
+        elif channel.slug == "wildheart_stories":
+            default_unbound = "UNBOUND_YT_WILDHEART"
+        channel.youtube_channel_ref = default_unbound
+        db.commit()
+        return {
+            "disconnected_wrong_binding": True,
+            "channel_slug": channel.slug,
+            "cleared_channel_id": prev_id,
+            "cleared_channel_title": prev_title,
+            "reset_ref": channel.youtube_channel_ref,
+            "client_preserved": bool(vault.get("client_id")),
+        }
 
     def disconnect_channel(self, channel: ChannelProfile) -> Dict[str, Any]:
         p = self._channel_vault_path(channel.slug)

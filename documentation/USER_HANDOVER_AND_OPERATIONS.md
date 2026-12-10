@@ -70,8 +70,8 @@ Commercial publishing is **blocked automatically** whenever any weight, voice, m
 ## 4. Concise User Workflow Guide (`http://127.0.0.1:3000`)
 
 1. **Single-Story Studio (`/` top panels):** Enter a **manual story prompt/topic**, choose language/style/duration, click **Create Story Job**, monitor progress in **Live Jobs**, preview video/audio/captions/contact sheet, and click **Approve** or **Reject**.
-2. **Multi-Channel Autonomous Growth Hub (`5 Channels`):**
-   - **Select Channel & Edit Branding (`Tab 1`):** Switch between `KnowledgeStream AI`, `NEXUS Cinema`, `Origins Uncovered`, `WildHeart Stories`, `Beyond Reality`; customize name/tagline and inspect logo/banner kits.
+2. **Multi-Channel Autonomous Growth Hub (4 Active Priority Channels + 5th Deferred):**
+   - **Select Channel & Edit Branding (`Tab 1`):** Switch between `KnowledgeStream AI` (`@KnowledgeStreamAI`), `NEXUS Cinema` (`@NEXUSCinema-i4h`), `Origins Uncovered` (`@OriginsUncovered-v9l`), `WildHeart Tales` (`@WildHeartTales-f2j`), and paused `Beyond Reality`; customize name/tagline and inspect logo/banner kits, channel descriptions, keywords, and playlists.
    - **Series & Language Planning (`Tab 2`):** Inspect 44-episode Season 1 outlines, character voices (`EN`, `TE`, `HI`), and episodic status.
    - **Script, Preview, Thumbnails & Approval (`Tab 3`):** Generate/edit JSON screenplays, preview rendered MP4s & `16:9` companions, compare 3 thumbnails (`A/B/C`), and click **Approve** / **Reject**.
    - **Autonomous Trend Discovery (`Tab 4`):** Select region (`IN`/`US`/`GLOBAL`) and click **Refresh Live Public Trends** (Hacker News, arXiv, Wikipedia, and YouTube `mostPopular` when `YOUTUBE_DATA_API_KEY` is configured).

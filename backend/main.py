@@ -148,7 +148,9 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.mc_periodic_runner = mc_periodic_runner
     from backend.multi_channel_router import router as multi_channel_router
+    from backend.realism_router import router as realism_router
     app.include_router(multi_channel_router)
+    app.include_router(realism_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

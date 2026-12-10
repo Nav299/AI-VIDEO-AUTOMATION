@@ -166,7 +166,7 @@ class MultiChannelSystemTests(unittest.TestCase):
         hero = Path(self.tmp_dir.name) / "hero.png"
         Image.new("RGB", (480, 832), (30, 80, 120)).save(hero)
         thumbs = ProVideoEditor().generate_thumbnail_suite(
-            hero, hero, "WildHeart Stories", "Cedar Roots", "#10B981", Path(self.tmp_dir.name) / "thumbs"
+            hero, hero, "WildHeart Tales", "Cedar Roots", "#10B981", Path(self.tmp_dir.name) / "thumbs"
         )
         self.assertEqual(len(thumbs["alternatives"]), 3)
         self.assertTrue(Path(thumbs["comparison_sheet"]).exists())
@@ -205,7 +205,7 @@ class MultiChannelSystemTests(unittest.TestCase):
         # Build dummy 9-scene screenplay cleanly
         sp = build_dialogue_screenplay(
             channel_slug="wildheart_stories",
-            channel_name="WildHeart Stories",
+            channel_name="WildHeart Tales",
             visual_style="anthropomorphic_animals",
             episode_title="Cedar Test",
             premise="A squirrel and lion cub find music beneath cedar roots.",
@@ -290,10 +290,16 @@ class MultiChannelSystemTests(unittest.TestCase):
         kits = kits_res.json()["branding_kits"]
         self.assertEqual(len(kits), 5)
         for k in kits:
-            self.assertFalse(k["handle_availability_verified"])
+            if k["slug"] == "beyond_reality":
+                self.assertFalse(k["handle_availability_verified"])
+            else:
+                self.assertTrue(k["handle_availability_verified"])
+                self.assertTrue(k.get("youtube_handle", "").startswith("@"))
             self.assertTrue(Path(k["logo_png"]).exists())
             self.assertTrue(Path(k["banner_png"]).exists())
             self.assertEqual(len(k["first_5_episode_titles"]), 5)
+            self.assertGreaterEqual(len(k.get("keywords", [])), 4)
+            self.assertGreaterEqual(len(k.get("playlists", [])), 3)
 
         guide = self.client.get("/api/oauth-setup-guide")
         self.assertEqual(guide.status_code, 200)
@@ -1099,3 +1105,261 @@ class MultiChannelSystemTests(unittest.TestCase):
         eps_after_audio = self.client.get(f"/api/channels/{wh['id']}/series").json()["episodes"][0]
         self.assertEqual(eps_after_audio["approval_status"], "pending")
         self.assertIn("Audio or localized MLA tracks updated", eps_after_audio["approval_notes"] or "")
+
+    def test_oauth_duplicate_binding_block_project_check_and_testing_expiry(self) -> None:
+        import json
+        from publishing.youtube_oauth_wizard import YouTubeOAuthWizard
+
+        wiz = YouTubeOAuthWizard(self.app.state.settings)
+        # 1. Project ID validation rejects wrong project and accepts nexus-ai-studio-516618
+        bad_json = json.dumps({"installed": {"client_id": "cid", "client_secret": "csec", "project_id": "wrong-proj"}})
+        with self.assertRaises(ValueError) as ctx_proj:
+            wiz.validate_desktop_client_json(bad_json, expected_project_id="nexus-ai-studio-516618")
+        self.assertIn("OAUTH_PROJECT_MISMATCH", str(ctx_proj.exception))
+
+        ok_json = json.dumps({"installed": {"client_id": "cid", "client_secret": "csec", "project_id": "nexus-ai-studio-516618", "redirect_uris": ["http://localhost"]}})
+        parsed = wiz.validate_desktop_client_json(ok_json, expected_project_id="nexus-ai-studio-516618")
+        self.assertEqual(parsed["client_type"], "installed")
+
+        # 2. Prevent duplicate channel binding and cross-channel name mixups across all 5 channels
+        chans = self.client.get("/api/channels").json()["channels"]
+        ks = next(c for c in chans if c["slug"] == "knowledgestream_ai")
+        cine = next(c for c in chans if c["slug"] == "nexus_cinema")
+
+        st_ks = wiz.start_authorization(
+            channel=self._get_channel(ks["id"]),
+            client_id="cid",
+            client_secret="csec",
+        )
+        with self.app.state.db_manager.SessionLocal() as db:
+            res_ks = wiz.complete_callback(
+                db=db,
+                code="code_ks",
+                state=st_ks["state"],
+                token_post_fn=lambda *_a, **_k: {"access_token": "acc_ks", "refresh_token": "ref_ks", "expires_in": 3600},
+                channel_lookup_fn=lambda *_a, **_k: {"actual_channel_id": "UC_SHARED_DUP_TEST", "actual_channel_title": "KnowledgeStream AI"},
+            )
+            self.assertTrue(res_ks["connected"])
+
+        st_cine = wiz.start_authorization(
+            channel=self._get_channel(cine["id"]),
+            client_id="cid",
+            client_secret="csec",
+        )
+        with self.app.state.db_manager.SessionLocal() as db:
+            with self.assertRaises(ValueError) as ctx_dup:
+                wiz.complete_callback(
+                    db=db,
+                    code="code_cine",
+                    state=st_cine["state"],
+                    token_post_fn=lambda *_a, **_k: {"access_token": "acc_c", "refresh_token": "ref_c", "expires_in": 3600},
+                    channel_lookup_fn=lambda *_a, **_k: {"actual_channel_id": "UC_SHARED_DUP_TEST", "actual_channel_title": "NEXUS Cinema"},
+                )
+            self.assertIn("DUPLICATE_CHANNEL_BINDING_BLOCKED", str(ctx_dup.exception))
+
+        # 2b. Reject personal/unrelated channel title (e.g. 'Naveen Roman') before binding KnowledgeStream AI
+        st_bad_name = wiz.start_authorization(
+            channel=self._get_channel(cine["id"]),
+            client_id="cid",
+            client_secret="csec",
+        )
+        with self.app.state.db_manager.SessionLocal() as db:
+            with self.assertRaises(ValueError) as ctx_name:
+                wiz.complete_callback(
+                    db=db,
+                    code="code_bad_name",
+                    state=st_bad_name["state"],
+                    token_post_fn=lambda *_a, **_k: {"access_token": "acc_x", "refresh_token": "ref_x", "expires_in": 3600},
+                    channel_lookup_fn=lambda *_a, **_k: {"actual_channel_id": "UC_PERSONAL_999", "actual_channel_title": "Naveen Roman"},
+                )
+            self.assertIn("PERSONAL_CHANNEL_BLOCKED", str(ctx_name.exception))
+            self.assertIsNone(wiz.load_channel_credentials(self._get_channel(cine["id"])))
+
+        # 2c. Reject handle mismatch for WildHeart Tales while accepting @WildHeartTales-f2j
+        wh = next(c for c in chans if c["slug"] == "wildheart_stories")
+        self.assertEqual(wh["name"], "WildHeart Tales")
+        st_wh_bad = wiz.start_authorization(
+            channel=self._get_channel(wh["id"]),
+            client_id="cid",
+            client_secret="csec",
+        )
+        with self.app.state.db_manager.SessionLocal() as db:
+            with self.assertRaises(ValueError) as ctx_wh:
+                wiz.complete_callback(
+                    db=db,
+                    code="code_wh_bad",
+                    state=st_wh_bad["state"],
+                    token_post_fn=lambda *_a, **_k: {"access_token": "acc_w", "refresh_token": "ref_w", "expires_in": 3600},
+                    channel_lookup_fn=lambda *_a, **_k: {"actual_channel_id": "UC_WRONG_H", "actual_channel_title": "WildHeart Tales", "actual_channel_handle": "@WrongHandle"},
+                )
+            self.assertIn("CHANNEL_HANDLE_MISMATCH", str(ctx_wh.exception))
+
+        # Verify Beyond Reality scheduling is paused cleanly by default without deleting its episodes
+        br = next(c for c in chans if c["slug"] == "beyond_reality")
+        self.assertFalse(br["publishing_schedule"].get("scheduling_enabled", True))
+        plan_res = self.client.get("/api/scheduler/multi-channel/plan").json()
+        self.assertTrue(any(d["channel_slug"] == "beyond_reality" for d in plan_res["deferred_or_skipped"]))
+
+        # 3. Testing-mode invalid_grant marks channel clearly without wiping client config
+        def _expired_post(*_a, **_k):
+            raise RuntimeError("invalid_grant: Token has been expired or revoked.")
+
+        exp_res = wiz.refresh_channel_token(self._get_channel(ks["id"]), token_post_fn=_expired_post)
+        self.assertFalse(exp_res["refreshed"])
+        self.assertTrue(exp_res["testing_mode_expired"])
+        self.assertEqual(exp_res["status"], "REAUTH_REQUIRED_TESTING_MODE_EXPIRED")
+
+    def test_handle_fallback_cross_channel_episode_block_and_full_scheduler_prep(self) -> None:
+        import json
+        import subprocess
+        from PIL import Image
+        from backend.db_models import ChannelAnalyticsSnapshot, ChannelPublishJob, TrendSignal
+        from publishing.multi_channel_youtube import MultiChannelYouTubeService
+        from publishing.youtube_oauth_wizard import YouTubeOAuthWizard
+        from scheduler.daemon import MultiChannelProductionScheduler
+
+        # 1. Verify lookup_channel_identity resolves customUrl via id=... when mine=true omits handle
+        class _FakeChannelsSvc:
+            def list(self, **kwargs):
+                class _Exec:
+                    def __init__(self, kw):
+                        self.kw = kw
+
+                    def execute(self):
+                        if self.kw.get("mine"):
+                            return {"items": [{"id": "UC_ORIG_TEST", "snippet": {"title": "Origins Uncovered"}, "status": {"privacyStatus": "public"}}]}
+                        if self.kw.get("id") == "UC_ORIG_TEST":
+                            return {"items": [{"id": "UC_ORIG_TEST", "snippet": {"title": "Origins Uncovered", "customUrl": "@originsuncovered-v9l"}}]}
+                        return {"items": []}
+
+                return _Exec(kwargs)
+
+        class _FakeYT:
+            def channels(self):
+                return _FakeChannelsSvc()
+
+        ident = YouTubeOAuthWizard.lookup_channel_identity(_FakeYT(), expected_handle="@OriginsUncovered-v9l")
+        self.assertEqual(ident["actual_channel_id"], "UC_ORIG_TEST")
+        self.assertEqual(ident["actual_channel_handle"], "@originsuncovered-v9l")
+
+        # 2. Verify cross-channel episode ownership, duplicate episode, and cross-channel hash guards
+        chans = self.client.get("/api/channels").json()["channels"]
+        wh = next(c for c in chans if c["slug"] == "wildheart_stories")
+        cine = next(c for c in chans if c["slug"] == "nexus_cinema")
+        ks = next(c for c in chans if c["slug"] == "knowledgestream_ai")
+        wh_ep1 = self.client.get(f"/api/channels/{wh['id']}/series").json()["episodes"][0]
+
+        dummy_vid = self.storage_dir / "ep_shared_test.mp4"
+        dummy_vid.write_bytes(b"unique-test-video-bytes")
+        svc = MultiChannelYouTubeService(self.app.state.settings)
+        with self.app.state.db_manager.SessionLocal() as db:
+            # 2a. Seed an already-uploaded private job for wh ep1
+            db.add(
+                ChannelPublishJob(
+                    id="job-dup-wh",
+                    channel_id=wh["id"],
+                    episode_id=wh_ep1["id"],
+                    target_channel_slug="wildheart_stories",
+                    verified_channel_match=True,
+                    privacy_status="private",
+                    title="Existing Ep 1",
+                    description="desc",
+                    content_hash="hash-dup-001",
+                    status="UPLOADED_PRIVATE",
+                    external_video_id="yt_priv_001",
+                )
+            )
+            db.commit()
+
+            # Cross-channel attempt using WildHeart episode ID + hash on NEXUS Cinema MUST block all vectors
+            ch_cine = db.get(self._channel_model(), cine["id"])
+            bad_cross = svc.enqueue_channel_upload(
+                db=db,
+                channel=ch_cine,
+                target_channel_slug="nexus_cinema",
+                title="Cross channel test",
+                description="desc",
+                content_hash="hash-dup-001",
+                video_path=str(dummy_vid),
+                episode_id=wh_ep1["id"],
+                licensing_cleared=True,
+                human_approved=True,
+            )
+            self.assertEqual(bad_cross.status, "BLOCKED")
+            self.assertIn("CROSS_CHANNEL_EPISODE_BLOCKED", bad_cross.blocker_reason or "")
+            self.assertIn("CROSS_CHANNEL_DUPLICATE_CONTENT_HASH", bad_cross.blocker_reason or "")
+            self.assertIn("DUPLICATE_EPISODE_UPLOAD_BLOCKED", bad_cross.blocker_reason or "")
+
+            # 3. Verify 6-stage scheduler includes trend research, analytics feedback, MLA prep & publish_preparation.json
+            db.add(
+                TrendSignal(
+                    id="trend-ks-1",
+                    channel_id=ks["id"],
+                    source_name="Hacker News Official Firebase API",
+                    source_url="https://news.ycombinator.com/item?id=1",
+                    category="topic",
+                    topic="Local ONNX Inference on CPU",
+                    suggested_idea="Benchmark local ONNX throughput safely.",
+                    confidence_score=0.9,
+                    priority_score=0.89,
+                    feasibility_score=0.9,
+                    is_live_verified=True,
+                )
+            )
+            db.add(
+                ChannelAnalyticsSnapshot(
+                    id="snap-ks-1",
+                    channel_id=ks["id"],
+                    source="youtube_analytics_api",
+                    views=120,
+                    retention_pct=48.0,
+                    is_verified_live=True,
+                )
+            )
+            db.commit()
+
+        ks_ep1 = self.client.get(f"/api/channels/{ks['id']}/series").json()["episodes"][0]
+        ep_dir = self.storage_dir / "multi_channel" / "knowledgestream_ai" / f"ep_{ks_ep1['episode_number']:02d}"
+        clips_dir = ep_dir / "clips"
+        clips_dir.mkdir(parents=True, exist_ok=True)
+
+        def _fast_clips(_ch, _ep, _sp, scene_jobs, _ep_dir):
+            out = []
+            for sj in scene_jobs:
+                mp4 = clips_dir / f"prep_clip_{sj['scene_index']:02d}.mp4"
+                png = clips_dir / f"prep_clip_{sj['scene_index']:02d}.png"
+                sidx = int(sj["scene_index"])
+                Image.new("RGB", (1080, 1920), (30 + sidx * 15, 60, 110)).save(png)
+                subprocess.run(
+                    ["ffmpeg", "-y", "-loop", "1", "-i", str(png), "-t", "5.04", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4)],
+                    capture_output=True, check=True, timeout=60,
+                )
+                out.append(mp4)
+            return out
+
+        sched = MultiChannelProductionScheduler(self.app.state.settings)
+        with self.app.state.db_manager.SessionLocal() as db:
+            res = sched.execute_cycle(db, force_channel_slug="knowledgestream_ai", clip_provider_fn=_fast_clips, refresh_live_signals=False)
+        self.assertEqual(res["status"], "completed_for_human_review")
+        self.assertEqual(
+            res["pipeline_stages"],
+            ["trend_research", "analytics_feedback", "episode_generation", "editing", "quality_checks", "publishing_preparation"],
+        )
+        self.assertEqual(res["trend_context"]["top_trend"]["topic"], "Local ONNX Inference on CPU")
+        self.assertTrue(res["trend_context"]["analytics_connected"])
+        self.assertIn("48.0%", res["trend_context"]["hook_directive"])
+        prep = json.loads(Path(res["publishing_preparation"]["publish_preparation_path"]).read_text(encoding="utf-8"))
+        self.assertFalse(prep["auto_publish_enabled"])
+        self.assertTrue(prep["requires_human_approval"])
+        self.assertEqual(prep["privacy_status"], "private")
+
+    def _channel_model(self):
+        from backend.db_models import ChannelProfile
+        return ChannelProfile
+
+    def _get_channel(self, channel_id: str):
+        from backend.db_models import ChannelProfile
+        with self.app.state.db_manager.SessionLocal() as db:
+            ch = db.get(ChannelProfile, channel_id)
+            db.expunge(ch)
+            return ch

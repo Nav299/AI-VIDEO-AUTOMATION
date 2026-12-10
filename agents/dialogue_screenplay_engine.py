@@ -300,7 +300,7 @@ def build_dialogue_screenplay(
         })
         cursor += clip_dur
 
-    return {
+    screenplay = {
         "channel_slug": channel_slug,
         "channel_name": channel_name,
         "episode_title": episode_title,
@@ -320,3 +320,8 @@ def build_dialogue_screenplay(
         "dialogue_lines": dialogue_lines,
         "scenes": scenes,
     }
+    if not llm_data:
+        from agents.intelligent_film_director import enrich_screenplay_with_director_intelligence
+
+        screenplay = enrich_screenplay_with_director_intelligence(screenplay, channel_slug, char_list)
+    return screenplay

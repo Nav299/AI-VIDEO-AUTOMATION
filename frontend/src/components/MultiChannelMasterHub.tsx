@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import RealismQualityLab from "./RealismQualityLab";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8000";
 
@@ -26,7 +27,23 @@ interface ChannelProfile {
   series_count: number;
   episodes_planned: number;
   episodes_ready: number;
-  credentials?: { oauth_configured?: boolean; youtube_channel_ref?: string; credential_env_prefix?: string };
+  is_active?: boolean;
+  metadata_defaults?: {
+    youtube_handle?: string;
+    handle_verified?: boolean;
+    tags?: string[];
+    playlists?: string[];
+    channel_description?: string;
+  };
+  credentials?: {
+    oauth_configured?: boolean;
+    youtube_channel_ref?: string;
+    credential_env_prefix?: string;
+    expected_youtube_handle?: string;
+    verified_channel_id?: string | null;
+    verified_channel_title?: string | null;
+    verified_channel_handle?: string | null;
+  };
 }
 
 interface SeriesBibleItem {
@@ -113,7 +130,7 @@ export default function MultiChannelMasterHub() {
   const [musicRec, setMusicRec] = useState<Record<string, unknown> | null>(null);
   const [analyticsData, setAnalyticsData] = useState<Record<string, unknown> | null>(null);
   const [publishJobs, setPublishJobs] = useState<Array<Record<string, unknown>>>([]);
-  const [subTab, setSubTab] = useState<"channels" | "series" | "script" | "trends" | "audio" | "benchmarks" | "publish">("channels");
+  const [subTab, setSubTab] = useState<"channels" | "series" | "script" | "trends" | "audio" | "benchmarks" | "publish" | "realism">("channels");
   const [mcStatus, setMcStatus] = useState<string>("");
   const [editName, setEditName] = useState<string>("");
   const [editTagline, setEditTagline] = useState<string>("");
@@ -365,11 +382,15 @@ export default function MultiChannelMasterHub() {
     return {};
   }
 
-  async function handleDryRunPublish(ep: SeriesEpisodeItem) {
+  async function handleDryRunPublish(ep: SeriesEpisodeItem, executeLivePrivateTest = false) {
     if (!selectedChannel) return;
     setBusy(true);
     try {
       const adminHdrs = await getAdminHeaders();
+      const checks = (ep.quality_report as Record<string, unknown> | undefined)?.checks as Record<string, Record<string, unknown>> | undefined;
+      const attrFooter = String(checks?.licensing?.attribution_footer || "");
+      const baseDesc = ep.summary || "";
+      const fullDesc = attrFooter && !baseDesc.includes(attrFooter) ? `${baseDesc}\n\n${attrFooter}` : baseDesc;
       const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...adminHdrs },
@@ -377,18 +398,19 @@ export default function MultiChannelMasterHub() {
           target_channel_slug: selectedChannel.slug,
           episode_id: ep.id,
           title: ep.title,
-          description: ep.summary,
+          description: fullDesc,
           content_hash: ep.pilot_video_sha256 || "no_video_hash",
           video_path: ep.pilot_video_path || null,
           privacy_status: "private",
-          execute_live_private_test: false,
+          execute_live_private_test: executeLivePrivateTest,
           licensing_cleared: Boolean(ep.quality_report?.overall_passed),
           human_approved: ep.approval_status === "approved",
+          attribution_footer: attrFooter || undefined,
         }),
       });
       if (res.ok) {
         const job = await res.json();
-        setMcStatus(`Publish check -> ${job.status}${job.blocker_reason ? ` (${job.blocker_reason})` : ""}`);
+        setMcStatus(`${executeLivePrivateTest ? "Private test upload" : "Publish check"} -> ${job.status}${job.blocker_reason ? ` (${job.blocker_reason})` : ""}`);
         await loadChannelDetails(selectedChannel);
       }
     } finally {
@@ -520,6 +542,8 @@ export default function MultiChannelMasterHub() {
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10, marginBottom: 14 }}>
         {channels.map((ch) => {
           const active = selectedChannel?.id === ch.id;
+          const handleLabel = ch.credentials?.verified_channel_handle || ch.metadata_defaults?.youtube_handle || ch.credentials?.expected_youtube_handle || "";
+          const pausedFifth = ch.is_active === false;
           return (
             <div
               key={ch.id}
@@ -528,16 +552,22 @@ export default function MultiChannelMasterHub() {
               style={{
                 cursor: "pointer",
                 padding: 10,
+                opacity: pausedFifth ? 0.72 : 1,
                 background: active ? "#112240" : "#0b1426",
                 borderColor: ch.emergency_stopped ? "#EF4444" : active ? ch.branding?.primary_color || "#38BDF8" : "#1e293b",
               }}
             >
               <div className="row" style={{ justifyContent: "space-between", marginBottom: 4 }}>
                 <strong style={{ fontSize: "0.88rem" }}>{ch.name}</strong>
-                <span className={`badge ${ch.emergency_stopped ? "err" : ch.episodes_ready > 0 ? "ok" : "warn"}`}>
-                  {ch.emergency_stopped ? "STOPPED" : ch.episodes_ready > 0 ? "PILOT READY" : `${ch.episodes_planned} OUTLINES`}
+                <span className={`badge ${pausedFifth ? "warn" : ch.emergency_stopped ? "err" : ch.episodes_ready > 0 ? "ok" : "warn"}`}>
+                  {pausedFifth ? "PAUSED (5TH)" : ch.emergency_stopped ? "STOPPED" : ch.episodes_ready > 0 ? "PILOT READY" : `${ch.episodes_planned} OUTLINES`}
                 </span>
               </div>
+              {handleLabel && (
+                <div style={{ fontSize: "0.72rem", color: ch.credentials?.verified_channel_handle ? "#34D399" : "#38BDF8", marginBottom: 3 }}>
+                  {handleLabel}
+                </div>
+              )}
               <div style={{ fontSize: "0.73rem", color: "var(--muted)" }}>
                 <div>Style: {ch.visual_style_default}</div>
                 <div>Audience: {ch.made_for_kids_default ? "Made-for-Kids" : ch.audience_classification} • Lang: {ch.default_language}</div>
@@ -558,6 +588,7 @@ export default function MultiChannelMasterHub() {
           ["audio", "5. Voices, Music & Lip-Sync"],
           ["benchmarks", "6. GPU Speed & Quotas"],
           ["publish", "7. Publishing & Analytics"],
+          ["realism", "8. Realism & Quality Lab"],
         ].map(([key, label]) => (
           <button
             key={key}
@@ -591,9 +622,27 @@ export default function MultiChannelMasterHub() {
                 </button>
                 {kit && (
                   <div style={{ marginTop: 12, fontSize: "0.74rem", color: "var(--muted)" }}>
-                    <div><strong>Unverified Suggested Handles:</strong> {handles.join(", ")} <span className="badge warn">UNVERIFIED</span></div>
+                    <div>
+                      <strong>{kit.handle_availability_verified ? "Verified Channel Handle:" : "Suggested Handles:"}</strong>{" "}
+                      {String(kit.youtube_handle || handles.join(", "))}{" "}
+                      <span className={`badge ${kit.handle_availability_verified ? "ok" : "warn"}`}>
+                        {kit.handle_availability_verified ? "CREATED HANDLE" : "UNVERIFIED"}
+                      </span>
+                    </div>
                     <div style={{ marginTop: 4 }}>{String(kit.handle_availability_note || "")}</div>
-                    <div style={{ marginTop: 6 }}><strong>YouTube Category:</strong> {cat.label || "General"} (id={cat.id}) • <strong>Playlists:</strong> {playlists.join(", ")}</div>
+                    <div style={{ marginTop: 6 }}>
+                      <strong>YouTube Category:</strong> {cat.label || "General"} (id={cat.id}) • <strong>Playlists:</strong> {playlists.join(" | ")}
+                    </div>
+                    {Array.isArray(kit.keywords) && kit.keywords.length > 0 && (
+                      <div style={{ marginTop: 6 }}>
+                        <strong>Keywords:</strong> {(kit.keywords as string[]).join(", ")}
+                      </div>
+                    )}
+                    {(Boolean(kit.editable_description_template) || Boolean(selectedChannel.metadata_defaults?.channel_description)) && (
+                      <div style={{ marginTop: 6 }}>
+                        <strong>Channel Description:</strong> {String(kit.editable_description_template || selectedChannel.metadata_defaults?.channel_description || "")}
+                      </div>
+                    )}
                     <div style={{ marginTop: 6 }}><strong>OAuth Setup Guide:</strong> <code>documentation/YOUTUBE_OAUTH_SETUP.md</code></div>
                   </div>
                 )}
@@ -731,7 +780,7 @@ export default function MultiChannelMasterHub() {
                 </div>
               ) : (
                 <div className="card" style={{ padding: 14, color: "var(--muted)", fontSize: "0.8rem" }}>
-                  No pilot video rendered for Ep {selectedEp.episode_number} yet. Select an episode marked <strong>PILOT READY</strong> (e.g. WildHeart Stories Ep 1) or generate keyframes/clips in Kaggle batch mode.
+                  No pilot video rendered for Ep {selectedEp.episode_number} yet. Select an episode marked <strong>PILOT READY</strong> (e.g. WildHeart Tales Ep 1) or generate keyframes/clips in Kaggle batch mode.
                 </div>
               )}
             </div>
@@ -846,8 +895,33 @@ export default function MultiChannelMasterHub() {
           <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
             <h3 style={{ margin: 0 }}>YouTube Connection Wizard, Publishing &amp; Analytics — {selectedChannel.name}</h3>
             <div className="row" style={{ gap: 6 }}>
-              {selectedEp && <button type="button" onClick={() => handleDryRunPublish(selectedEp)} disabled={busy}>Dry-Run YT Check (Ep {selectedEp.episode_number})</button>}
+              {selectedEp && (
+                <>
+                  <button type="button" onClick={() => handleDryRunPublish(selectedEp, false)} disabled={busy}>
+                    Dry-Run YT Check (Ep {selectedEp.episode_number})
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => handleDryRunPublish(selectedEp, true)}
+                    disabled={busy || !selectedChannel.credentials?.oauth_configured || selectedEp.approval_status !== "approved"}
+                    title="Uploads strictly with privacyStatus='private'. Requires channel OAuth and human episode approval."
+                  >
+                    Test Private Upload (YouTube)
+                  </button>
+                </>
+              )}
               <button type="button" className="secondary" onClick={handleRefreshAnalytics} disabled={busy}>Check Live YT Analytics</button>
+            </div>
+          </div>
+          <div className="card" style={{ padding: 10, marginBottom: 10, background: "#0f172a", borderColor: "#1e3a5f", fontSize: "0.76rem" }}>
+            <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
+              <span>
+                <span className="badge warn" style={{ marginRight: 6 }}>Public Auto-Publish: DISABLED (Private Test Only)</span>
+                <strong>Expected Handle:</strong> {selectedChannel.credentials?.expected_youtube_handle || selectedChannel.metadata_defaults?.youtube_handle || "Unset"}
+                {selectedChannel.credentials?.verified_channel_id ? ` • Verified ID: ${selectedChannel.credentials.verified_channel_id} (${selectedChannel.credentials.verified_channel_handle || selectedChannel.credentials.verified_channel_title || ""})` : ""}
+              </span>
+              <span style={{ color: "#FBBF24" }}>Sequential OAuth Guard: Never select personal Naveen Roman channel</span>
             </div>
           </div>
 
@@ -924,6 +998,11 @@ export default function MultiChannelMasterHub() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* SUBTAB 8: REALISM & QUALITY LAB */}
+      {subTab === "realism" && (
+        <RealismQualityLab onStatusUpdate={setMcStatus} />
       )}
     </section>
   );

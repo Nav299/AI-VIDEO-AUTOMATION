@@ -31,19 +31,39 @@ CATEGORY_LABELS = {
 }
 
 CHANNEL_HANDLE_SUGGESTIONS: Dict[str, List[str]] = {
-    "knowledgestream_ai": ["@KnowledgeStreamAI", "@KnowledgeStreamStudio", "@NexusKnowledgeAI"],
-    "nexus_cinema": ["@NEXUSCinemaShorts", "@NexusCinemaOriginals", "@NexusShortFilms"],
-    "origins_uncovered": ["@OriginsUncoveredLab", "@OriginsUncoveredHistory", "@NexusOrigins"],
-    "wildheart_stories": ["@WildHeartTales", "@WildHeartAnimated", "@WildHeartShorts"],
+    "knowledgestream_ai": ["@KnowledgeStreamAI"],
+    "nexus_cinema": ["@NEXUSCinema-i4h"],
+    "origins_uncovered": ["@OriginsUncovered-v9l"],
+    "wildheart_stories": ["@WildHeartTales-f2j"],
     "beyond_reality": ["@BeyondRealitySciFi", "@BeyondRealityWhatIf", "@NexusBeyondReality"],
 }
 
 CHANNEL_PLAYLISTS: Dict[str, List[str]] = {
-    "knowledgestream_ai": ["AI Workflows & Agents", "Open-Weight Neural Video Guides", "NEXUS Studio Architecture"],
-    "nexus_cinema": ["Season 1: Midnight Signals", "2-Minute Emotional Shorts", "Dialogue & Drama Lab"],
-    "origins_uncovered": ["Human Evolution Chronicles", "Lost Civilizations & Metallurgy", "Science Milestones"],
-    "wildheart_stories": ["Season 1: The Whispering Pines", "Barnaby & Leo Mini-Adventures", "Forest Rescue Tales"],
-    "beyond_reality": ["What-If Physics Scenarios", "Future Megastructures", "Speculative Space Horizons"],
+    "knowledgestream_ai": [
+        "Season 1: Autonomous AI Architecture",
+        "Local ONNX Voice & Audio Engineering",
+        "Zero-Cost Open-Source GPU Workflows",
+    ],
+    "nexus_cinema": [
+        "Season 1: Crossroad Letters",
+        "60-Second Emotional Short Films",
+        "Drama, Romance & Suspense Shorts",
+    ],
+    "origins_uncovered": [
+        "Season 1: Sparks Before Empires",
+        "Human Evolution & Prehistory",
+        "Ancient Inventions & Science Milestones",
+    ],
+    "wildheart_stories": [
+        "Season 1: Lanterns of Cedar Hollow",
+        "Tiki & Leo Woodland Adventures",
+        "Heartwarming Bedtime & Family Tales",
+    ],
+    "beyond_reality": [
+        "Season 1: Threshold Hypotheses (Paused)",
+        "What-If Physics Scenarios",
+        "Speculative Space Horizons",
+    ],
 }
 
 
@@ -110,7 +130,7 @@ class MultiChannelYouTubeService:
     def verify_channel_identity(self, channel: ChannelProfile) -> Dict[str, Any]:
         """Verify live OAuth token strictly belongs to the target isolated channel without exposing secrets."""
         cred = self.channel_credentials_status(channel)
-        loaded = self.oauth_wizard.load_channel_credentials(channel)
+        loaded = self.oauth_wizard.ensure_valid_access_token(channel) or self.oauth_wizard.load_channel_credentials(channel)
         prefix = cred["credential_env_prefix"]
         expected_ref = (channel.youtube_channel_ref or "").strip()
         if not loaded:
@@ -138,9 +158,11 @@ class MultiChannelYouTubeService:
                 scopes=["https://www.googleapis.com/auth/youtube.readonly"],
             )
             yt = build("youtube", "v3", credentials=oauth_creds)
-            resp = yt.channels().list(part="snippet,contentDetails", mine=True).execute()
-            items = resp.get("items") or []
-            if not items:
+            meta_defaults = json.loads(channel.metadata_defaults_json or "{}")
+            expected_handle = str(meta_defaults.get("youtube_handle") or "").strip()
+            yt_info = self.oauth_wizard.lookup_channel_identity(yt, expected_handle=expected_handle)
+            actual_id = str(yt_info.get("actual_channel_id") or "")
+            if not actual_id:
                 return {
                     "channel_slug": channel.slug,
                     "credential_env_prefix": prefix,
@@ -151,30 +173,65 @@ class MultiChannelYouTubeService:
                     "actual_channel_id": None,
                     "actual_channel_title": None,
                 }
-            actual_id = str(items[0].get("id") or "")
-            actual_title = str((items[0].get("snippet") or {}).get("title") or "")
+            actual_title = str(yt_info.get("actual_channel_title") or "")
+            actual_handle = str(yt_info.get("actual_channel_handle") or "")
+            live_status = yt_info.get("status") or {}
+            if self.oauth_wizard.is_blocked_personal_channel(actual_title, actual_handle):
+                return {
+                    "channel_slug": channel.slug,
+                    "credential_env_prefix": prefix,
+                    "credential_source": loaded["source"],
+                    "oauth_configured": True,
+                    "identity_verified": False,
+                    "status": "PERSONAL_CHANNEL_BLOCKED",
+                    "expected_channel_ref": expected_ref,
+                    "actual_channel_id": actual_id,
+                    "actual_channel_title": actual_title,
+                    "actual_channel_handle": actual_handle or None,
+                    "error": f"Personal channel '{actual_title}' is strictly blocked from connecting or uploading.",
+                }
             ref_bound = bool(expected_ref and not expected_ref.startswith("UNBOUND_"))
-            matches = (actual_id == expected_ref) if ref_bound else True
+            handle_ok = (not expected_handle or not actual_handle or actual_handle.lower() == expected_handle.lower())
+            matches = ((actual_id == expected_ref) if ref_bound else True) and handle_ok
+            # Heal missing handle in vault (without re-requesting OAuth) when live ID resolves the @handle cleanly
+            if matches and actual_handle and loaded["source"] == "local_token_vault":
+                vault = self.oauth_wizard._read_vault(channel.slug)
+                if vault.get("verified_channel_id") == actual_id and not vault.get("verified_channel_handle"):
+                    vault["verified_channel_handle"] = actual_handle
+                    self.oauth_wizard._write_vault(channel.slug, vault)
             return {
                 "channel_slug": channel.slug,
                 "credential_env_prefix": prefix,
                 "credential_source": loaded["source"],
                 "oauth_configured": True,
                 "identity_verified": matches,
-                "status": "VERIFIED" if matches else "CHANNEL_ID_MISMATCH",
+                "status": "VERIFIED" if matches else ("CHANNEL_HANDLE_MISMATCH" if not handle_ok else "CHANNEL_ID_MISMATCH"),
                 "expected_channel_ref": expected_ref,
+                "expected_handle": expected_handle or None,
                 "actual_channel_id": actual_id,
                 "actual_channel_title": actual_title,
+                "actual_channel_handle": actual_handle or None,
+                "youtube_status": live_status,
                 "isolation_check": f"Strictly bound via {loaded['source']} ({channel.slug}).",
             }
         except Exception as exc:
+            err_s = str(exc)[:220]
+            testing_exp = "invalid_grant" in err_s.lower() or "expired or revoked" in err_s.lower()
+            if testing_exp:
+                vault = self.oauth_wizard._read_vault(channel.slug)
+                vault["reauth_required"] = True
+                vault["testing_mode_expired"] = True
+                vault["last_error"] = err_s
+                if vault.get("client_id"):
+                    self.oauth_wizard._write_vault(channel.slug, vault)
             return {
                 "channel_slug": channel.slug,
                 "credential_env_prefix": prefix,
                 "oauth_configured": True,
                 "identity_verified": False,
-                "status": "OAUTH_VERIFY_ERROR",
-                "error": str(exc)[:200],
+                "testing_mode_expired": testing_exp,
+                "status": "REAUTH_REQUIRED_TESTING_MODE_EXPIRED" if testing_exp else "OAUTH_VERIFY_ERROR",
+                "error": err_s,
             }
 
     def enqueue_channel_upload(
@@ -209,6 +266,8 @@ class MultiChannelYouTubeService:
         verified_match = (channel.slug == target_channel_slug)
         if not verified_match:
             blockers.append(f"CROSS_CHANNEL_MISMATCH: expected '{channel.slug}', received '{target_channel_slug}'.")
+        if not channel.is_active:
+            blockers.append(f"Channel '{channel.slug}' scheduling/publishing is temporarily disabled.")
         if channel.emergency_stopped:
             blockers.append(f"Channel '{channel.slug}' emergency stop is ACTIVE.")
         if privacy_status == "public" and not self.settings.auto_publish_enabled:
@@ -226,6 +285,10 @@ class MultiChannelYouTubeService:
         if episode_id:
             ep_row = db.get(SeriesEpisode, episode_id)
             if ep_row is not None:
+                if ep_row.channel_id != channel.id:
+                    blockers.append(
+                        f"CROSS_CHANNEL_EPISODE_BLOCKED: Episode '{episode_id}' belongs to channel '{ep_row.channel_id}', cannot publish on '{channel.slug}'."
+                    )
                 if ep_row.approval_status != "approved":
                     blockers.append(
                         f"APPROVAL_BYPASS_BLOCKED: Episode in database is '{ep_row.approval_status}', must be 'approved' before upload."
@@ -250,6 +313,19 @@ class MultiChannelYouTubeService:
                 if qr and qr.get("checks", {}).get("visual_diversity", {}).get("passed") is False:
                     blockers.append("VISUAL_DIVERSITY_BLOCKED: Episode repeated static visuals failed diversity gate.")
 
+            ep_dup = (
+                db.query(ChannelPublishJob)
+                .filter(
+                    ChannelPublishJob.episode_id == episode_id,
+                    ChannelPublishJob.status.in_(["UPLOADED_PRIVATE", "PUBLISHED"]),
+                )
+                .first()
+            )
+            if ep_dup is not None:
+                blockers.append(
+                    f"DUPLICATE_EPISODE_UPLOAD_BLOCKED: Episode '{episode_id}' already uploaded (video_id={ep_dup.external_video_id})."
+                )
+
         dup = (
             db.query(ChannelPublishJob)
             .filter(
@@ -262,6 +338,21 @@ class MultiChannelYouTubeService:
         if content_hash and dup is not None:
             blockers.append(f"Duplicate content_hash '{content_hash[:12]}' already uploaded for this channel.")
 
+        if content_hash:
+            cross_dup = (
+                db.query(ChannelPublishJob)
+                .filter(
+                    ChannelPublishJob.channel_id != channel.id,
+                    ChannelPublishJob.content_hash == content_hash,
+                    ChannelPublishJob.status.in_(["UPLOADED_PRIVATE", "PUBLISHED"]),
+                )
+                .first()
+            )
+            if cross_dup is not None:
+                blockers.append(
+                    f"CROSS_CHANNEL_DUPLICATE_CONTENT_HASH: Media hash '{content_hash[:12]}' already uploaded on '{cross_dup.target_channel_slug}'."
+                )
+
         loaded = self.oauth_wizard.load_channel_credentials(channel)
         cred = self.channel_credentials_status(channel)
         if execute_live_private_test and loaded is None:
@@ -273,7 +364,8 @@ class MultiChannelYouTubeService:
         external_id: Optional[str] = None
 
         if not blockers and execute_live_private_test:
-            # Verify live OAuth channel identity strictly BEFORE upload (zero wrong-channel risk)
+            # Refresh token cleanly if near expiry & verify live OAuth channel identity strictly BEFORE upload
+            loaded = self.oauth_wizard.ensure_valid_access_token(channel) or loaded
             ident = self.verify_channel_identity(channel)
             if not ident.get("identity_verified"):
                 blockers.append(
@@ -293,7 +385,10 @@ class MultiChannelYouTubeService:
                     token_uri="https://oauth2.googleapis.com/token",
                     client_id=loaded["client_id"],
                     client_secret=loaded["client_secret"],
-                    scopes=["https://www.googleapis.com/auth/youtube.upload"],
+                    scopes=[
+                        "https://www.googleapis.com/auth/youtube.upload",
+                        "https://www.googleapis.com/auth/youtube.readonly",
+                    ],
                 )
                 youtube = build("youtube", "v3", credentials=creds)
                 body = {
@@ -316,6 +411,19 @@ class MultiChannelYouTubeService:
                 audit.append(
                     f"[{_now_iso()}] Verified channel {ident.get('actual_channel_id')} & uploaded privately: video_id={external_id}"
                 )
+                try:
+                    v_check = youtube.videos().list(part="status,processingDetails", id=external_id).execute()
+                    v_items = v_check.get("items") or []
+                    if v_items:
+                        v_st = v_items[0].get("status") or {}
+                        v_pr = v_items[0].get("processingDetails") or {}
+                        audit.append(
+                            f"[{_now_iso()}] Live video verification: id={external_id}, privacyStatus={v_st.get('privacyStatus')}, "
+                            f"uploadStatus={v_st.get('uploadStatus')}, madeForKids={v_st.get('madeForKids')}, "
+                            f"processingStatus={v_pr.get('processingStatus')}"
+                        )
+                except Exception as v_exc:
+                    audit.append(f"[{_now_iso()}] Live post-upload verification warning: {str(v_exc)[:160]}")
         elif not blockers:
             audit.append(f"[{_now_iso()}] Dry-run validated cleanly (privacyStatus=private, kill-switch respected).")
 
@@ -355,7 +463,7 @@ class MultiChannelYouTubeService:
         yta_client: Optional[Any] = None,
     ) -> ChannelAnalyticsSnapshot:
         """Fetch real YouTube Analytics API data (views, retention, episodes, revenue); NEVER fabricate metrics."""
-        loaded = self.oauth_wizard.load_channel_credentials(channel)
+        loaded = self.oauth_wizard.ensure_valid_access_token(channel) or self.oauth_wizard.load_channel_credentials(channel)
         cred = self.channel_credentials_status(channel)
         if loaded is None and yta_client is None:
             snap = ChannelAnalyticsSnapshot(
@@ -521,7 +629,7 @@ class MultiChannelYouTubeService:
         return ImageFont.load_default()
 
     def generate_channel_branding_kit(self, db: Session, channel: ChannelProfile) -> Dict[str, Any]:
-        """Generate crisp local PNG Logo (1024x1024), Banner (2560x1440), editable descriptions, & unverified handles."""
+        """Generate crisp local PNG Logo (1024x1024), Banner (2560x1440), descriptions, keywords, playlists & handles."""
         branding = json.loads(channel.branding_json or "{}")
         meta_defaults = json.loads(channel.metadata_defaults_json or "{}")
         schedule = json.loads(channel.publishing_schedule_json or "{}")
@@ -534,42 +642,70 @@ class MultiChannelYouTubeService:
         logo_path = out_dir / f"{channel.slug}_logo.png"
         banner_path = out_dir / f"{channel.slug}_banner.png"
 
-        # 1. Square Logo PNG (1024x1024)
-        logo_img = Image.new("RGB", (1024, 1024), (10, 14, 24))
+        # 1. Square Logo PNG (1024x1024) with generous inner padding so text never touches rings
+        logo_img = Image.new("RGB", (1024, 1024), (8, 12, 22))
         ld = ImageDraw.Draw(logo_img)
         for y in range(1024):
             blend = y / 1023.0
-            row_col = tuple(int(10 + blend * primary_rgb[i] * 0.25) for i in range(3))
+            row_col = tuple(int(8 + blend * primary_rgb[i] * 0.24) for i in range(3))
             ld.line([(0, y), (1024, y)], fill=row_col)
-        ld.ellipse([132, 132, 892, 892], outline=primary_rgb, width=18)
-        ld.ellipse([172, 172, 852, 852], outline=accent_rgb, width=6)
-        initials = "".join(w[0].upper() for w in channel.name.split()[:2]) or "NX"
-        font_big = self._load_pil_font(250)
-        font_sub = self._load_pil_font(54)
-        tb = ld.textbbox((0, 0), initials, font=font_big)
-        ld.text(((1024 - (tb[2] - tb[0])) // 2, 300), initials, fill=(248, 250, 252), font=font_big)
-        wm = str(branding.get("watermark") or channel.name.upper())[:22]
-        tw = ld.textbbox((0, 0), wm, font=font_sub)
-        ld.text(((1024 - (tw[2] - tw[0])) // 2, 625), wm, fill=accent_rgb, font=font_sub)
-        logo_img.save(logo_path)
+        # Subtle inner radial glow card
+        ld.ellipse([84, 84, 940, 940], fill=(10, 16, 28), outline=primary_rgb, width=18)
+        ld.ellipse([118, 118, 906, 906], outline=accent_rgb, width=6)
+        # Top accent emblem bar inside safe circle
+        ld.rounded_rectangle([392, 212, 632, 228], radius=8, fill=accent_rgb)
 
-        # 2. YouTube Channel Banner PNG (2560x1440, centered TV/desktop/mobile safe zone 1546x423)
-        banner_img = Image.new("RGB", (2560, 1440), (8, 12, 20))
+        initials = "".join(w[0].upper() for w in channel.name.split()[:2]) or "NX"
+        font_big = self._load_pil_font(232)
+        tb = ld.textbbox((0, 0), initials, font=font_big)
+        ld.text(((1024 - (tb[2] - tb[0])) // 2, 278), initials, fill=(248, 250, 252), font=font_big)
+
+        wm = str(branding.get("watermark") or channel.name.upper())[:24]
+        font_sub = self._load_pil_font(44)
+        for fsz in (44, 38, 34, 30):
+            cand_f = self._load_pil_font(fsz)
+            tw_box = ld.textbbox((0, 0), wm, font=cand_f)
+            if (tw_box[2] - tw_box[0]) <= 640:
+                font_sub = cand_f
+                break
+        tw = ld.textbbox((0, 0), wm, font=font_sub)
+        ld.text(((1024 - (tw[2] - tw[0])) // 2, 592), wm, fill=accent_rgb, font=font_sub)
+
+        handle_str = str(meta_defaults.get("youtube_handle") or (CHANNEL_HANDLE_SUGGESTIONS.get(channel.slug) or [""])[0])
+        if handle_str:
+            font_hdl = self._load_pil_font(28)
+            th = ld.textbbox((0, 0), handle_str, font=font_hdl)
+            ld.text(((1024 - (th[2] - th[0])) // 2, 676), handle_str, fill=(148, 163, 184), font=font_hdl)
+        logo_tmp = logo_path.with_suffix(".tmp.png")
+        logo_img.save(logo_tmp, format="PNG")
+        os.replace(logo_tmp, logo_path)
+
+        # 2. YouTube Channel Banner PNG (2560x1440, centered TV/desktop/mobile safe zone 1546x423 -> x:507..2053, y:508..931)
+        banner_img = Image.new("RGB", (2560, 1440), (7, 11, 20))
         bd = ImageDraw.Draw(banner_img)
         for y in range(1440):
             blend = y / 1439.0
-            row_col = tuple(int(8 + blend * primary_rgb[i] * 0.28) for i in range(3))
+            row_col = tuple(int(7 + blend * primary_rgb[i] * 0.28) for i in range(3))
             bd.line([(0, y), (2560, y)], fill=row_col)
-        # Safe center box guide subtle border
-        bd.rectangle([507, 508, 2053, 931], outline=primary_rgb, width=6)
-        bd.rectangle([507, 508, 535, 931], fill=accent_rgb)
-        font_btitle = self._load_pil_font(112)
-        font_btag = self._load_pil_font(48)
+        # Ambient subtle geometric accents outside safe box (visible on TV/desktop)
+        bd.rectangle([0, 0, 2560, 16], fill=primary_rgb)
+        bd.rectangle([0, 1424, 2560, 1440], fill=accent_rgb)
+        # Safe center frame (1546x423)
+        bd.rounded_rectangle([507, 508, 2053, 931], radius=24, fill=(10, 16, 30), outline=primary_rgb, width=6)
+        bd.rectangle([507, 508, 539, 931], fill=accent_rgb)
+        font_btitle = self._load_pil_font(104)
+        font_btag = self._load_pil_font(40)
+        font_bmeta = self._load_pil_font(30)
         title_box = bd.textbbox((0, 0), channel.name, font=font_btitle)
-        bd.text(((2560 - (title_box[2] - title_box[0])) // 2, 585), channel.name, fill=(255, 255, 255), font=font_btitle)
-        tag_box = bd.textbbox((0, 0), channel.tagline[:72], font=font_btag)
-        bd.text(((2560 - (tag_box[2] - tag_box[0])) // 2, 745), channel.tagline[:72], fill=accent_rgb, font=font_btag)
-        banner_img.save(banner_path)
+        bd.text(((2560 - (title_box[2] - title_box[0])) // 2, 558), channel.name, fill=(255, 255, 255), font=font_btitle)
+        tag_box = bd.textbbox((0, 0), channel.tagline[:76], font=font_btag)
+        bd.text(((2560 - (tag_box[2] - tag_box[0])) // 2, 696), channel.tagline[:76], fill=accent_rgb, font=font_btag)
+        meta_line = f"{handle_str}  •  {schedule.get('cadence', 'Weekly')}  •  {schedule.get('time_ist', '18:30')} IST"
+        meta_box = bd.textbbox((0, 0), meta_line, font=font_bmeta)
+        bd.text(((2560 - (meta_box[2] - meta_box[0])) // 2, 782), meta_line, fill=(203, 213, 225), font=font_bmeta)
+        banner_tmp = banner_path.with_suffix(".tmp.png")
+        banner_img.save(banner_tmp, format="PNG")
+        os.replace(banner_tmp, banner_path)
 
         first_5 = (
             db.query(SeriesEpisode)
@@ -592,13 +728,21 @@ class MultiChannelYouTubeService:
                 )
             )
         )
+        custom_desc = str(meta_defaults.get("channel_description") or "").strip()
         editable_description = (
-            f"{channel.name} — {channel.tagline}\n\n"
-            f"Focus: {channel.niche}\n"
-            f"Cadence: {schedule.get('cadence', 'Weekly')} ({', '.join(schedule.get('days', []))} at {schedule.get('time_ist', '18:30')} IST)\n\n"
-            f"Transparency Disclosure: {disclosure}\n"
-            "Voice/Model Attributions (if applicable for episode): Auto-appended upon private upload.\n"
+            custom_desc
+            if custom_desc
+            else (
+                f"{channel.name} — {channel.tagline}\n\n"
+                f"Focus: {channel.niche}\n"
+                f"Cadence: {schedule.get('cadence', 'Weekly')} ({', '.join(schedule.get('days', []))} at {schedule.get('time_ist', '18:30')} IST)\n\n"
+                f"Transparency Disclosure: {disclosure}\n"
+                "Voice/Model Attributions (if applicable for episode): Auto-appended upon private upload.\n"
+            )
         )
+        keywords = list(meta_defaults.get("tags") or [])
+        playlists = list(meta_defaults.get("playlists") or CHANNEL_PLAYLISTS.get(channel.slug, ["Season 1"]))
+        verified_handle = bool(meta_defaults.get("handle_verified")) and bool(meta_defaults.get("youtube_handle"))
         return {
             "channel_id": channel.id,
             "slug": channel.slug,
@@ -607,9 +751,15 @@ class MultiChannelYouTubeService:
             "banner_png": str(banner_path),
             "logo_size": "1024x1024",
             "banner_size": "2560x1440 (safe center 1546x423)",
+            "youtube_handle": meta_defaults.get("youtube_handle"),
             "suggested_handles": CHANNEL_HANDLE_SUGGESTIONS.get(channel.slug, [f"@{channel.slug}"]),
-            "handle_availability_verified": False,
-            "handle_availability_note": "Unverified suggestions — check handle availability manually inside YouTube Studio before creating the channel.",
+            "handle_availability_verified": verified_handle,
+            "handle_availability_note": (
+                f"Verified created YouTube channel handle: {meta_defaults.get('youtube_handle')}"
+                if verified_handle
+                else "Unverified suggestions — check handle availability manually inside YouTube Studio before creating the channel."
+            ),
+            "keywords": keywords,
             "audience_setting": {
                 "classification": channel.audience_classification,
                 "made_for_kids_default": channel.made_for_kids_default,
@@ -618,7 +768,7 @@ class MultiChannelYouTubeService:
                 "id": cat_id,
                 "label": CATEGORY_LABELS.get(cat_id, "Entertainment"),
             },
-            "playlists": CHANNEL_PLAYLISTS.get(channel.slug, ["Season 1"]),
+            "playlists": playlists,
             "first_5_episode_titles": [
                 {"episode_number": ep.episode_number, "title": ep.title, "status": ep.status}
                 for ep in first_5

@@ -4,9 +4,9 @@ Budget: **₹0** (YouTube Data API v3 and YouTube Analytics API v2 provide free 
 
 Public publishing remains strictly **DISABLED** (`NEXUS_AUTO_PUBLISH_ENABLED=false`) until you intentionally authorize channels, review private uploads, and flip the switch.
 
-### Minimum 4-Step User Action Checklist (Connect All 5 Channels, ₹0)
+### Minimum 4-Step User Action Checklist (Connect All 4 Active Channels, ₹0)
 1. **Create one Google Cloud project without billing** -> enable **YouTube Data API v3** and **YouTube Analytics API** -> create one **Desktop app OAuth 2.0 Client ID** (`Client ID` + `Client Secret`), add your channel Google emails as OAuth Test Users.
-2. **Authorize each YouTube channel separately** using the InstalledAppFlow script below, selecting that specific **Brand Account / Channel** in Google's chooser so each channel gets its own isolated `REFRESH_TOKEN`.
+2. **Authorize each YouTube channel separately** using the InstalledAppFlow script below (or Tab 7 Local OAuth Wizard), selecting that specific **Brand Account / Channel** in Google's chooser (`@KnowledgeStreamAI`, `@NEXUSCinema-i4h`, `@OriginsUncovered-v9l`, `@WildHeartTales-f2j` — **never** a personal channel like Naveen Roman) so each channel gets its own isolated `REFRESH_TOKEN`.
 3. **Save isolated env vars via `setx`** (`YT_KNOWLEDGESTREAM_*`, `YT_NEXUS_CINEMA_*`, `YT_ORIGINS_UNCOVERED_*`, `YT_WILDHEART_*`, `YT_BEYOND_REALITY_*`) + optional `YOUTUBE_DATA_API_KEY`. Restart NEXUS backend.
 4. **Verify identity & private upload gate** cleanly: call `GET /api/channels/{channel_id}/verify-identity` (confirms exact bound channel title/ID without exposing secrets) and enqueue `privacy_status: "private"` upload.
 
@@ -18,11 +18,11 @@ Each NEXUS AI Studio channel uses its own prefix so a video destined for `wildhe
 
 | Channel | Env Prefix | Audience Setting (`madeForKids`) | Category ID |
 |---|---|---|---|
-| **KnowledgeStream AI** | `YT_KNOWLEDGESTREAM` | `false` (`general`) | `28` (Science & Tech) |
-| **NEXUS Cinema** | `YT_NEXUS_CINEMA` | `false` (`general`) | `1` (Film & Animation) |
-| **Origins Uncovered** | `YT_ORIGINS_UNCOVERED` | `false` (`general`) | `27` (Education) |
-| **WildHeart Stories** | `YT_WILDHEART` | Configurable (`family` default `false` unless targeted for kids) | `15` / `1` (Pets & Animals / Film) |
-| **Beyond Reality** | `YT_BEYOND_REALITY` | `false` (`general`) | `28` (Science & Tech) |
+| **KnowledgeStream AI** (`@KnowledgeStreamAI`) | `YT_KNOWLEDGESTREAM` | `false` (`general`) | `28` (Science & Tech) |
+| **NEXUS Cinema** (`@NEXUSCinema-i4h`) | `YT_NEXUS_CINEMA` | `false` (`general`) | `1` (Film & Animation) |
+| **Origins Uncovered** (`@OriginsUncovered-v9l`) | `YT_ORIGINS_UNCOVERED` | `false` (`general`) | `27` (Education) |
+| **WildHeart Tales** (`@WildHeartTales-f2j`) | `YT_WILDHEART` | Configurable (`family` / `madeForKids` default `true`) | `15` / `1` (Pets & Animals / Film) |
+| **Beyond Reality** *(Temporarily Paused)* | `YT_BEYOND_REALITY` | `false` (`general`) | `28` (Science & Tech) |
 
 Each channel expects:
 - `<PREFIX>_CLIENT_ID`
@@ -114,7 +114,7 @@ Keep these official free-tier Google Cloud and YouTube Data API v3 constraints i
 
 ## 6. Regional Trends, Channel Topics, and Audio Attribution Notes
 
-- **Supported Regional Video Signals:** NEXUS AI Studio's trend discovery uses official public category/region feeds (`videos.list` with `chart=mostPopular` and `regionCode`), paired cleanly with each channel's configured niche topics (`KnowledgeStream AI`, `NEXUS Cinema`, `Origins Uncovered`, `WildHeart Stories`, `Beyond Reality`).
+- **Supported Regional Video Signals:** NEXUS AI Studio's trend discovery uses official public category/region feeds (`videos.list` with `chart=mostPopular` and `regionCode`), paired cleanly with each channel's configured niche topics (`KnowledgeStream AI`, `NEXUS Cinema`, `Origins Uncovered`, `WildHeart Tales`, `Beyond Reality`).
 - **YouTube Music / Trending Audio Distinction:** YouTube Data API v3 does **not** expose an official standalone "YouTube Music Trending Songs" audio-track endpoint for automated BGM extraction, and creator music rights differ per track. NEXUS AI Studio therefore keeps background music strictly grounded in locally verified royalty-free / `CC0` / cleared synth & acoustic stems rather than scraping or redistributing third-party YouTube Music tracks.
 
 

@@ -122,6 +122,46 @@ MODEL_LICENSE_MATRIX: Dict[str, Dict[str, Any]] = {
         "commercial_ok": False,
         "notes": "Experimental free demo tier (~2-5 min/day). Do not rely on hosted ZeroGPU for heavy commercial batching; run Apache-2.0 weights on Kaggle/user GPUs instead.",
     },
+    "ResembleAI/chatterbox": {
+        "license": "MIT",
+        "commercial_ok": True,
+        "notes": "MIT expressive emotion voice engine (paired strictly with original synthetic character voice prompts).",
+    },
+    "ResembleAI/chatterbox-turbo": {
+        "license": "MIT",
+        "commercial_ok": True,
+        "notes": "MIT paralinguistic voice engine supporting [sigh]/[chuckle] and breathing cues.",
+    },
+    "hexgrad/Kokoro-82M": {
+        "license": "Apache-2.0",
+        "commercial_ok": True,
+        "notes": "Apache-2.0 compact multi-voice neural TTS supporting English & Hindi locally at zero cost.",
+    },
+    "parler-tts/parler-tts-mini-v1": {
+        "license": "Apache-2.0",
+        "commercial_ok": True,
+        "notes": "Ungated Apache-2.0 instruction-controlled emotional speech model.",
+    },
+    "ai4bharat/indic-parler-tts": {
+        "license": "Apache-2.0",
+        "commercial_ok": True,
+        "notes": "Apache-2.0 Indic multilingual TTS (requires HF gated terms acceptance + HF_TOKEN).",
+    },
+    "SWivid/F5-TTS": {
+        "license": "CC-BY-NC-4.0 (Emilia Dataset)",
+        "commercial_ok": False,
+        "notes": "BLOCKED FOR COMMERCIAL USE: Emilia pretrained weights carry NC clause.",
+    },
+    "TMElyralab/MuseTalk": {
+        "license": "MIT (MuseTalk v1.5 + Whisper-Tiny + SD-VAE-ft-MSE + BSD-3 face-alignment)",
+        "commercial_ok": True,
+        "notes": "Commercial-clean neural lip-sync running MediaPipe/face-alignment detector with zero InsightFace weights.",
+    },
+    "ByteDance/LatentSync-1.6": {
+        "license": "Apache-2.0 (Code) + OpenRAIL++ (Weights)",
+        "commercial_ok": True,
+        "notes": "Permitted for lawful commercial content with MediaPipe face alignment (InsightFace excluded).",
+    },
 }
 
 
@@ -215,6 +255,12 @@ class MusicDirectorAgent:
             "wan2.2-ti2v-5b": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
             "wan2.1-t2v-1.3b": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
             "ltx-video-0.9.5": "Lightricks/LTX-Video-0.9.5",
+            "tmelyralab/musetalk-v1.5": "TMElyralab/MuseTalk",
+            "musetalk-v1.5": "TMElyralab/MuseTalk",
+        }
+        _voice_aliases = {
+            "kabir": "kokoro_drama_male",
+            "meera": "kokoro_drama_female",
         }
         for mid in sorted(set(m for m in models_used if m)):
             canonical = _aliases.get(mid.lower(), mid)
@@ -228,7 +274,8 @@ class MusicDirectorAgent:
                     blockers.append(f"Non-commercial/restricted asset '{mid}': {info['notes']}")
 
         for vid in sorted(set(v for v in voice_ids_used if v)):
-            vinfo = COMMERCIAL_VOICE_CATALOG.get(vid)
+            canonical_v = _voice_aliases.get(vid.lower(), vid)
+            vinfo = COMMERCIAL_VOICE_CATALOG.get(canonical_v)
             if not vinfo:
                 blockers.append(f"Unknown voice profile '{vid}' — license unverified.")
             else:

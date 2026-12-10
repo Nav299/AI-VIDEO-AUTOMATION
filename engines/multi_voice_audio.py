@@ -253,7 +253,14 @@ def voice_inventory_status() -> Dict[str, Any]:
         "supported_languages": langs,
         "hindi_note": hindi_note,
         "lipsync_audit": LIPSYNC_ENGINE_AUDIT,
+        "upgraded_voice_benchmark_catalog": _get_voice_catalog_eval(),
     }
+
+
+def _get_voice_catalog_eval() -> List[Dict[str, Any]]:
+    from engines.human_voice_engine import VOICE_ENGINE_EVALUATION_CATALOG
+
+    return VOICE_ENGINE_EVALUATION_CATALOG
 
 
 def evaluate_lipsync_capability(render_mode: str = "neural_video", gpu_available: bool = False) -> Dict[str, Any]:
@@ -303,6 +310,12 @@ class MultiSpeakerAudioEngine:
             self._voices[model_file] = PiperVoice.load(str(mpath))
         return self._voices[model_file]
 
+    def _get_kokoro(self):
+        try:
+            return self._load_kokoro()
+        except Exception:
+            return None
+
     def _load_kokoro(self):
         if self._kokoro is None:
             if not KOKORO_MODEL_PATH.exists() or not KOKORO_VOICES_PATH.exists():
@@ -342,34 +355,24 @@ class MultiSpeakerAudioEngine:
         raw_wav = output_wav.with_suffix(".raw.wav")
 
         if backend == "kokoro":
+            from engines.human_voice_engine import synthesize_expressive_kokoro_turn
+
             kokoro = self._load_kokoro()
-            emo_speed = {
-                "excited": 1.07,
-                "intense": 1.05,
-                "tense": 1.04,
-                "sad": 0.90,
-                "empathetic": 0.94,
-                "reflective": 0.92,
-            }.get(emotion.lower(), 1.0)
-            lang_code = "hi" if meta["language"] == "hi" else "en-us"
-            samples, sr = kokoro.create(
-                text,
-                voice=str(meta["kokoro_voice"]),
-                speed=round(emo_speed, 2),
-                lang=lang_code,
+            synth_meta = synthesize_expressive_kokoro_turn(
+                kokoro_obj=kokoro,
+                text=text,
+                voice_key=str(meta.get("kokoro_voice") if voice_id not in {"host_male", "scientist_female", "elder_wise", "narrator_warm", "companion_bright", "hero_male", "hindi_male", "hindi_female"} else voice_id),
+                emotion=emotion,
+                output_wav=raw_wav,
+                language=str(meta.get("language") or language),
             )
-            pcm = (np.clip(samples, -1.0, 1.0) * 32767.0).astype(np.int16)
-            with wave.open(str(raw_wav), "wb") as wf:
-                wf.setnchannels(1)
-                wf.setsampwidth(2)
-                wf.setframerate(int(sr))
-                wf.writeframes(pcm.tobytes())
         else:
             if not (PIPER_WEIGHTS_DIR / model_file).exists():
                 meta = COMMERCIAL_VOICE_CATALOG["narrator_warm"]
                 model_file = meta["model_file"]
 
             from piper.config import SynthesisConfig
+            from engines.human_voice_engine import normalize_pronunciation
 
             voice = self._load_piper(model_file)
             emo_rate = {
@@ -379,19 +382,21 @@ class MultiSpeakerAudioEngine:
                 "sad": 1.12,
                 "empathetic": 1.08,
                 "reflective": 1.10,
+                "whisper": 1.15,
             }.get(emotion.lower(), 1.0)
             length_scale = round(float(meta["length_scale"]) * emo_rate, 3)
 
             syn_kwargs: Dict[str, Any] = {
                 "length_scale": length_scale,
-                "noise_scale": 0.52,
-                "noise_w_scale": 0.72,
+                "noise_scale": 0.55,
+                "noise_w_scale": 0.78,
             }
             if meta["speaker_id"] is not None:
                 syn_kwargs["speaker_id"] = int(meta["speaker_id"])
 
+            spoken_piper = normalize_pronunciation(text) if meta.get("language") == "en" else text
             with wave.open(str(raw_wav), "wb") as wf:
-                voice.synthesize_wav(text, wf, syn_config=SynthesisConfig(**syn_kwargs))
+                voice.synthesize_wav(spoken_piper, wf, syn_config=SynthesisConfig(**syn_kwargs))
 
         # Apply subtle character pitch shift when configured cleanly via FFmpeg
         semitones = float(meta["pitch_semitones"])
@@ -429,15 +434,15 @@ class MultiSpeakerAudioEngine:
             sr = wf.getframerate()
             pcm = wf.readframes(wf.getnframes())
         speech = np.frombuffer(pcm, dtype=np.int16).astype(np.float64) / 32767.0
-        peak = float(np.max(np.abs(speech))) if len(speech) else 0.0
-        if peak > 0.01:
-            speech = speech * (0.88 / peak)
+        from engines.human_voice_engine import _studio_room_tone, apply_human_acoustics_and_loudness
+
+        speech, _ = apply_human_acoustics_and_loudness(speech, sr, emotion=emotion)
         speech_dur = round(len(speech) / float(sr), 3)
 
-        # Pad to exact target_window_s so multi-scene video + dialogue remain frame-locked
+        # Pad cleanly to target_window_s with natural studio room-tone air (never digital zero mute!)
         total_samples = int(round(sr * target_window_s))
-        pad_start = int(round(sr * 0.22))
-        out_arr = np.zeros(total_samples, dtype=np.float64)
+        pad_start = int(round(sr * 0.16))
+        out_arr = _studio_room_tone(sr, total_samples, level=0.0040)
         usable = min(len(speech), max(0, total_samples - pad_start))
         if usable > 0:
             out_arr[pad_start : pad_start + usable] = speech[:usable]

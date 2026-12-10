@@ -9,14 +9,21 @@ import sys
 import tempfile
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
 from backend.config import Settings
-from backend.db_models import ChannelProfile, ProductionJob, SeriesEpisode
+from backend.db_models import (
+    ChannelAnalyticsSnapshot,
+    ChannelProfile,
+    ChannelPublishJob,
+    ProductionJob,
+    SeriesEpisode,
+    TrendSignal,
+)
 from workflows.production_pipeline import ProductionWorkflowRunner
 
 
@@ -238,8 +245,9 @@ class MultiChannelProductionScheduler:
         skipped: List[Dict[str, str]] = []
 
         for ch in channels:
-            if ch.emergency_stopped or not ch.is_active:
-                skipped.append({"channel_slug": ch.slug, "reason": "Channel paused / emergency stopped."})
+            sched_cfg = json.loads(ch.publishing_schedule_json or "{}")
+            if ch.emergency_stopped or not ch.is_active or sched_cfg.get("scheduling_enabled") is False:
+                skipped.append({"channel_slug": ch.slug, "reason": "Channel scheduling temporarily paused / emergency stopped (existing work preserved)."})
                 continue
 
             next_ep = (
@@ -295,8 +303,9 @@ class MultiChannelProductionScheduler:
         force_channel_slug: Optional[str] = None,
         clip_provider_fn: Optional[Any] = None,
         gpu_runner: Optional[Any] = None,
+        refresh_live_signals: bool = True,
     ) -> Dict[str, Any]:
-        """Execute a full resumable autonomous cycle: select -> script -> scene jobs -> render/submit/retrieve -> compose -> gates -> pending_review."""
+        """Execute a full resumable 6-stage autonomous cycle: trend/analytics -> script -> clips -> compose -> gates -> publish prep."""
         if not self._EXECUTION_LOCK.acquire(blocking=False):
             return {
                 "status": "skipped_concurrent_execution",
@@ -315,10 +324,179 @@ class MultiChannelProductionScheduler:
                 force_channel_slug=force_channel_slug,
                 clip_provider_fn=clip_provider_fn,
                 gpu_runner=gpu_runner,
+                refresh_live_signals=refresh_live_signals,
             )
         finally:
             self._release_process_lock(proc_lock)
             self._EXECUTION_LOCK.release()
+
+    def _gather_trend_and_analytics_feedback(
+        self,
+        db: Session,
+        ch: ChannelProfile,
+        refresh_live: bool = True,
+    ) -> Dict[str, Any]:
+        """Stage 0b: Gather channel trend signals and live YouTube analytics feedback cleanly."""
+        from agents.channel_series_engine import MultiChannelSeriesManager
+        from agents.trend_intelligence import TrendIntelligenceAgent
+        from publishing.multi_channel_youtube import MultiChannelYouTubeService
+
+        allow_net = bool(refresh_live and "unittest" not in sys.modules)
+        now = datetime.now(timezone.utc)
+
+        trends = (
+            db.query(TrendSignal)
+            .filter(TrendSignal.channel_id == ch.id)
+            .order_by(TrendSignal.priority_score.desc(), TrendSignal.retrieved_at.desc())
+            .limit(5)
+            .all()
+        )
+        stale_trends = True
+        if trends and trends[0].retrieved_at:
+            ret_dt = trends[0].retrieved_at
+            if ret_dt.tzinfo is None:
+                ret_dt = ret_dt.replace(tzinfo=timezone.utc)
+            stale_trends = (now - ret_dt) > timedelta(hours=12)
+
+        trend_refresh_status = "cached" if trends else "none"
+        if (not trends or stale_trends) and allow_net:
+            try:
+                TrendIntelligenceAgent().refresh_trends_for_channel(db, channel_id=ch.id, region="IN")
+                trends = (
+                    db.query(TrendSignal)
+                    .filter(TrendSignal.channel_id == ch.id)
+                    .order_by(TrendSignal.priority_score.desc(), TrendSignal.retrieved_at.desc())
+                    .limit(5)
+                    .all()
+                )
+                trend_refresh_status = "live_refreshed"
+            except Exception as exc:
+                trend_refresh_status = f"cached_fallback ({type(exc).__name__})"
+
+        yt_svc = MultiChannelYouTubeService(self.settings)
+        latest_snap = (
+            db.query(ChannelAnalyticsSnapshot)
+            .filter(ChannelAnalyticsSnapshot.channel_id == ch.id)
+            .order_by(ChannelAnalyticsSnapshot.fetched_at.desc())
+            .first()
+        )
+        stale_snap = True
+        if latest_snap and latest_snap.fetched_at:
+            f_dt = latest_snap.fetched_at
+            if f_dt.tzinfo is None:
+                f_dt = f_dt.replace(tzinfo=timezone.utc)
+            stale_snap = (now - f_dt) > timedelta(hours=6)
+
+        if allow_net and yt_svc.oauth_wizard.load_channel_credentials(ch) and (not latest_snap or not latest_snap.is_verified_live or stale_snap):
+            try:
+                latest_snap = yt_svc.fetch_channel_analytics(db, ch)
+            except Exception:
+                pass
+
+        freq_rec = MultiChannelSeriesManager.recommend_adaptive_frequency(db, ch, latest_snap)
+        ret_pct = getattr(latest_snap, "retention_pct", None) if latest_snap else None
+        views = getattr(latest_snap, "views", None) if latest_snap else None
+        hook_directive = (
+            f"Tighten 0-3s opening hook to lift retention from {ret_pct}% toward >=55%."
+            if ret_pct is not None and ret_pct < 55.0
+            else "Maintain strong 3s curiosity hook, scene variety, and grounded continuity."
+        )
+        top_trend = (
+            {
+                "topic": trends[0].topic,
+                "suggested_idea": trends[0].suggested_idea,
+                "source_name": trends[0].source_name,
+                "priority_score": trends[0].priority_score,
+            }
+            if trends
+            else None
+        )
+        return {
+            "trend_refresh_status": trend_refresh_status,
+            "trend_signals_count": len(trends),
+            "top_trend": top_trend,
+            "analytics_connected": bool(latest_snap and latest_snap.is_verified_live),
+            "latest_views": views,
+            "latest_retention_pct": ret_pct,
+            "recommended_weekly_target": freq_rec.get("recommended_weekly_target"),
+            "analytics_rationale": freq_rec.get("rationale"),
+            "hook_directive": hook_directive,
+        }
+
+    def _prepare_publishing_bundle(
+        self,
+        db: Session,
+        ch: ChannelProfile,
+        sr: Optional[Any],
+        ep: SeriesEpisode,
+        ep_dir: Path,
+        gate: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Stage 6: Export EN/TE localization + MLA tracks & stage private-only publish readiness manifest."""
+        from publishing.localization_mla import export_episode_localization_and_mla
+        from publishing.multi_channel_youtube import MultiChannelYouTubeService
+
+        loc_bundles: Dict[str, Any] = {}
+        if sr is not None:
+            try:
+                langs = json.loads(ch.supported_languages_json or '["en", "te"]')
+                loc_res = export_episode_localization_and_mla(self.settings, ch, sr, ep, languages=langs or ["en", "te"])
+                loc_bundles = {
+                    lg: {
+                        "captions_srt_path": info.get("captions_srt_path"),
+                        "audio_track_m4a_path": info.get("audio_track_m4a_path"),
+                        "duration_s": info.get("duration_s"),
+                    }
+                    for lg, info in (loc_res.get("bundles") or {}).items()
+                }
+            except Exception as exc:
+                loc_bundles = {"error": f"{type(exc).__name__}: {str(exc)[:180]}"}
+
+        yt_svc = MultiChannelYouTubeService(self.settings)
+        cred = yt_svc.channel_credentials_status(ch)
+        meta_defaults = json.loads(ch.metadata_defaults_json or "{}")
+        playlists = list(meta_defaults.get("playlists") or ["Season 1"])
+        dup_exists = (
+            db.query(ChannelPublishJob)
+            .filter(
+                (ChannelPublishJob.episode_id == ep.id)
+                | ((ChannelPublishJob.content_hash == ep.pilot_video_sha256) & ChannelPublishJob.content_hash.isnot(None)),
+                ChannelPublishJob.status.in_(["UPLOADED_PRIVATE", "PUBLISHED"]),
+            )
+            .first()
+            is not None
+        )
+        attr_footer = str(gate.get("checks", {}).get("licensing", {}).get("attribution_footer") or "")
+        prep_manifest = {
+            "channel_id": ch.id,
+            "channel_slug": ch.slug,
+            "channel_name": ch.name,
+            "youtube_channel_ref": ch.youtube_channel_ref,
+            "expected_youtube_handle": meta_defaults.get("youtube_handle"),
+            "oauth_configured": bool(cred.get("oauth_configured")),
+            "episode_id": ep.id,
+            "episode_number": ep.episode_number,
+            "title": ep.title,
+            "playlist_name": playlists[0],
+            "tags": list(meta_defaults.get("tags") or []),
+            "made_for_kids": bool(ch.made_for_kids_default),
+            "contains_synthetic_media": True,
+            "privacy_status": "private",
+            "auto_publish_enabled": bool(self.settings.auto_publish_enabled),
+            "requires_human_approval": True,
+            "approval_status": ep.approval_status,
+            "quality_overall_passed": bool(gate.get("overall_passed")),
+            "commercial_publish_cleared": bool(gate.get("checks", {}).get("licensing", {}).get("commercial_publish_cleared")),
+            "duplicate_upload_detected": dup_exists,
+            "attribution_footer": attr_footer,
+            "video_path": ep.pilot_video_path,
+            "video_sha256": ep.pilot_video_sha256,
+            "localization_mla": loc_bundles,
+            "prepared_at": datetime.now(timezone.utc).isoformat(),
+        }
+        prep_path = ep_dir / "publish_preparation.json"
+        self._atomic_write_json(prep_path, prep_manifest)
+        return {"publish_preparation_path": str(prep_path), **prep_manifest}
 
     def _execute_cycle_locked(
         self,
@@ -326,6 +504,7 @@ class MultiChannelProductionScheduler:
         force_channel_slug: Optional[str] = None,
         clip_provider_fn: Optional[Any] = None,
         gpu_runner: Optional[Any] = None,
+        refresh_live_signals: bool = True,
     ) -> Dict[str, Any]:
         import hashlib
         from agents.dialogue_screenplay_engine import build_dialogue_screenplay
@@ -412,19 +591,34 @@ class MultiChannelProductionScheduler:
         policy = CHANNEL_VIDEO_POLICY.get(ch.slug, CHANNEL_VIDEO_POLICY["nexus_cinema"])
         ep_dir = self.settings.storage_dir / "multi_channel" / ch.slug / f"ep_{ep.episode_number:02d}"
         ep_dir.mkdir(parents=True, exist_ok=True)
+        sr = db.get(SeriesBible, ep.series_id)
 
-        # Stage 1: Generate or retrieve screenplay
+        # Stage 1a: Trend Research & Analytics Feedback
+        feedback = self._gather_trend_and_analytics_feedback(db, ch, refresh_live=refresh_live_signals)
+        resume["trend_context"] = feedback.get("top_trend")
+        resume["analytics_feedback"] = {
+            "analytics_connected": feedback.get("analytics_connected"),
+            "recommended_weekly_target": feedback.get("recommended_weekly_target"),
+            "hook_directive": feedback.get("hook_directive"),
+        }
+        resume["stage"] = "TREND_AND_ANALYTICS_READY"
+        self._save_state(st)
+
+        # Stage 1b: Generate or retrieve screenplay guided by trend/analytics context
         sp = json.loads(ep.screenplay_json or "{}")
         if not sp or len(sp.get("scenes", [])) < 9:
-            sr = db.get(SeriesBible, ep.series_id)
             chars = json.loads((sr.character_registry_json if sr else "[]") or "[]")
             locs = json.loads((sr.locations_json if sr else "[]") or "[]")
+            premise_enriched = ep.summary or ""
+            if feedback.get("top_trend"):
+                premise_enriched += f" Trend context: {feedback['top_trend']['suggested_idea']}"
+            premise_enriched += f" Hook guidance: {feedback['hook_directive']}"
             sp = build_dialogue_screenplay(
                 channel_slug=ch.slug,
                 channel_name=ch.name,
                 visual_style=ch.visual_style_default,
                 episode_title=ep.title,
-                premise=ep.summary,
+                premise=premise_enriched,
                 characters=chars,
                 locations=locs,
                 target_duration_seconds=max(45, int(ep.target_duration_seconds or 45)),
@@ -432,6 +626,7 @@ class MultiChannelProductionScheduler:
                 use_live_llm=False,
                 seed_root=9100 + ep.episode_number * 20,
             )
+            sp["trend_feedback"] = feedback
             ep.screenplay_json = json.dumps(sp)
             ep.status = "SCRIPT_READY"
             db.commit()
@@ -644,6 +839,9 @@ class MultiChannelProductionScheduler:
         ep.approval_status = "pending_review"
         db.commit()
 
+        # Stage 6: Publishing preparation (EN/TE MLA export + private-only staging manifest)
+        prep_info = self._prepare_publishing_bundle(db, ch, sr, ep, ep_dir, gate)
+
         st["in_flight_episode"] = None
         st.setdefault("completed_episodes", {})[ep.id] = {
             "channel_slug": ch.slug,
@@ -651,6 +849,7 @@ class MultiChannelProductionScheduler:
             "pilot_video_path": ep.pilot_video_path,
             "duration_s": comp["final_duration_seconds"],
             "overall_passed": gate["overall_passed"],
+            "publish_preparation_path": prep_info["publish_preparation_path"],
             "completed_at": datetime.now(timezone.utc).isoformat(),
         }
         self._save_state(st)
@@ -667,6 +866,16 @@ class MultiChannelProductionScheduler:
             "commercial_publish_cleared": gate["checks"]["licensing"]["commercial_publish_cleared"],
             "thumbnail_overflow_validated": comp["thumbnails"].get("text_overflow_validated", True),
             "scene_jobs_path": str(scene_jobs_path),
+            "pipeline_stages": [
+                "trend_research",
+                "analytics_feedback",
+                "episode_generation",
+                "editing",
+                "quality_checks",
+                "publishing_preparation",
+            ],
+            "trend_context": feedback,
+            "publishing_preparation": prep_info,
         }
 
     def _render_local_knowledgestream_clips(
@@ -682,13 +891,14 @@ class MultiChannelProductionScheduler:
         clips_dir = ep_dir / "clips"
         clips_dir.mkdir(parents=True, exist_ok=True)
         # Discover verified local screenshots / branding banners inside repo cleanly
-        cands = [
-            p for p in (
-                self.settings.storage_dir.parent / "assets" / "branding" / "knowledgestream_ai_banner.png",
-                self.settings.storage_dir.parent / "assets" / "branding" / "knowledgestream_ai_logo.png",
-            )
-            if p.exists()
-        ]
+        ep1_clips_dir = self.settings.storage_dir / "multi_channel" / "knowledgestream_ai" / "ep_01" / "clips"
+        cands: List[Path] = sorted(ep1_clips_dir.glob("ks_clip_*.png")) if ep1_clips_dir.exists() else []
+        for bp in (
+            self.settings.storage_dir.parent / "assets" / "branding" / "knowledgestream_ai_banner.png",
+            self.settings.storage_dir.parent / "assets" / "branding" / "knowledgestream_ai_logo.png",
+        ):
+            if bp.exists() and bp not in cands:
+                cands.append(bp)
         out_clips: List[Path] = []
         for idx, sj in enumerate(scene_jobs):
             out_mp4 = clips_dir / f"auto_clip_{sj['scene_index']:02d}.mp4"

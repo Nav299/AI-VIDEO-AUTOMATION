@@ -164,7 +164,7 @@ def evaluate_channel_quality_gates(
         fictional_ok = "not real" in str(screenplay.get("disclosure", "")).lower() or "fictional" in str(screenplay.get("disclosure", "")).lower()
         checks["animal_fictional_disclosure"] = {"passed": fictional_ok}
         if not fictional_ok:
-            blockers.append("WildHeart Stories must explicitly disclose AI-generated fictional animal scenes (not real rescue footage).")
+            blockers.append("WildHeart Tales must explicitly disclose AI-generated fictional animal scenes (not real rescue footage).")
 
     # 5. COPPA & Synthetic Media classification
     checks["coppa_and_synthetic"] = {

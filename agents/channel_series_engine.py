@@ -36,8 +36,32 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "music_style_default": "uplifting_minimal_tech",
         "publishing_schedule": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "time_ist": "18:30", "cadence": "7x/week", "weekly_target_videos": 7, "ready_buffer_target": 5, "supported_weekly_targets": [3, 5, 7, 10, 14]},
         "metadata_defaults": {
+            "youtube_handle": "@KnowledgeStreamAI",
+            "handle_verified": True,
             "category_id": "28",
-            "tags": ["AI tools", "Virtual Teacher", "Codexa", "NEXUS AI Studio", "NEXUS Mobile"],
+            "tags": [
+                "KnowledgeStream AI",
+                "AI tools",
+                "open source AI",
+                "local LLM",
+                "ONNX TTS",
+                "AI video automation",
+                "Virtual Teacher",
+                "Codexa",
+                "NEXUS AI Studio",
+                "machine learning workflows",
+            ],
+            "playlists": [
+                "Season 1: Autonomous AI Architecture",
+                "Local ONNX Voice & Audio Engineering",
+                "Zero-Cost Open-Source GPU Workflows",
+            ],
+            "channel_description": (
+                "KnowledgeStream AI (@KnowledgeStreamAI) explores practical, transparent open-source AI engineering — "
+                "from offline ONNX voice pipelines and local LLMs to zero-cost neural video orchestration and real "
+                "NEXUS AI Studio / Virtual Teacher / Codexa workflows.\n\n"
+                "All episodes distinguish verified implemented capabilities from planned modules and cite measured local benchmarks."
+            ),
             "claim_policy": "verified_implemented_vs_planned_product_features",
             "verified_products": ["Virtual Teacher", "CodexaAI-Engine", "NEXUS AI Studio", "NEXUS Mobile (Planned Companion App)"],
         },
@@ -65,8 +89,31 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "music_style_default": "emotional_strings_piano",
         "publishing_schedule": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "time_ist": "20:00", "cadence": "7x/week", "weekly_target_videos": 7, "ready_buffer_target": 5, "supported_weekly_targets": [3, 5, 7, 10, 14]},
         "metadata_defaults": {
+            "youtube_handle": "@NEXUSCinema-i4h",
+            "handle_verified": True,
             "category_id": "1",
-            "tags": ["short film", "emotional story", "drama", "cinematic"],
+            "tags": [
+                "NEXUS Cinema",
+                "AI short film",
+                "emotional short film",
+                "cinematic drama",
+                "Crossroad Letters",
+                "micro short film",
+                "romantic short film",
+                "motivational story",
+                "indie drama",
+                "vertical cinema",
+            ],
+            "playlists": [
+                "Season 1: Crossroad Letters",
+                "60-Second Emotional Short Films",
+                "Drama, Romance & Suspense Shorts",
+            ],
+            "channel_description": (
+                "NEXUS Cinema (@NEXUSCinema-i4h) presents original 45-180s AI-crafted emotional short films across love, "
+                "comedy, breakup, family drama, suspense, and resilience — beginning with Season 1: Crossroad Letters.\n\n"
+                "Transparency: Original fictional characters and synthetic AI-assisted visual/voice production."
+            ),
             "claim_policy": "original_fictional_drama",
         },
         "credential_env_prefix": "YT_NEXUS_CINEMA",
@@ -93,8 +140,31 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "music_style_default": "ambient_archaeological_pulse",
         "publishing_schedule": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "time_ist": "19:00", "cadence": "7x/week", "weekly_target_videos": 7, "ready_buffer_target": 5, "supported_weekly_targets": [3, 5, 7, 10, 14]},
         "metadata_defaults": {
+            "youtube_handle": "@OriginsUncovered-v9l",
+            "handle_verified": True,
             "category_id": "27",
-            "tags": ["history", "human evolution", "science", "discoveries"],
+            "tags": [
+                "Origins Uncovered",
+                "human evolution",
+                "ancient history",
+                "archaeology documentary",
+                "science history",
+                "ancient inventions",
+                "civilization origins",
+                "controlled fire",
+                "educational shorts",
+                "evidence first",
+            ],
+            "playlists": [
+                "Season 1: Sparks Before Empires",
+                "Human Evolution & Prehistory",
+                "Ancient Inventions & Science Milestones",
+            ],
+            "channel_description": (
+                "Origins Uncovered (@OriginsUncovered-v9l) traces human evolution, ancient discoveries, metallurgy, "
+                "cooking, money, and early civilization through an evidence-first lens.\n\n"
+                "Transparency: Visual reconstructions accompany cited peer-reviewed archaeological and scientific sources."
+            ),
             "claim_policy": "evidence_plus_dramatization_disclosure",
         },
         "credential_env_prefix": "YT_ORIGINS_UNCOVERED",
@@ -102,14 +172,14 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
     },
     {
         "slug": "wildheart_stories",
-        "name": "WildHeart Stories",
+        "name": "WildHeart Tales",
         "niche": "Cinematic fictional animal adventures, unlikely friendships, and emotional wilderness tales",
         "tagline": "Gentle courage across golden forests and open skies.",
         "branding": {
             "primary_color": "#10B981",
             "accent_color": "#FBBF24",
             "font_style": "Warm Rounded Sans",
-            "watermark": "WILDHEART STORIES",
+            "watermark": "WILDHEART TALES",
             "thumbnail_template": "golden_forest_duo",
         },
         "default_language": "en",
@@ -121,8 +191,31 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "music_style_default": "gentle_storybook_acoustic",
         "publishing_schedule": {"days": ["Wed", "Sat", "Sun"], "time_ist": "17:00", "cadence": "3x/week", "weekly_target_videos": 3, "ready_buffer_target": 3, "supported_weekly_targets": [3, 5, 7, 10, 14]},
         "metadata_defaults": {
+            "youtube_handle": "@WildHeartTales-f2j",
+            "handle_verified": True,
             "category_id": "15",
-            "tags": ["animal story", "heartwarming", "wildlife fiction", "friendship"],
+            "tags": [
+                "WildHeart Tales",
+                "animated animal stories",
+                "heartwarming animal tale",
+                "Tiki and Leo",
+                "Lanterns of Cedar Hollow",
+                "bedtime animal stories",
+                "family friendly animation",
+                "3D animal adventure",
+                "AI animated story",
+                "friendship stories",
+            ],
+            "playlists": [
+                "Season 1: Lanterns of Cedar Hollow",
+                "Tiki & Leo Woodland Adventures",
+                "Heartwarming Bedtime & Family Tales",
+            ],
+            "channel_description": (
+                "WildHeart Tales (@WildHeartTales-f2j) shares gentle, family-safe 3D animated animal adventures about "
+                "friendship, kindness, and quiet courage — starting with Tiki & Leo in Season 1: Lanterns of Cedar Hollow.\n\n"
+                "Transparency: AI-generated fictional animated animal stories (not real wildlife or rescue footage)."
+            ),
             "claim_policy": "fictional_ai_animal_story_not_real_rescue",
         },
         "credential_env_prefix": "YT_WILDHEART",
@@ -147,7 +240,7 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "visual_style_default": "sci_fi_speculative",
         "voice_preferences": {"primary": "scientist_female", "secondary": "host_male", "narrator": "host_male"},
         "music_style_default": "deep_synth_cosmic",
-        "publishing_schedule": {"days": ["Mon", "Wed", "Fri", "Sat", "Sun"], "time_ist": "21:00", "cadence": "5x/week", "weekly_target_videos": 5, "ready_buffer_target": 4, "supported_weekly_targets": [3, 5, 7, 10, 14]},
+        "publishing_schedule": {"days": ["Mon", "Wed", "Fri", "Sat", "Sun"], "time_ist": "21:00", "cadence": "Paused (5th channel deferred)", "weekly_target_videos": 5, "ready_buffer_target": 4, "supported_weekly_targets": [3, 5, 7, 10, 14], "scheduling_enabled": False},
         "metadata_defaults": {
             "category_id": "28",
             "tags": ["what if", "future tech", "science fiction", "cosmos"],

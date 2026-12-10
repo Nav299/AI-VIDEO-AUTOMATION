@@ -567,7 +567,7 @@ def get_channel_branding_asset(slug: str, asset_kind: str):
     asset_path = Path(__file__).resolve().parent.parent / "assets" / "branding" / f"{safe_slug}_{asset_kind}.png"
     if not asset_path.exists():
         raise HTTPException(status_code=404, detail="Branding asset not generated yet.")
-    return FileResponse(asset_path)
+    return FileResponse(asset_path, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 @router.get("/oauth-setup-guide")
@@ -686,7 +686,7 @@ def youtube_oauth_loopback_callback(
                 content=(
                     "<html><body style='font-family:sans-serif;padding:28px;background:#0b1120;color:#e2e8f0'>"
                     f"<h2 style='color:#34d399'>YouTube Connected: {res['channel_slug']}</h2>"
-                    f"<p>Verified Channel: <strong>{res['verified_channel_title']}</strong> (<code>{res['verified_channel_id']}</code>)</p>"
+                    f"<p>Verified Channel: <strong>{res['verified_channel_title']}</strong> ({res.get('verified_channel_handle') or 'no-handle'}, <code>{res['verified_channel_id']}</code>)</p>"
                     "<p>Tokens stored locally in your isolated channel vault. You can close this window and refresh the NEXUS Dashboard.</p>"
                     "</body></html>"
                 )
@@ -751,7 +751,7 @@ def get_production_capacity_estimate() -> Dict[str, Any]:
                 "seconds_per_clip_measured": "587.0s - 588.5s",
                 "minutes_per_9_scene_episode_with_setup": 92.0,
                 "weekly_capacity_if_dedicated_episodes": 19,
-                "recommended_daily_mix_episodes": "1 episode every 2 days (or 3-4/week) for WildHeart Stories",
+                "recommended_daily_mix_episodes": "1 episode every 2 days (or 3-4/week) for WildHeart Tales",
             },
         },
         "sustainable_weekly_initial_queue": {
@@ -760,7 +760,7 @@ def get_production_capacity_estimate() -> Dict[str, Any]:
                 "knowledgestream_ai": "4/week (local FFmpeg/UI, 0 GPU hrs)",
                 "nexus_cinema": "3/week (LTX-Video-0.9.5, ~1.2 GPU hrs/week)",
                 "origins_uncovered": "3/week (LTX-Video-0.9.5, ~1.2 GPU hrs/week)",
-                "beyond_reality": "2/week (LTX-Video-0.9.5, ~0.8 GPU hrs/week)",
+                "beyond_reality": "0/week (scheduling temporarily paused — 5th channel deferred; existing pilot preserved)",
                 "wildheart_stories": "2/week (Wan2.2-TI2V-5B INT8, ~3.1 GPU hrs/week)",
             },
             "total_weekly_kaggle_gpu_hours_estimated": 6.3,
@@ -928,3 +928,158 @@ def build_episode_character_packs(
         src = portrait_cands[0] if portrait_cands else None
         packs = [mgr.build_character_reference_pack(ch.slug, c, src) for c in chars]
         return {"channel_slug": ch.slug, "character_packs": packs}
+
+
+@router.get("/pilot-review-wall", response_class=HTMLResponse)
+def get_four_channel_pilot_review_wall(request: Request) -> HTMLResponse:
+    """Interactive 4-channel Episode 1 video review wall, YouTube Studio setup checklist & copy helper."""
+    import html as _html
+
+    priority = ("knowledgestream_ai", "nexus_cinema", "origins_uncovered", "wildheart_stories")
+    with _db(request) as db:
+        svc = MultiChannelYouTubeService(_settings(request))
+        cards: List[str] = []
+        for slug in priority:
+            ch = db.query(ChannelProfile).filter(ChannelProfile.slug == slug).first()
+            if not ch:
+                continue
+            ep = (
+                db.query(SeriesEpisode)
+                .filter(SeriesEpisode.channel_id == ch.id, SeriesEpisode.episode_number == 1)
+                .first()
+            )
+            if not ep:
+                continue
+            kit = svc.generate_channel_branding_kit(db, ch)
+            st = svc.channel_credentials_status(ch)
+            qr = json.loads(ep.quality_report_json or "{}")
+            lic = (qr.get("checks") or {}).get("licensing") or {}
+            dur = ((qr.get("checks") or {}).get("duration") or {}).get("actual_seconds") or 45
+            uc_id = ch.youtube_channel_ref
+            studio_img_url = f"https://studio.youtube.com/channel/{uc_id}/editing/images"
+            studio_info_url = f"https://studio.youtube.com/channel/{uc_id}/editing/details"
+            desc_text = kit.get("editable_description_template") or ""
+            kw_text = ", ".join(kit.get("keywords") or [])
+            pl_text = " | ".join(kit.get("playlists") or [])
+            logo_file = Path(kit["logo_png"])
+            banner_file = Path(kit["banner_png"])
+            attr_footer = lic.get("attribution_footer") or "None required (Apache-2.0 / CC0 / MIT)"
+            kids_flag = "Yes — Made for Kids" if ch.made_for_kids_default else "No — General Audience"
+            cards.append(
+                f"""
+                <section class="card" data-ep-id="{_html.escape(ep.id)}" data-sha="{_html.escape(ep.pilot_video_sha256 or '')}">
+                  <div class="hdr">
+                    <div>
+                      <h2>{_html.escape(ch.name)} <span class="hdl">{_html.escape(st.get('verified_channel_handle') or kit.get('youtube_handle') or '')}</span></h2>
+                      <div class="sub">Channel ID: <code>{_html.escape(uc_id)}</code> • Audience: <strong>{_html.escape(kids_flag)}</strong></div>
+                    </div>
+                    <span class="badge {'ok' if ep.approval_status == 'approved' else 'warn'}" id="app-{_html.escape(ep.id)}">{_html.escape(ep.approval_status.upper())}</span>
+                  </div>
+                  <h3>Ep 1: {_html.escape(ep.title)} ({dur}s)</h3>
+                  <div class="media-grid">
+                    <video controls preload="none" poster="/api/episodes/{_html.escape(ep.id)}/pilot/thumbnail_a">
+                      <source src="/api/episodes/{_html.escape(ep.id)}/pilot/video" type="video/mp4" />
+                    </video>
+                    <div class="thumbs">
+                      <img src="/api/episodes/{_html.escape(ep.id)}/pilot/thumbnail_a" alt="Thumb A" />
+                      <img src="/api/channels/branding-assets/{_html.escape(ch.slug)}/logo" alt="Logo 1024x1024" />
+                      <img src="/api/channels/branding-assets/{_html.escape(ch.slug)}/banner" alt="Banner 2560x1440" />
+                    </div>
+                  </div>
+                  <div class="meta">
+                    <div><strong>Video SHA-256:</strong> <code>{_html.escape((ep.pilot_video_sha256 or '')[:24])}...</code> • <strong>Rights:</strong> Commercial Cleared • <strong>Attribution:</strong> {_html.escape(attr_footer)}</div>
+                    <div><strong>Playlists:</strong> {_html.escape(pl_text)}</div>
+                    <div><strong>Logo File:</strong> <code>{_html.escape(str(logo_file))}</code></div>
+                    <div><strong>Banner File:</strong> <code>{_html.escape(str(banner_file))}</code></div>
+                  </div>
+                  <div class="copy-box">
+                    <label>Channel Description (YouTube Studio -&gt; Customization -&gt; Basic info)</label>
+                    <textarea readonly id="desc-{_html.escape(ch.slug)}">{_html.escape(desc_text)}</textarea>
+                    <label>Channel Keywords (YouTube Studio -&gt; Settings -&gt; Channel -&gt; Basic info)</label>
+                    <input readonly id="kw-{_html.escape(ch.slug)}" value="{_html.escape(kw_text)}" />
+                  </div>
+                  <div class="actions">
+                    <a class="btn" href="{_html.escape(studio_img_url)}" target="_blank" rel="noopener">Open Studio Branding (Logo/Banner)</a>
+                    <a class="btn" href="{_html.escape(studio_info_url)}" target="_blank" rel="noopener">Open Studio Basic Info (Description)</a>
+                    <button type="button" onclick="copyEl('desc-{_html.escape(ch.slug)}')">Copy Description</button>
+                    <button type="button" onclick="copyEl('kw-{_html.escape(ch.slug)}')">Copy Keywords</button>
+                    <button type="button" class="approve" onclick="approveEp('{_html.escape(ep.id)}', '{_html.escape(ep.pilot_video_sha256 or '')}')">Approve Ep 1</button>
+                  </div>
+                </section>
+                """
+            )
+    body_html = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>NEXUS AI Studio — 4-Channel Episode 1 Review &amp; Launch Console</title>
+<style>
+  body {{ margin:0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background:#070d1a; color:#e2e8f0; padding:20px; }}
+  h1 {{ margin:0 0 6px; font-size:1.35rem; }}
+  .topbar {{ display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; padding:14px 16px; background:#0f172a; border:1px solid #1e293b; border-radius:12px; margin-bottom:16px; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(460px, 1fr)); gap:16px; }}
+  .card {{ background:#0b1426; border:1px solid #1e3a5f; border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px; }}
+  .hdr {{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }}
+  h2 {{ margin:0; font-size:1.05rem; }}
+  h3 {{ margin:0; font-size:0.92rem; color:#93c5fd; }}
+  .hdl {{ color:#34d399; font-size:0.88rem; font-weight:600; }}
+  .sub {{ font-size:0.75rem; color:#94a3b8; margin-top:2px; }}
+  .badge {{ padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700; }}
+  .badge.ok {{ background:#065f46; color:#a7f3d0; }}
+  .badge.warn {{ background:#78350f; color:#fde68a; }}
+  .media-grid {{ display:grid; grid-template-columns:220px 1fr; gap:10px; align-items:start; }}
+  video {{ width:220px; height:391px; border-radius:10px; background:#000; object-fit:cover; }}
+  .thumbs {{ display:flex; flex-direction:column; gap:8px; }}
+  .thumbs img {{ width:100%; max-height:124px; object-fit:contain; border-radius:8px; border:1px solid #1e293b; background:#020617; }}
+  .meta {{ font-size:0.74rem; color:#cbd5e1; display:flex; flex-direction:column; gap:3px; background:#081020; padding:8px; border-radius:8px; }}
+  .copy-box {{ display:flex; flex-direction:column; gap:5px; font-size:0.74rem; color:#94a3b8; }}
+  textarea, input {{ background:#020617; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:6px; font-size:0.75rem; width:100%; box-sizing:border-box; }}
+  textarea {{ min-height:68px; resize:vertical; }}
+  .actions {{ display:flex; flex-wrap:wrap; gap:6px; }}
+  .btn, button {{ background:#1d4ed8; color:#fff; border:none; border-radius:7px; padding:7px 10px; font-size:0.74rem; text-decoration:none; cursor:pointer; font-weight:600; }}
+  button.approve {{ background:#059669; }}
+  .btn.alt {{ background:#334155; }}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>NEXUS AI Studio — 4-Channel Episode 1 Review &amp; YouTube Setup Wall</h1>
+      <div class="sub">Global Auto-Publish: <strong>DISABLED (Private Test Only)</strong> • Beyond Reality: <strong>PAUSED</strong> • Strict ₹0 Policy</div>
+    </div>
+    <div class="actions">
+      <a class="btn alt" href="http://127.0.0.1:3000" target="_blank" rel="noopener">Open Full NEXUS Dashboard</a>
+      <a class="btn" href="https://console.cloud.google.com/apis/credentials/consent?project=nexus-ai-studio-516618" target="_blank" rel="noopener">Open Google Cloud OAuth Consent Screen</a>
+    </div>
+  </div>
+  <div id="status-msg" class="sub" style="margin-bottom:10px;color:#38bdf8;"></div>
+  <div class="grid">{''.join(cards)}</div>
+<script>
+async function copyEl(id) {{
+  const el = document.getElementById(id);
+  el.select();
+  await navigator.clipboard.writeText(el.value);
+  document.getElementById('status-msg').textContent = 'Copied ' + id + ' to clipboard.';
+}}
+async function approveEp(epId, expectedSha) {{
+  const tokRes = await fetch('/api/security/session-token');
+  const tok = (await tokRes.json()).admin_token;
+  const res = await fetch('/api/episodes/' + epId + '/approve', {{
+    method: 'POST',
+    headers: {{ 'Content-Type': 'application/json', 'X-Nexus-Admin-Token': tok }},
+    body: JSON.stringify({{ approved: true, approved_by: 'Naveen Roman', expected_video_sha256: expectedSha, notes: 'Approved via 4-Channel Review Wall' }})
+  }});
+  const data = await res.json();
+  if (res.ok) {{
+    const b = document.getElementById('app-' + epId);
+    b.textContent = 'APPROVED';
+    b.className = 'badge ok';
+    document.getElementById('status-msg').textContent = 'Approved episode ' + epId + ' cleanly (ready for private upload testing).';
+  }} else {{
+    document.getElementById('status-msg').textContent = 'Approval failed: ' + (data.detail || JSON.stringify(data));
+  }}
+}}
+</script>
+</body>
+</html>"""
+    return HTMLResponse(content=body_html, headers={"Cache-Control": "no-store"})

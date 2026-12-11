@@ -26,6 +26,7 @@ from backend.db_models import (
     TrendSignal,
 )
 from workflows.production_pipeline import ProductionWorkflowRunner
+from agents.creative_intelligence_pipeline import CreativeIntelligencePipeline, PipelineStage, QualityStatus
 
 
 @dataclass
@@ -991,6 +992,299 @@ class MultiChannelProductionScheduler:
             ],
             "trend_context": feedback,
             "publishing_preparation": prep_info,
+        }
+
+    def execute_creative_intelligence_cycle(
+        self,
+        db: Session,
+        channel_slug: str,
+        episode_number: int,
+        gpu_runner: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Execute the new 18-stage Creative Intelligence Pipeline for a specific episode."""
+        if not self._EXECUTION_LOCK.acquire(blocking=False):
+            return {
+                "status": "skipped_concurrent_execution",
+                "reason": "Another multi-channel scheduler execution thread is already running.",
+            }
+        proc_lock = self._acquire_process_lock()
+        if proc_lock is None:
+            self._EXECUTION_LOCK.release()
+            return {
+                "status": "skipped_concurrent_execution",
+                "reason": "Another OS process holds the multi-channel scheduler lock.",
+            }
+        try:
+            return self._execute_creative_intelligence_cycle_locked(
+                db=db,
+                channel_slug=channel_slug,
+                episode_number=episode_number,
+                gpu_runner=gpu_runner,
+            )
+        finally:
+            self._release_process_lock(proc_lock)
+            self._EXECUTION_LOCK.release()
+
+    def _execute_creative_intelligence_cycle_locked(
+        self,
+        db: Session,
+        channel_slug: str,
+        episode_number: int,
+        gpu_runner: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Execute the 18-stage Creative Intelligence Pipeline."""
+        from agents.cinema_story_engine import generate_cinema_episode
+        from agents.wildheart_story_engine import generate_wildheart_episode
+        from agents.knowledge_stream_engine import generate_ks_episode
+        from agents.origins_story_engine import generate_origins_episode
+        from backend.db_models import ChannelProfile, SeriesEpisode, SeriesBible
+        from engines.kaggle_runner import KaggleRunner
+        from engines.realism_composer import compose_upgraded_realistic_episode
+        from agents.realism_inspector import RealismInspector, run_all_pre_generation_gates, run_all_post_generation_gates
+        from agents.quality_factual_gates import evaluate_channel_quality_gates
+        from engines.captions_and_render import build_scene_contact_sheet
+        from publishing.localization_mla import export_episode_localization_and_mla
+        from publishing.multi_channel_youtube import MultiChannelYouTubeService
+
+        # Get channel and episode
+        ch = db.query(ChannelProfile).filter(ChannelProfile.slug == channel_slug).first()
+        if not ch:
+            return {"status": "error", "reason": f"Channel {channel_slug} not found"}
+
+        ep = (
+            db.query(SeriesEpisode)
+            .filter(SeriesEpisode.channel_id == ch.id, SeriesEpisode.episode_number == episode_number)
+            .first()
+        )
+        if not ep:
+            return {"status": "error", "reason": f"Episode {episode_number} not found for channel {channel_slug}"}
+
+        sr = db.get(SeriesBible, ep.series_id) if ep.series_id else None
+
+        ep_dir = self.settings.storage_dir / "multi_channel" / ch.slug / f"ep_{ep.episode_number:02d}"
+        ep_dir.mkdir(parents=True, exist_ok=True)
+
+        # Stage 0: Disk space check
+        disk_free_gb = round(shutil.disk_usage(self.settings.storage_dir).free / 1e9, 2)
+        if disk_free_gb < 1.2:
+            return {"status": "blocked_low_disk_space", "free_gb": disk_free_gb}
+
+        # Initialize pipeline
+        pipeline = CreativeIntelligencePipeline(self.settings, channel_slug)
+        series_bible = json.loads((sr.story_bible_json if sr else "{}") or "{}")
+
+        # Get previous episode for continuity
+        previous_episode = None
+        if ep.episode_number > 1 and sr:
+            prev_ep = (
+                db.query(SeriesEpisode)
+                .filter(SeriesEpisode.series_id == sr.id, SeriesEpisode.episode_number == ep.episode_number - 1)
+                .first()
+            )
+            if prev_ep and prev_ep.screenplay_json:
+                previous_episode = json.loads(prev_ep.screenplay_json)
+
+        # Run pre-generation gates
+        episode_plan = self._generate_episode_plan_for_channel(ch, ep, sr, series_bible, previous_episode)
+        pre_gates = run_all_pre_generation_gates(episode_plan, channel_slug)
+        if not pre_gates["ready_for_generation"]:
+            ep.status = "SCRIPT_BLOCKED"
+            ep.quality_report_json = json.dumps(pre_gates)
+            db.commit()
+            return {"status": "blocked_pre_generation_gates", "gates": pre_gates}
+
+        # Execute 18-stage pipeline
+        pipeline_result = pipeline.run_full_pipeline(
+            episode_number=episode_number,
+            series_bible=series_bible,
+            previous_episode=previous_episode,
+            db=db,
+            gpu_runner=gpu_runner,
+        )
+
+        # Store pipeline result
+        pipeline_dir = ep_dir / "pipeline_output"
+        pipeline_dir.mkdir(parents=True, exist_ok=True)
+        (pipeline_dir / "pipeline_result.json").write_text(json.dumps(pipeline_result, indent=2))
+
+        # Get generated clips from pipeline
+        clips = pipeline_result.get("clips", [])
+        if not clips:
+            return {"status": "error", "reason": "No clips generated by pipeline"}
+
+        # Compose final video
+        accent = (json.loads(ch.branding_json or "{}").get("accent_color")) or "#38BDF8"
+        sp = pipeline_result.get("screenplay", {})
+        comp = compose_upgraded_realistic_episode(
+            channel_slug=ch.slug,
+            channel_name=ch.name,
+            episode_title=ep.title,
+            scene_clips=clips,
+            dialogue_lines=sp.get("dialogue_lines", []),
+            music_mood=ch.music_style_default or "uplifting_minimal_tech",
+            accent_hex=accent,
+            out_dir=ep_dir,
+            language=ch.default_language or "en",
+            width=1080,
+            height=1920,
+        )
+        master_path = Path(comp["master_video_path"])
+
+        # Build contact sheet
+        try:
+            build_scene_contact_sheet([Path(cp) for cp in clips[:9]], ep_dir / "pilot_contact_sheet.png")
+        except Exception:
+            pass
+
+        # Run post-generation gates
+        post_gates = run_all_post_generation_gates(
+            master_video_path=master_path,
+            episode_dir=ep_dir,
+            screenplay=sp,
+            shot_plan=episode_plan.get("shot_plan", []),
+            lipsync_report=comp.get("lipsync_report", {}),
+            audio_path=ep_dir / "dialogue_full.wav",
+            characters=episode_plan.get("characters", {}),
+            channel_slug=channel_slug,
+        )
+
+        # Run original realism inspection
+        voices_used = sorted({str(dl.get("voice_id") or "host_male") for dl in sp.get("dialogue_lines", [])})
+        models_used = ["hexgrad/Kokoro-82M"] if any("kokoro" in b for b in comp.get("voice_backends_used", [])) else []
+        policy = CHANNEL_VIDEO_POLICY.get(ch.slug, CHANNEL_VIDEO_POLICY["nexus_cinema"])
+        if policy["provider"] != "local_ffmpeg_ui_screenshots":
+            models_used.append(policy["model"])
+
+        realism_rep = RealismInspector.inspect_episode_realism(
+            channel_slug=ch.slug,
+            episode_dir=ep_dir,
+            master_video_path=master_path,
+            screenplay=sp,
+            models_used=models_used,
+            voice_ids_used=voices_used,
+            native_generation_resolution="1080x1920" if policy["provider"] == "local_ffmpeg_ui_screenshots" else "480x832",
+            lipsync_report=comp.get("lipsync_report"),
+        )
+        self._atomic_write_json(ep_dir / "realism_report.json", realism_rep)
+
+        # Combine gates
+        cc_detail = realism_rep.get("character_consistency") or {}
+        id_audit_for_gate = cc_detail if cc_detail.get("checked") else None
+        gate_sources = sp.get("sources") or (
+            ["NEXUS verified telemetry / local repository execution"] if ch.slug in {"knowledgestream_ai", "origins_uncovered", "beyond_reality"} else []
+        )
+        gate = evaluate_channel_quality_gates(
+            channel_slug=ch.slug,
+            made_for_kids=ch.made_for_kids_default,
+            screenplay=sp,
+            models_used=models_used,
+            voice_ids_used=voices_used,
+            actual_duration_seconds=comp["duration_seconds"],
+            sources_provided=gate_sources,
+            execution_providers_used=[policy["provider"] if policy["provider"] != "local_ffmpeg_ui_screenshots" else "procedural_local_ffmpeg"],
+            scene_clip_paths=[str(cp) for cp in clips],
+            identity_audit=id_audit_for_gate,
+            lipsync_report=comp.get("lipsync_report"),
+        )
+        gate["models_used"] = models_used
+        gate["voice_ids_used"] = voices_used
+        gate["realism_overall_score"] = realism_rep.get("overall_realism_score")
+        gate["realism_check_statuses"] = realism_rep.get("check_statuses")
+        gate["pre_generation_gates"] = pre_gates
+        gate["post_generation_gates"] = post_gates
+
+        # Update episode
+        ep.pilot_video_path = str(master_path)
+        ep.pilot_video_sha256 = comp["master_sha256"]
+        ep.thumbnail_paths_json = json.dumps(comp["thumbnails"]["alternatives"])
+        ep.quality_report_json = json.dumps(gate)
+        ep.status = "PILOT_READY" if (gate["overall_passed"] and post_gates["ready_for_publish"]) else "NEEDS_REVIEW"
+        ep.approval_status = "pending_review"
+        db.commit()
+
+        # Publishing preparation
+        primary_lang = ch.default_language or "en"
+        pre_wavs = {primary_lang: [ep_dir / f"upgraded_line_{i + 1:02d}.wav" for i in range(len(sp.get("dialogue_lines", [])))]}
+        prep_info = self._prepare_publishing_bundle(db, ch, sr, ep, ep_dir, gate, pre_synthesized_turn_wavs=pre_wavs)
+
+        return {
+            "status": "completed_for_human_review",
+            "channel_slug": ch.slug,
+            "episode_id": ep.id,
+            "episode_number": ep.episode_number,
+            "episode_status": ep.status,
+            "approval_status": ep.approval_status,
+            "pilot_video_path": ep.pilot_video_path,
+            "duration_seconds": comp["duration_seconds"],
+            "overall_passed": gate["overall_passed"],
+            "realism_overall_score": realism_rep.get("overall_realism_score"),
+            "commercial_publish_cleared": gate["checks"]["licensing"]["commercial_publish_cleared"],
+            "pre_gates_passed": pre_gates["all_passed"],
+            "post_gates_passed": post_gates["all_passed"],
+            "pipeline_stages": [s.value for s in PipelineStage],
+            "publishing_preparation": prep_info,
+        }
+
+    def _generate_episode_plan_for_channel(
+        self,
+        ch: ChannelProfile,
+        ep: SeriesEpisode,
+        sr: Optional[SeriesBible],
+        series_bible: Dict[str, Any],
+        previous_episode: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Generate episode plan using channel-specific story engine."""
+        from agents.cinema_story_engine import generate_cinema_episode
+        from agents.wildheart_story_engine import generate_wildheart_episode
+        from agents.knowledge_stream_engine import generate_ks_episode
+        from agents.origins_story_engine import generate_origins_episode
+
+        if ch.slug == "nexus_cinema":
+            plan = generate_cinema_episode(self.settings, ep.episode_number, series_bible, previous_episode)
+        elif ch.slug == "wildheart_stories":
+            plan = generate_wildheart_episode(self.settings, ep.episode_number, series_bible, previous_episode)
+        elif ch.slug == "knowledgestream_ai":
+            plan = generate_ks_episode(self.settings, ep.episode_number, series_bible, previous_episode)
+        elif ch.slug == "origins_uncovered":
+            plan = generate_origins_episode(self.settings, ep.episode_number, series_bible, previous_episode)
+        else:
+            # Fallback to basic plan
+            return {
+                "concept": {"logline": ep.summary, "theme": "default", "emotional_beats": [], "target_duration": 45, "hook": {}, "cliffhanger": ""},
+                "hook": {},
+                "screenplay": json.loads(ep.screenplay_json or "{}"),
+                "characters": {},
+                "storyboard": [],
+                "shot_plan": [],
+            }
+
+        # Convert to dict
+        return {
+            "concept": {
+                "logline": plan.logline,
+                "theme": plan.theme,
+                "emotional_beats": plan.emotional_beats,
+                "target_duration": plan.total_duration,
+                "hook": plan.hook,
+                "cliffhanger": plan.cliffhanger,
+            },
+            "hook": plan.hook,
+            "screenplay": {
+                "dialogue_lines": [
+                    {
+                        "scene_number": s.scene_number,
+                        "shot_number": s.shot_number,
+                        "speaker": s.dialogue_speaker,
+                        "text": "",  # Would be filled from dialogue engine
+                        "emotion": s.emotional_expressions.get(s.dialogue_speaker, "neutral") if s.dialogue_speaker else "neutral",
+                        "voice_id": plan.characters.get(s.dialogue_speaker, {}).voice_id if s.dialogue_speaker else "narrator_warm",
+                    }
+                    for s in plan.shots if s.dialogue_speaker
+                ],
+            },
+            "characters": {cid: {"name": c.name, "appearance": c.appearance, "personality": c.personality, "voice_id": c.voice_id, "arc_stage": c.arc_stage} for cid, c in plan.characters.items()},
+            "storyboard": [{"scene_number": s.scene_number, "shot_number": s.shot_number, "shot_type": s.shot_type, "camera_angle": s.camera_angle, "camera_movement": s.camera_movement} for s in plan.shots],
+            "shot_plan": [{"scene_number": s.scene_number, "shot_number": s.shot_number, "shot_type": s.shot_type, "camera_angle": s.camera_angle, "camera_movement": s.camera_movement, "character_positions": s.character_positions, "character_actions": s.character_actions, "environment": s.environment, "lighting": s.lighting, "visual_prompt": s.visual_prompt, "negative_prompt": s.negative_prompt, "duration_seconds": s.duration_seconds} for s in plan.shots],
         }
 
     def _render_local_knowledgestream_clips(

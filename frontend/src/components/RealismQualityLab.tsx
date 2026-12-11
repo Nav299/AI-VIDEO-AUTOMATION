@@ -209,6 +209,7 @@ export default function RealismQualityLab({ onStatusUpdate }: { onStatusUpdate?:
   const activePilot = data.channel_pilots.find((p) => p.channel_slug === selectedSlug) || data.channel_pilots[0];
   const rr = (activePilot?.realism_report || {}) as Record<string, unknown>;
   const dimScores = (rr.dimension_scores || {}) as Record<string, number>;
+  const checkStatuses = (rr.check_statuses || {}) as Record<string, string>;
   const defects = (rr.defects || []) as string[];
   const retryBudget = (rr.free_compute_retry_budget || {}) as Record<string, unknown>;
   const resDisc = (rr.resolution_disclosure || {}) as Record<string, unknown>;
@@ -406,9 +407,16 @@ export default function RealismQualityLab({ onStatusUpdate }: { onStatusUpdate?:
                       <strong>Delivery:</strong> {String(resDisc.delivery_upscaled_resolution ?? "1080x1920")}
                     </div>
                     <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 4, marginTop: 6 }}>
-                      {Object.entries(dimScores).map(([k, v]) => (
-                        <div key={k} style={{ color: v >= 7.5 ? "#34D399" : "#FBBF24" }}>{k}: <strong>{v}</strong>/10</div>
-                      ))}
+                      {Object.entries(dimScores).map(([k, v]) => {
+                        const st = checkStatuses[k];
+                        const color = st === "not_checked" || st === "not_applicable" ? "#94A3B8" : (v >= 7.5 && st !== "failed" ? "#34D399" : "#FBBF24");
+                        return (
+                          <div key={k} style={{ color }}>
+                            {k}: <strong>{st === "not_checked" || st === "not_applicable" ? st : `${v}/10`}</strong>
+                            {st && st !== "not_checked" && st !== "not_applicable" ? ` (${st})` : ""}
+                          </div>
+                        );
+                      })}
                     </div>
                     {defects.length > 0 && (
                       <ul style={{ margin: "6px 0 0", paddingLeft: 16, color: "#FCA5A5" }}>

@@ -70,7 +70,7 @@ class EmergencyStopPayload(BaseModel):
 
 
 class SeasonCreatePayload(BaseModel):
-    episode_count: int = Field(default=44, ge=30, le=50)
+    episode_count: int = Field(default=50, ge=30, le=50)
     season_number: int = Field(default=1, ge=1)
     title: Optional[str] = None
 
@@ -280,6 +280,14 @@ def generate_episode_script(episode_id: str, payload: GenerateScriptPayload, req
         lang = payload.language or ch.default_language or "en"
         chars = json.loads(sr.character_registry_json or "[]")
         locs = json.loads(sr.locations_json or "[]")
+        prev_ep = (
+            db.query(SeriesEpisode)
+            .filter(SeriesEpisode.series_id == sr.id, SeriesEpisode.episode_number == ep.episode_number - 1)
+            .first()
+            if ep.episode_number > 1
+            else None
+        )
+        prev_sum = f"{prev_ep.title}: {prev_ep.summary}" if prev_ep else ""
         try:
             screenplay = build_dialogue_screenplay(
                 channel_slug=ch.slug,
@@ -293,6 +301,9 @@ def generate_episode_script(episode_id: str, payload: GenerateScriptPayload, req
                 language=lang,
                 use_live_llm=payload.use_live_llm,
                 seed_root=5100 + ep.episode_number * 50,
+                episode_number=ep.episode_number,
+                previous_episode_summary=prev_sum,
+                series_memory=json.loads(sr.story_bible_json or "{}"),
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))

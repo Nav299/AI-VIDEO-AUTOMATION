@@ -160,18 +160,29 @@ class RealismInspector:
         emo_score = round(min(10.0, 4.5 + unique_emotions * 0.9 + min(2.5, acting_markers * 0.45)), 2)
 
         # 3. Lip-Sync accuracy (strictly never conflates procedural/timed audio with neural lip-sync!)
-        ls_rep = lipsync_report or {}
-        is_neural_ls = bool(ls_rep.get("is_neural_lipsync") or ls_rep.get("succeeded"))
+        ls_rep = dict(lipsync_report or {})
+        ls_engine_str = str(ls_rep.get("lipsync_engine") or ls_rep.get("mode") or "").lower()
+        genuine_neural_engine = any(k in ls_engine_str for k in ("musetalk", "latentsync"))
+        is_neural_ls = bool(
+            (ls_rep.get("is_neural_lipsync") or ls_rep.get("succeeded"))
+            and (genuine_neural_engine or not ls_engine_str)
+        )
+        if not is_neural_ls:
+            ls_rep["is_neural_lipsync"] = False
         silent_guard = bool(ls_rep.get("silent_listener_verified") or ls_rep.get("silent_listener_h264_only"))
         requires_talking_head_ls = channel_slug in {"nexus_cinema"}
         if is_neural_ls and silent_guard:
             ls_score = 8.7
+            ls_status = "passed"
         elif is_neural_ls:
             ls_score = 7.9
+            ls_status = "passed"
         elif requires_talking_head_ls:
             ls_score = 3.2
+            ls_status = "failed"
         else:
-            ls_score = 6.8  # Documentary voiceover / UI demo / expressive animation
+            ls_score = 5.0
+            ls_status = "not_applicable"
 
         # 4-8. Per-scene clip analysis (motion, temporal stability, sharpness, continuity, consistency)
         norm_clips = sorted(episode_dir.glob("norm_*_1080x1920.mp4"))
@@ -197,26 +208,68 @@ class RealismInspector:
             if flags:
                 defective_scenes.append({"scene_index": idx, "clip": cs["clip"], "flags": flags})
 
-        # Character pack evaluation when reference portrait & middle frame stills exist
-        char_consistency_detail: Dict[str, Any] = {"checked": False}
-        char_score = 7.5
+        # Character pack evaluation: discover actual character reference assets when not passed explicitly
+        storage_root = episode_dir.parent.parent.parent if episode_dir.parent.parent.name == "multi_channel" else episode_dir.parent.parent
+        ref_candidates: List[Path] = []
+        if reference_portrait_path and Path(reference_portrait_path).exists():
+            ref_candidates.append(Path(reference_portrait_path))
+        pack_dir = storage_root / "character_packs" / channel_slug
+        if pack_dir.exists():
+            for angle_name in ("front.png", "three_quarter.png", "side_profile.png", "full_body.png"):
+                ref_candidates.extend(sorted(pack_dir.glob(f"*/{angle_name}")))
+        if not ref_candidates:
+            ref_candidates.extend(sorted((storage_root / "upgrade_evidence").glob(f"**/anchor_*.png")))
+
         mid_pngs = sorted(episode_dir.glob("ref_scene_*.png"))[:12]
-        if reference_portrait_path and reference_portrait_path.exists() and mid_pngs:
-            cc_mgr = CharacterConsistencyManager(episode_dir.parent.parent)
-            cc_res = cc_mgr.evaluate_scene_sequence(reference_portrait_path, mid_pngs)
+        if not mid_pngs and norm_clips:
+            inspect_frames_dir = episode_dir / "_inspect_frames"
+            inspect_frames_dir.mkdir(parents=True, exist_ok=True)
+            for idx_c, nc in enumerate(norm_clips[:12], start=1):
+                fp = inspect_frames_dir / f"mid_scene_{idx_c:02d}.png"
+                if not fp.exists():
+                    try:
+                        subprocess.run(
+                            ["ffmpeg", "-v", "quiet", "-y", "-ss", "1.5", "-i", str(nc), "-vframes", "1", str(fp)],
+                            capture_output=True, timeout=15,
+                        )
+                    except Exception:
+                        pass
+                if fp.exists():
+                    mid_pngs.append(fp)
+
+        char_consistency_detail: Dict[str, Any] = {"checked": False, "status": "not_checked"}
+        char_score = 5.0  # Do NOT award passing score (>=7.0) when not checked
+        char_status = "not_checked"
+        if channel_slug in {"knowledgestream_ai", "origins_uncovered"} and not reference_portrait_path:
+            char_consistency_detail = {
+                "checked": False,
+                "status": "not_applicable",
+                "reason": f"{channel_slug} uses UI walkthroughs or varied historical/archaeological subjects rather than a fixed recurring actor pack.",
+            }
+            char_score = 5.0
+            char_status = "not_applicable"
+        elif ref_candidates and mid_pngs:
+            cc_mgr = CharacterConsistencyManager(storage_root)
+            primary_ref = ref_candidates[0]
+            cc_res = cc_mgr.evaluate_scene_sequence(primary_ref, mid_pngs)
+            angles_checked = [p.stem for p in ref_candidates if p.stem in {"front", "three_quarter", "side_profile", "full_body"}]
+            cc_res["checked"] = True
+            cc_res["angles_checked"] = sorted(set(angles_checked)) or ["anchor_primary"]
+            cc_res["status"] = "passed" if cc_res.get("identity_consistent") else "failed"
             char_consistency_detail = cc_res
             for idx in cc_res.get("defective_scene_indices", []):
                 defective_scenes.append({"scene_index": idx, "clip": f"scene_{idx:02d}", "flags": ["character_identity_or_hair_drift"]})
-            char_score = 8.6 if cc_res.get("identity_consistent") else 5.0
+            char_score = 8.6 if cc_res.get("identity_consistent") else 4.5
+            char_status = cc_res["status"]
 
         avg_sharp = float(np.mean(sharp_vals)) if sharp_vals else 0.0
         avg_motion = float(np.mean(motion_vals)) if motion_vals else 0.0
         max_luma_jump = float(np.max(luma_vals) - np.min(luma_vals)) if len(luma_vals) >= 2 else 0.0
 
-        facial_score = round(min(10.0, max(3.0, 5.5 + (avg_sharp / 140.0) * 3.5)), 2) if clip_stats else 6.5
-        body_score = round(min(10.0, max(3.0, 8.6 if 0.6 <= avg_motion <= 22.0 else 5.8)), 2) if clip_stats else 6.5
-        temporal_score = round(min(10.0, max(3.0, 8.6 - len(defective_scenes) * 0.9)), 2)
-        continuity_score = round(min(10.0, max(3.5, 8.8 - max(0.0, max_luma_jump - 45.0) * 0.05)), 2)
+        facial_score = round(min(10.0, max(3.0, 5.5 + (avg_sharp / 140.0) * 3.5)), 2) if clip_stats else 5.0
+        body_score = round(min(10.0, max(3.0, 8.6 if 0.6 <= avg_motion <= 22.0 else 5.8)), 2) if clip_stats else 5.0
+        temporal_score = round(min(10.0, max(3.0, 8.6 - len(defective_scenes) * 0.9)), 2) if clip_stats else 5.0
+        continuity_score = round(min(10.0, max(3.5, 8.8 - max(0.0, max_luma_jump - 45.0) * 0.05)), 2) if len(luma_vals) >= 2 else 5.0
         audio_clarity_score = round(9.0 if (probe.get("has_audio") and clip_r < 0.002 and zero_sil < 0.10) else 6.2, 2)
 
         # 10. Story engagement (unique non-repetitive lines + opening hook + duration >= 45s)
@@ -232,6 +285,21 @@ class RealismInspector:
         # 12. Technical video quality (honest native vs upscaled resolution disclosure)
         tech_ok = bool(probe.get("exists") and probe.get("width", 0) >= 1080 and probe.get("has_audio") and dur_ok)
         tech_score = 9.0 if tech_ok else 4.5
+
+        check_statuses = {
+            "voice_naturalness": "passed" if (audio_metrics.get("exists") and voice_score >= 7.0) else ("failed" if audio_metrics.get("exists") else "not_checked"),
+            "emotional_delivery": "passed" if (dialogue_lines and emo_score >= 7.0) else ("failed" if dialogue_lines else "not_checked"),
+            "lipsync_accuracy": ls_status,
+            "character_consistency": char_status,
+            "facial_realism": "passed" if (clip_stats and facial_score >= 7.0) else ("failed" if clip_stats else "not_checked"),
+            "body_movement": "passed" if (clip_stats and body_score >= 7.0) else ("failed" if clip_stats else "not_checked"),
+            "temporal_stability": "passed" if (clip_stats and not defective_scenes) else ("failed" if clip_stats else "not_checked"),
+            "scene_continuity": "passed" if (len(luma_vals) >= 2 and continuity_score >= 7.0) else ("failed" if len(luma_vals) >= 2 else "not_checked"),
+            "audio_clarity": "passed" if (probe.get("has_audio") and audio_clarity_score >= 7.0) else ("failed" if probe.get("exists") else "not_checked"),
+            "story_engagement": "passed" if (dialogue_lines and dur_ok and story_score >= 7.0) else ("failed" if dialogue_lines else "not_checked"),
+            "commercial_rights": "passed" if lic.get("commercial_publish_cleared") else "failed",
+            "technical_quality": "passed" if tech_ok else "failed",
+        }
 
         scores = {
             "voice_naturalness": voice_score,
@@ -272,6 +340,7 @@ class RealismInspector:
                 "is_upscaled_from_lower_native": native_generation_resolution != f"{probe.get('width', 0)}x{probe.get('height', 0)}",
             },
             "dimension_scores": scores,
+            "check_statuses": check_statuses,
             "overall_realism_score": overall,
             "lipsync_status": ls_rep or {"is_neural_lipsync": False, "mode": "timed_dialogue_no_neural_lipsync"},
             "audio_metrics": audio_metrics,

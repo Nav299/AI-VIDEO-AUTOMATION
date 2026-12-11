@@ -124,19 +124,37 @@ PRONUNCIATION_LEXICON: Dict[str, str] = {
     "NEXUS": "Necks-us",
     "Nexus": "Necks-us",
     "Codexa": "Co-deksa",
+    "Virtual Teacher": "Virtual Teacher",
+    "SCERT": "S C E R T",
     "ONNX": "on-icks",
     "OAuth": "oh-auth",
     "Kokoro": "Ko-ko-ro",
     "Wonderwerk": "Von-der-verk",
     "Qesem": "Kes-sem",
     "Gesher Benot Yaakov": "Gesh-er Ben-oat Yah-kov",
+    "Berna": "Ber-nah",
     "LatentSync": "Lay-tent Sync",
     "MuseTalk": "Muse Talk",
+    "Chatterbox": "Chatter-box",
+    "RealVisXL": "Real-Vis X L",
+    "Wan2.2": "Wan two point two",
+    "FFmpeg": "F F mpeg",
+    "SHA-256": "shah two fifty six",
     "APIs": "A P I s",
     "UI": "U I",
     "GPU": "G P U",
     "VRAM": "V ram",
     "LUFS": "luffs",
+    "PNAS": "P N A S",
+    "FTIR": "F T I R",
+    "Tiki": "Tee-kee",
+    "Meera": "Mee-rah",
+    "Kabir": "Ka-beer",
+    "Rajan": "Rah-jan",
+    "Mohenjo-Daro": "Mo-hen-jo Dah-ro",
+    "Lascaux": "Lass-ko",
+    "Lydian": "Lid-ee-an",
+    "Antikythera": "An-tee-kih-theer-ah",
 }
 
 EMOTION_PROSODY_PROFILES: Dict[str, Dict[str, Any]] = {
@@ -172,6 +190,10 @@ KOKORO_CHARACTER_BLENDS: Dict[str, List[Tuple[str, float]]] = {
     "narrator_warm": [("af_bella", 0.60), ("af_sarah", 0.40)],
     "companion_bright": [("af_sky", 0.65), ("af_nova", 0.35)],
     "hero_male": [("am_puck", 0.65), ("am_liam", 0.35)],
+    "hero_female": [("bf_emma", 0.55), ("af_heart", 0.45)],
+    "tiki": [("af_sky", 0.65), ("af_nova", 0.35)],
+    "leo": [("am_puck", 0.65), ("am_liam", 0.35)],
+    "rajan": [("am_michael", 0.60), ("bm_george", 0.40)],
     "hindi_male": [("hm_omega", 0.75), ("hm_psi", 0.25)],
     "hindi_female": [("hf_alpha", 0.65), ("hf_beta", 0.35)],
 }
@@ -346,7 +368,7 @@ def normalize_wav_ffmpeg_loudnorm(wav_path: Path, target_lufs: float = -16.0, ta
     tmp = wav_path.with_suffix(".norm.wav")
     cmd = [
         "ffmpeg", "-y", "-v", "error", "-i", str(wav_path),
-        "-af", f"loudnorm=I={target_lufs}:TP=-1.5:LRA=7",
+        "-af", f"highpass=f=70,loudnorm=I={target_lufs}:TP=-1.5:LRA=7",
         "-ar", str(target_sr), "-ac", "1", "-c:a", "pcm_s16le", str(tmp),
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
@@ -367,7 +389,11 @@ def resolve_kokoro_blended_voice(kokoro_obj: Any, voice_key_or_name: str) -> Any
         try:
             return kokoro_obj.get_voice_style(raw)
         except Exception:
-            return raw
+            fallback_v = "am_michael" if "male" in raw.lower() and "female" not in raw.lower() else "af_heart"
+            try:
+                return kokoro_obj.get_voice_style(fallback_v)
+            except Exception:
+                return fallback_v
     acc = None
     total_w = 0.0
     for vname, weight in blend_spec:
@@ -379,7 +405,10 @@ def resolve_kokoro_blended_voice(kokoro_obj: Any, voice_key_or_name: str) -> Any
             continue
     if acc is not None and total_w > 0:
         return acc / total_w
-    return raw
+    try:
+        return kokoro_obj.get_voice_style("af_heart")
+    except Exception:
+        return "af_heart"
 
 
 def synthesize_expressive_kokoro_turn(
@@ -439,7 +468,7 @@ def synthesize_expressive_kokoro_turn(
 
 
 def analyze_audio_realism_metrics(wav_path: Path) -> Dict[str, Any]:
-    """Measure zero-gate silence ratio, RMS dBFS, crest factor & duration of a dialogue WAV."""
+    """Measure zero-gate silence ratio, RMS dBFS, crest factor, breath hiss & listening clarity grade of a WAV."""
     if not wav_path.exists():
         return {"exists": False, "path": str(wav_path)}
     with wave.open(str(wav_path), "rb") as wf:
@@ -449,19 +478,60 @@ def analyze_audio_realism_metrics(wav_path: Path) -> Dict[str, Any]:
     n = len(x)
     if n < 10:
         return {"exists": True, "path": str(wav_path), "duration_s": 0.0}
+    dc_offset = round(float(np.mean(x)), 5)
     rms = float(np.sqrt(np.mean(x**2) + 1e-12))
     peak = float(np.max(np.abs(x)) + 1e-12)
     zero_silence_ratio = round(float(np.mean(np.abs(x) < 1e-4)), 4)
+    clip_r = round(float(np.mean(np.abs(x) >= 0.99)), 5)
+
+    # Check natural acoustic dynamics & high-freq hiss in quiet pauses
+    dx = np.diff(x)
+    zcr = float(np.mean(np.diff(np.signbit(x)))) if n > 2 else 0.0
+    quiet_mask = np.abs(x[:-1]) < 0.015
+    quiet_hf = float(np.mean(np.abs(dx[quiet_mask]))) if np.any(quiet_mask) else 0.0
+    breath_hiss_ratio = round(min(1.0, quiet_hf / 0.015), 4)
+    rms_db = round(20.0 * math.log10(rms), 2)
+    listening_clarity_grade = (
+        "clear_human_grade"
+        if clip_r <= 0.001 and zero_silence_ratio <= 0.12 and -26.0 <= rms_db <= -10.0 and breath_hiss_ratio <= 0.45
+        else "needs_listening_review"
+    )
     return {
         "exists": True,
         "path": str(wav_path),
         "sample_rate": sr,
         "duration_s": round(n / float(sr), 3),
-        "rms_dbfs": round(20.0 * math.log10(rms), 2),
+        "rms_dbfs": rms_db,
         "peak_dbfs": round(20.0 * math.log10(peak), 2),
         "crest_factor_db": round(20.0 * math.log10(peak / rms), 2),
+        "dc_offset": dc_offset,
+        "zero_crossing_rate": round(zcr, 4),
         "dead_digital_silence_ratio": zero_silence_ratio,
-        "clipping_ratio": round(float(np.mean(np.abs(x) >= 0.99)), 5),
+        "breath_hiss_ratio": breath_hiss_ratio,
+        "clipping_ratio": clip_r,
+        "listening_clarity_grade": listening_clarity_grade,
+    }
+
+
+def analyze_multi_turn_dialogue_consistency(turn_wav_paths: List[Path]) -> Dict[str, Any]:
+    """Verify multi-speaker dialogue turns maintain consistent conversational volume without wild loudness swings."""
+    rms_values: List[float] = []
+    details: List[Dict[str, Any]] = []
+    for p in turn_wav_paths:
+        m = analyze_audio_realism_metrics(p)
+        if m.get("exists") and m.get("rms_dbfs") is not None:
+            r = float(m["rms_dbfs"])
+            rms_values.append(r)
+            details.append({"file": p.name, "rms_dbfs": r, "grade": m.get("listening_clarity_grade")})
+    if len(rms_values) < 2:
+        return {"checked": len(rms_values) == 1, "consistent": True, "spread_db": 0.0, "turns": details}
+    spread = round(float(max(rms_values) - min(rms_values)), 2)
+    return {
+        "checked": True,
+        "consistent": spread <= 5.5,
+        "spread_db": spread,
+        "mean_rms_dbfs": round(float(np.mean(rms_values)), 2),
+        "turns": details,
     }
 
 

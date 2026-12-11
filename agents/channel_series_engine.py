@@ -255,99 +255,399 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
 _SEASON_TEMPLATES: Dict[str, Dict[str, Any]] = {
     "knowledgestream_ai": {
         "title": "Season 1: Autonomous AI Architecture in Practice",
-        "premise": "Engineers Aria and Dev demonstrate transparent, zero-cost open-source AI workflows from data ingestion to verified production output.",
+        "premise": "Engineers Aria and Dev showcase real KnowledgeStream AI products (Virtual Teacher, Codexa, and NEXUS AI Studio) and transparent zero-cost open-source engineering workflows—clearly distinguishing live verified capabilities from development-stage modules.",
         "characters": [
-            {"id": "aria", "name": "Aria Rao", "role": "AI Architect", "appearance": "South Asian woman in late 20s, dark shoulder-length hair, round glasses", "clothing": "navy crewneck blazer over crisp white tee", "voice_id": "scientist_female"},
-            {"id": "dev", "name": "Dev Nair", "role": "Systems Engineer", "appearance": "young bearded engineer in early 30s, focused warm expression", "clothing": "charcoal zip hoodie over olive shirt", "voice_id": "host_male"},
+            {
+                "id": "aria",
+                "name": "Aria Rao",
+                "role": "AI Architect",
+                "species": "human",
+                "appearance": "South Asian woman in late 20s, dark shoulder-length hair, round glasses, warm natural skin texture, natural eye contact",
+                "anatomy_invariants": "proportional hands with 5 natural fingers, natural blinking, no facial distortion",
+                "personality": "articulate, evidence-driven, welcoming, practical",
+                "clothing": "navy crewneck blazer over crisp white tee (locked signature wardrobe)",
+                "accessories": "thin matte tortoiseshell round glasses",
+                "voice_id": "scientist_female",
+                "relationships": ["Co-host with Dev Nair; leads Virtual Teacher and NEXUS architecture demos"],
+                "negative_constraints": "no synthetic robotic lecturing, no distorted glasses frames, no unverified hype claims",
+            },
+            {
+                "id": "dev",
+                "name": "Dev Nair",
+                "role": "Systems Engineer",
+                "species": "human",
+                "appearance": "South Asian man in early 30s, neat short beard, focused warm expression, natural skin tone",
+                "anatomy_invariants": "natural hands on keyboard/UI presenter frame, calm blink cadence",
+                "personality": "pragmatic, transparent about hardware limits, playful dry humor",
+                "clothing": "charcoal zip hoodie over olive shirt (locked signature wardrobe)",
+                "accessories": "brushed steel watch",
+                "voice_id": "host_male",
+                "relationships": ["Hardware & DSP engineer paired with Aria; benchmarks Virtual Teacher, Codexa, and NEXUS live"],
+                "negative_constraints": "no unverified benchmark claims, no split-screen clutter",
+            },
         ],
-        "locations": ["Clean minimalist glass engineering lab", "Server telemetry studio desk"],
-        "relationships": ["Aria leads architecture reviews; Dev benchmarks hardware limits and cost guardrails."],
-        "arcs": ["Hardware & Model Selection", "Multi-Agent Orchestration", "Quality Gates & Cost Audits", "Zero-Cost GPU Scaling"],
+        "locations": [
+            "Clean minimalist glass engineering lab",
+            "Live NEXUS & Virtual Teacher demonstration desk",
+            "Codexa local classroom & developer workstation",
+        ],
+        "relationships": ["Aria leads architecture & educational outcomes; Dev benchmarks local GPU/CPU execution and cost guardrails."],
+        "arcs": ["Product Reality & Local Voice Demos", "Virtual Teacher & Codexa in Classrooms", "Realism Inspector & Rights Audits", "Zero-Cost Scaling & Honest Roadmaps"],
         "topics": [
             "Why Local ONNX Voices Beat Cloud Latency",
             "Running 5B Video Models on 15GB Free GPUs",
+            "Preventing AI Hallucinations with Quality Gates",
             "Virtual Teacher Live Attendance & SCERT Classroom Grounding",
             "Codexa Local Curriculum Library Without Cloud Fees",
-            "NEXUS Mobile Planned Companion vs Live Web Dashboard (Honest Scope)",
-            "Preventing AI Hallucinations with Semantic & Visual Diversity Gates",
-            "Apache-2.0 vs Open RAIL Licenses Explained",
-            "Building Crash-Safe Checkpoints & Windows DPAPI OAuth Vaults",
-            "Sidechain Audio Ducking in Automated FFmpeg",
-            "Auditing Model Provenance & IP-Adapter Conditioning",
+            "How KnowledgeStream Built Bilingual Classroom Help at Rs 0",
+            "Virtual Teacher vs Cloud Chatbots: Real Attendance Telemetry",
+            "Codexa Offline Study Vaults for Low-Bandwidth Schools",
+            "NEXUS Live Studio vs Planned Mobile Companion: Honest Scope",
+            "Apache-2.0 vs Non-Commercial Weights: Protecting Creator Revenue",
+            "Inside Our Crash-Safe Checkpoints & Windows DPAPI OAuth Vaults",
+            "Fixing Robotic Dead Silence with EBU R128 Room Tone",
+            "Sidechain Ducking in FFmpeg So Dialogue Stays Effortless",
+            "Auditing IP-Adapter Conditioning Without InsightFace NC Risks",
+            "Stopping Silent-Listener Mouth Flapping with MuseTalk ROI Masks",
+            "Why Selective 3-Retry Scene Repair Saves 80% Free GPU Quota",
+            "Designing Virtual Teacher Micro-Quizzes From Real Lesson Transcripts",
+            "How Codexa Indexes Open Textbooks Without Proprietary Cloud Lock-In",
+            "Measuring True Frame Sharpness & Hair Drift in Python",
+            "One Studio, Four Channels: Isolating Brand OAuth Identities",
+            "Building Genuine Telugu Natural Pronunciation on Edge CPUs",
+            "From Boring Tech Manuals to Story-Driven Product Demos",
+            "Why Automated Scores Must Never Auto-Publish to YouTube",
+            "Checking YouTube Shorts Caption Zones Before Rendering 4K/HD",
+            "Resilient Storage Preflight: Managing Models on 8 GB Free Disk",
+            "Real Retention Loops: Hook Engineering in the First Three Seconds",
+            "Chatterbox MIT vs Kokoro-82M: Blind Listening Test Results",
+            "Live Bug Fix Case Study: Catching Episode Repetition Early",
+            "Safe Historical Reconstructions: How NEXUS Labels AI Disclosures",
+            "Virtual Teacher Parent Summaries: Live Today vs Planned Push Alerts",
+            "Codexa Code-Walkthrough Cards Inside KnowledgeStream Studios",
+            "Zero-Cost Kaggle T4 Batching Without Triggering Duplicate Queues",
+            "Cross-Channel Hash Guards: Never Uploading the Wrong Video Twice",
+            "Why Real Engineering Storytelling Outperforms Feature Checklists",
+            "Designing Contrast & Luminance Continuity Across Night and Day Cuts",
+            "Transparent Product Launches: What Shipped vs What Is In Testing",
+            "Automated License Rejection: Blocking F5-TTS Before Render Time",
+            "Evaluating Listening Rhythm: Why Micro-Pauses Hold Viewer Curiosity",
+            "Codexa Student Doubt Resolution: Grounding Every Answer in Citations",
+            "Virtual Teacher Daily Class Prep in Under Four Minutes Offline",
+            "Measuring Real YouTube Watch Time Without Fabricated Numbers",
+            "Human-in-the-Loop Publishing: Cryptographic SHA-256 Approval Locks",
+            "Preparing Platform-Clean Reels Architecture Without Enabling Premature Auto-Post",
+            "Season 1 Retrospective: Everything Verified on Zero Paid APIs",
+            "Virtual Teacher Offline Doubt Threads Inside Rural Schools",
+            "Codexa Bilingual Glossary Sync Across Science Textbooks",
+            "Why Real-Time Audio Ducking Prevents Listener Fatigue",
+            "Designing Deterministic Story Continuity Across Fifty Episodes",
+            "Auditing Commercial Open-Source Models Before Every Export",
+            "Zero-Budget Production Telemetry: Measuring Real Output Quality",
         ],
     },
     "nexus_cinema": {
         "title": "Season 1: Crossroad Letters",
-        "premise": "Connected 45-90s love, comedy, breakup, friendship, family, suspense, motivation, and sci-fi short films set across an evening railway cafe and city rooftops.",
+        "premise": "Connected human short films spanning love, comedy, breakup, friendship, motivation, family drama, mystery, and suspense around a rain-washed railway cafe and sunlit city rooftops.",
         "characters": [
-            {"id": "kabir", "name": "Kabir Sen", "role": "Quiet illustrator", "appearance": "expressive young man late 20s, warm brown eyes, messy dark hair", "clothing": "charcoal wool overshirt over crisp white crew tee (locked signature wardrobe)", "voice_id": "hero_male"},
-            {"id": "meera", "name": "Meera Iyer", "role": "Sound archivist", "appearance": "young woman late 20s, solid jet-black braided hair (no silver streaks), amber eyes", "clothing": "emerald knit sweater over cream collar blouse (locked signature wardrobe)", "voice_id": "hero_female"},
-            {"id": "rajan", "name": "Master Rajan", "role": "Cafe owner", "appearance": "kindly elderly man with silver mustache and round glasses", "clothing": "warm brown canvas apron over striped collar shirt", "voice_id": "elder_wise"},
+            {
+                "id": "kabir",
+                "name": "Kabir Sen",
+                "role": "Quiet illustrator",
+                "species": "human",
+                "appearance": "South Asian man late 20s, expressive warm dark-brown eyes, neat dark tousled hair, subtle light stubble",
+                "anatomy_invariants": "natural proportions, expressive brow/eye contact, 5 natural fingers holding mug or sketchbook",
+                "personality": "observant, tender, guarded after heartbreak, dryly funny under stress",
+                "clothing": "charcoal wool overshirt over crisp white crew tee (locked signature wardrobe)",
+                "accessories": "worn brass fountain pen and leather pocket sketchbook",
+                "voice_id": "hero_male",
+                "relationships": ["Parted from Meera a year ago; confides in café owner Master Rajan"],
+                "negative_constraints": "no sudden jacket color flip to bright blue, no deformed hands, no silver hair",
+            },
+            {
+                "id": "meera",
+                "name": "Meera Iyer",
+                "role": "Sound archivist",
+                "species": "human",
+                "appearance": "South Asian woman late 20s, solid jet-black braided hair with NO silver streaks, warm amber-brown eyes, subtle small red bindi, antique silver jhumka earrings",
+                "anatomy_invariants": "natural lip contours, still mouth when silent listener, natural hand posture",
+                "personality": "honest, emotionally brave, perceptive listener, dryly witty",
+                "clothing": "emerald knit sweater over cream collar blouse (locked signature wardrobe)",
+                "accessories": "vintage silver jhumka earrings and cassette field recorder",
+                "voice_id": "hero_female",
+                "relationships": ["Kabir's former partner returning with unanswered truths; shares quiet solidarity with Master Rajan"],
+                "negative_constraints": "no silver hair streaks, no unnatural tongue/teeth distortion, silent mouth closed when listening",
+            },
+            {
+                "id": "rajan",
+                "name": "Master Rajan",
+                "role": "Cafe owner",
+                "species": "human",
+                "appearance": "kindly elderly man in mid-60s with silver mustache, warm laugh lines, round wire glasses",
+                "anatomy_invariants": "steady elderly posture, natural tea-pouring hand proportions",
+                "personality": "wise, gently mischievous matchmaker, observant keeper of lost letters",
+                "clothing": "warm brown canvas apron over striped collar shirt (locked signature wardrobe)",
+                "accessories": "round metal glasses and ring of brass café keys",
+                "voice_id": "elder_wise",
+                "relationships": ["Mentor to both Kabir and Meera; safeguards unmailed postcards behind the counter"],
+                "negative_constraints": "no shifting facial age mid-scene, natural blinking",
+            },
         ],
-        "locations": ["Platform 4 Midnight Tea Cafe", "Rain-slicked metro overpass terrace", "Golden-hour botanical conservatory"],
-        "relationships": ["Kabir and Meera parted gracefully a year ago; Master Rajan keeps unmailed postcards on the counter wall."],
-        "arcs": ["Love & Unspoken Goodbyes", "Comedy & Friendship of Missed Trains", "Family Pride, Breakup & Forgiveness", "Suspense, Motivation & Sci-Fi Horizon"],
+        "locations": [
+            "Platform 4 Midnight Tea Cafe with rain-streaked glass",
+            "Rain-slicked metro overpass terrace under amber streetlights",
+            "Golden-hour botanical conservatory and quiet wooden bench",
+            "Quiet old bookshop corridor with warm hanging bulbs",
+        ],
+        "relationships": ["Kabir and Meera navigate love, comedy, separation, and lingering trust while Master Rajan guards the cafe's unmailed letters."],
+        "arcs": ["Love & Unspoken Goodbyes", "Comedy & Friendship of Missed Trains", "Breakup, Family & Forgiveness", "Suspense, Second Chances & New Dawn"],
         "topics": [
             "The Coffee Cup Left Warm",
             "Two Umbrellas at Platform Four",
             "Midnight Comedy: Wrong Birthday Cake",
             "The Breakup Voicemail Never Sent",
             "Friendship Promise on the Overpass",
-            "Father's Unopened Toolbox (Family)",
-            "The Locked Suitcase Mystery (Suspense)",
-            "Second Attempt After Failure (Motivation)",
-            "Tomorrow's Memory Archive (Sci-Fi Short)",
+            "Father's Unopened Toolbox",
+            "The Locked Suitcase Mystery",
+            "Second Attempt After Failure",
+            "The Second Key Across the Counter",
+            "Four Stops Past Her Station",
+            "Why the Clock Maker Stopped at Seven",
+            "Paper Boat Inside a Dry Coat Pocket",
+            "Wrong Number, Same Rainy Song",
+            "Two Spoons for One Bowl of Noodles",
+            "The Letter Behind Frame Fourteen",
+            "When Best Friends Bid for the Same Apartment",
+            "Five Minutes Before the Last Ferry",
+            "A Wedding Toast Nobody Expected",
+            "Shadows Under the Conservatory Roof",
+            "How She Learned His Sketchbook Password",
+            "Unpacked Crates in a Borrowed Room",
+            "Comedy of the Missing Metro Pass",
+            "A Quiet Call From Platform Six",
+            "What Master Rajan Hid in the Sugar Tin",
+            "Breaking a Three-Year Silence Over Chai",
+            "The Watch That Only Ticked Backward",
+            "Rain on the Cassette Tape Header",
+            "Choosing Pride Over One Honest Bus Ride",
+            "The Spare Scarf Left on Bench Nine",
+            "Who Paid the Hospital Bill in Cash?",
+            "midnight Laughter in an Empty Elevator",
+            "Returning the House Key Without Words",
+            "Audition Morning After the Worst Week",
+            "Found Inside an Unclaimed Parcel",
+            "Three Texts Typed and Deleted Again",
+            "A Seat Saved Every Tuesday at Six",
+            "The Sketch That Revealed the Alibi",
+            "Coffee Stains on a One-Way Ticket",
+            "Friends Who Argue About Everything Except Loyalty",
+            "A Whisper Heard Over Station Static",
+            "Why Nobody Sat at Table Three",
+            "Sunlight Returning to the Brass Sign",
+            "Two Train Tickets Dated Tomorrow Morning",
+            "The First Page of an Unfinished Promise",
+            "Raindrops Racing Down the Station Clock",
+            "Why He Left His Umbrella With a Stranger",
+            "An Empty Chair Saved During Monsoon Rush",
+            "The Cassette Label Written in Faded Blue Ink",
+            "Midnight Tea Shared After Ten Silent Months",
+            "One Honest Sentence Before the Last Whistle",
         ],
     },
     "origins_uncovered": {
         "title": "Season 1: Sparks Before Empires",
-        "premise": "Curiosity-driven 45-90s evidence-backed reconstructions tracing human evolution, fire, cooking, fried food, clothing, inventions, money, electricity, and civilization.",
+        "premise": "Evidence-first historical and scientific documentaries exploring how early humans discovered fire, cooking, fats, stone tools, artificial light, clothing, and early civilizations—strictly separating verified archaeological artifacts from clearly labeled artistic reconstructions.",
         "characters": [
-            {"id": "narrator", "name": "Dr. Julian Vance", "role": "Documentary Host", "appearance": "historian mid-40s, neat brown hair, short trimmed beard", "clothing": "khaki linen field shirt with leather satchel (locked)", "voice_id": "host_male"},
-            {"id": "elena", "name": "Dr. Elena Morales", "role": "Archaeobotanist", "appearance": "scientist mid-30s with dark tied-back curly hair and field notebook", "clothing": "olive canvas vest over slate henley (locked)", "voice_id": "scientist_female"},
+            {
+                "id": "narrator",
+                "name": "Dr. Julian Vance",
+                "role": "Documentary Host",
+                "species": "human",
+                "appearance": "historian mid-40s, neat brown hair, short trimmed beard, thoughtful calm gaze",
+                "anatomy_invariants": "natural proportions, steady documentary composure",
+                "personality": "rigorous, poetic yet strictly factual, respects primary citations",
+                "clothing": "khaki linen field shirt with leather field satchel (locked signature wardrobe)",
+                "accessories": "canvas excavation notebook and brass calipers",
+                "voice_id": "host_male",
+                "relationships": ["Synthesizes deep-time archaeological evidence alongside Dr. Elena Morales"],
+                "negative_constraints": "no modern casual hoodies in ancient scenes, zero fabricated dates",
+            },
+            {
+                "id": "elena",
+                "name": "Dr. Elena Morales",
+                "role": "Archaeobotanist",
+                "species": "human",
+                "appearance": "scientist mid-30s with dark tied-back curly hair and crisp focus",
+                "anatomy_invariants": "natural gloved lab hands and expressive academic poise",
+                "personality": "precise, curious, clarifies what ash chemistry proves vs what remains open science",
+                "clothing": "olive canvas field vest over slate henley (locked signature wardrobe)",
+                "accessories": "archaeological hand lens and field stratigraphy chart",
+                "voice_id": "scientist_female",
+                "relationships": ["Examines micro-botanical, lipid, and hearth ash traces with Dr. Julian Vance"],
+                "negative_constraints": "never confuses dramatized reconstruction with camera evidence",
+            },
         ],
-        "locations": ["Sunlit excavation trench overlooking river valley", "Warm-lit historical kitchen & craft diorama"],
-        "relationships": ["Julian narrates broad archaeological context while Elena highlights empirical dating evidence and reconstructs open hypotheses carefully."],
-        "arcs": ["Evolution, Fire & Early Cooking", "Stitched Clothing & Metallurgy", "Invention of Money & Trade", "Harnessing Electricity & Civilization"],
+        "locations": [
+            "Sunlit archaeological excavation trench along ancient limestone cave floor",
+            "Archaeological FTIR & residue micro-analysis bench",
+            "Prehistoric hearth & open woodland savanna reconstruction",
+            "Ancient river-valley early settlement craft courtyard",
+        ],
+        "relationships": ["Julian frames macro human history while Elena anchors every claim in peer-reviewed stratigraphy, lipid biomarkers, and experimental archaeology."],
+        "arcs": ["Discovery of Fire & First Cooked Food", "Cooking Fats, Stone Tools & Artificial Light", "Sewn Clothing, Pottery & Ancient Trade", "Early Metallurgy, Cities & Civilizations"],
         "topics": [
             "How Ash Chemistry Revealed Controlled Fire",
-            "When Did Humans First Invent Fried Food and Cooking Oil?",
-            "How Sewn Clothing Survived Ice-Age Migrations",
-            "From Cowrie Shells to Stamped Electrum Coins (Money)",
-            "Baghdad Clay Jars vs Leyden Jars (History of Electricity)",
-            "Why Pottery Boiling Revolutionized Human Lifespan",
-            "Indus Valley Urban Drainage Precision",
-            "The Copper Smelting Kilns of Early Settlers",
-            "The First Loom: Binary Logic in Ancient Silk",
+            "What Might the First Cooked Food Have Tasted Like?",
+            "How Humans Discovered Cooking With Animal Fats and Plant Oils",
+            "How Were the First Stone Tools Invented?",
+            "How Humans Created Artificial Light Inside Deep Caves",
+            "How Ancient Civilizations Developed Along River Valleys",
+            "Why Roasting Tubers Changed the Size of the Human Brain",
+            "How Sewn Clothing Allowed Survival Across Ice-Age Migrations",
+            "Boiling Without Metal: Hot-Rock Basket Cooking Evidence",
+            "When Pottery Turned Bitter Acorns Into Staple Meals",
+            "Obsidian vs Flint: The Earliest Long-Distance Tool Trade",
+            "Bone Needles Older Than Farms: Siberia to Western Europe",
+            "What Charcoal Paint at Lascaux Reveals About Cave Lamps",
+            "How Salt Preservation Reshaped Nomadic Travel Routes",
+            "The First Adhesive: Birch Bark Tar 200,000 Years Ago",
+            "From Bone Tallies at Ishango to Recorded Harvests",
+            "Wild Barley Fermentation Before Baked Bread Loaves",
+            "Copper Smelting Kilns: How Hearth Heat Reached 1,085 Degrees",
+            "Why Tin Bronze Needed Overland Caravan Diplomacy",
+            "Indus Valley Urban Drainage Precision 4,500 Years Ago",
+            "Baked Brick Geometry at Mohenjo-Daro Granaries",
+            "How Cowrie Shells and Weight Stones Preceded Coins",
+            "Lydian Electrum Stamped Coins and Trust in Trade",
+            "Glassmaking Accidents in Ancient Copper Workshops",
+            "How Reed Boats Crossed Open Seas 50,000 Years Ago",
+            "Sun-Dried Mud Bricks vs Fired Kiln Architecture",
+            "The First Looms: Binary Patterns Woven Into Ancient Textiles",
+            "Why Plastered Floors Sparked Permanent Villages",
+            "Measuring Time With Horizon Stones Before Mechanical Clocks",
+            "How Clay Tokens Became Cuneiform Accounting",
+            "Lime Mortar Chemistry Inside Neolithic Monument Builders",
+            "First Domestic Dogs: Ash Campfires and Shared Protection",
+            "Polynesian Star Compasses Out of Split Coconut Ribs",
+            "Iron-Pyrite Sparks vs Friction Bow Drills in Prehistory",
+            "How Vinegar and Smoke Guarded Winter Food Supplies",
+            "Ancient Water Cisterns Carved Into Desert Limestone",
+            "Why Obsidian Blades Stayed Sharper Than Early Bronze",
+            "Herbal Pigments and Ochre Grinding Stones 100,000 Years Ago",
+            "The Antikythera Bronze Gear Mystery of Hellenistic Astronomy",
+            "Terrace Farming Engineering Across Steep Mountain Slopes",
+            "How Papyrus and Parchment Changed Collective Memory",
+            "Wind-Driven Bloomery Furnaces of Monsoon Sri Lanka",
+            "What Dental Tartar Reveals About Prehistoric Diets",
+            "From Flickering Tallows to Urban Street Lighting History",
+            "How Bronze Mirrors Captured Sunlight Inside Tombs",
+            "Why Early Farmers Stored Grain in Raised Clay Silos",
+            "The Physics Behind Ancient Mud-Brick Wind Catchers",
+            "How Stone Mortar and Pestles Reshaped Early Villages",
+            "Tracing Amber Trade Routes Across Neolithic Europe",
+            "When Water Clocks Measured Night Watches Before Gears",
         ],
     },
     "wildheart_stories": {
         "title": "Season 1: Lanterns of Cedar Hollow",
-        "premise": "Heartwarming fictional animal adventures with persistent characters, friendship, courage, kindness, mild suspense, and gentle uplifting resolutions.",
+        "premise": "Premium Pixar-grade 3D animated animal adventures starring loyal companions Tiki (cinnamon-red squirrel in an emerald-green neckerchief) and Leo (unspotted golden lion cub), celebrating friendship, courage, wonder, and gentle mystery.",
         "characters": [
-            {"id": "tiki", "name": "Tiki", "role": "Brave baby monkey", "appearance": "tiny realistic baby monkey, soft cinnamon brown fur, large warm eyes, closed-smile natural mouth", "clothing": "soft rolled-sleeve cream cotton shirt with small brown knit vest (locked signature wardrobe)", "voice_id": "companion_bright"},
-            {"id": "leo", "name": "Leo", "role": "Young lion cub", "appearance": "small golden-furred lion cub, rounded ears, warm amber eyes", "clothing": "natural golden cub fur with small woven vine collar", "voice_id": "narrator_warm"},
+            {
+                "id": "tiki",
+                "name": "Tiki",
+                "role": "Cinnamon-red squirrel companion",
+                "species": "red_squirrel",
+                "appearance": "Pixar-grade 3D animated cute bright-eyed cinnamon-red squirrel with ultra-detailed ginger-red fur, fluffy curved bushy tail, warm cream belly fur, tufted ears",
+                "anatomy_invariants": "small squirrel paws with natural 4 claws, nimble arched squirrel spine, bushy cinnamon tail, expressive wide dark eyes",
+                "personality": "curious, enthusiastic, observant, tenderhearted encourager",
+                "clothing": "small knitted emerald-green neckerchief bandana tied gently around neck (MANDATORY LOCKED SIGNATURE ACCESSORY in every scene)",
+                "accessories": "knitted emerald-green neckerchief bandana (never omitted)",
+                "voice_id": "companion_bright",
+                "relationships": ["Lifelong best friend of golden lion cub Leo; spots tiny forest clues first"],
+                "negative_constraints": "NEVER render as a monkey or primate, NEVER wear human buttoned shirts, NEVER omit emerald-green neckerchief",
+            },
+            {
+                "id": "leo",
+                "name": "Leo",
+                "role": "Golden lion cub protector",
+                "species": "lion_cub",
+                "appearance": "Pixar-grade 3D animated young golden lion cub with solid warm tawny-gold fur and soft fluffy cream chest ruff, rounded golden cub ears, warm gentle amber eyes, crisp black nose, soft cream chin — COMPLETELY UNSPOTTED coat",
+                "anatomy_invariants": "sturdy lion cub paws with rounded soft pads, unspotted tawny-gold torso and face, soft bushy tufted tail tip, natural open/closed muzzle",
+                "personality": "protective, thoughtful, patient, learns quiet courage alongside Tiki",
+                "clothing": "solid unspotted golden cub fur with small woven emerald vine collar charm (locked signature accessory)",
+                "accessories": "subtle small woven forest-vine collar charm",
+                "voice_id": "hero_male",
+                "relationships": ["Steadying guardian and gentle explorer beside cinnamon-red squirrel Tiki"],
+                "negative_constraints": "NO leopard spots, NO cheetah tear lines, NO tiger forehead stripes, NO sudden pale white coat bleaching, no extra toes",
+            },
         ],
-        "locations": ["Sunlit emerald moss forest", "Crystal pebble brook", "Golden clover sunset meadow"],
-        "relationships": ["Tiki always encourages timid Leo; together they help smaller woodland neighbors safely."],
-        "arcs": ["Friendship in Moss Hollow", "Courage Across Whispering Brook", "Kindness During Autumn Storm", "Homecoming Under Firefly Skies"],
+        "locations": [
+            "Sunlit emerald moss forest beneath ancient cedar roots",
+            "Crystal pebble brook with flat mossy stepping stones",
+            "Moonfern Hollow wooden willow bridge at amber sunset",
+            "Golden clover meadow dotted with firefly lanterns",
+        ],
+        "relationships": ["Tiki inspires wonder and curiosity; Leo provides steady warmth and gentle protection for woodland friends."],
+        "arcs": ["Friendship Under Cedar Roots", "Curiosity & Courage at Silver Brook", "Secrets of the Owl-Feather Lanterns", "Autumn Harvest & Homecoming"],
         "topics": [
             "The Echo Under the Cedar Root",
             "Sharing the Last Golden Berry",
             "Stepping Stones Over Silver Creek",
             "Tiki's Folded Leaf Umbrella",
             "The Lost Baby Owl's Feather Trail",
+            "Lantern Bugs of Willow Bridge",
             "Bravery Before First Thunder",
-            "Lantern Bugs of Meadow Ridge",
-            "Warm Den Before Starlight",
+            "The Hollow Log Music Box",
+            "Following Chalk Pebbles Past Fern Ridge",
+            "Why the Old Turtle Guards One Flat Stone",
+            "Moonfern Reflections After the Rain",
+            "The Seed Pod Map to Pinetop",
+            "Helping a Shy Hedgehog Find Winter Moss",
+            "Two Footprints Beside the Frozen Puddle",
+            "The Acorn Boat That Sailed Downstream",
+            "Warmth Inside the Moss-Lined Burrow",
+            "Searching for Three Missing Owl Feathers",
+            "Leo's Shadow Across Sunny Clearing",
+            "When Mist Wrapped Cedar Bell Tower",
+            "Counting Fireflies Before Twilight Calls",
+            "The Echoing Bridge of Singing Pines",
+            "Patience Near the Beaver's Smooth Dam",
+            "A Little Bluebird's Fallen Wing Charm",
+            "Tiki's Pocket Full of Roasted Chestnuts",
+            "The Secret Garden Inside Dead-Root Arch",
+            "Brushing Dewdrops Off Spiderweb Lace",
+            "Golden Pollen Wind Over Tall Clover",
+            "Guiding Lost Fawns Back to Oak Meadow",
+            "Why Old Badgers Listen to Wind Chimes",
+            "The Brass Compass Under Cedar Leaves",
+            "Raindrop Drumming on Toadstool Caps",
+            "Keeping Promises Past First Frost",
+            "Lantern Light Through Silver Cobwebs",
+            "Building a Birch-Bark Shelter Together",
+            "The Quiet Song of the Brook Otter",
+            "When Three Friends Shared One Wool Scarf",
+            "Footsteps on Golden Autumn Moss",
+            "Finding the Hidden Creek Waterfall",
+            "Why Courage Feels Soft Inside Paws",
+            "Returning the Carved Owl Bell Home",
+            "Starlight Reflections on Quiet Pebbles",
+            "Warm Honey Cakes for the Dormouse",
+            "The Night All Woodland Lanterns Rose",
+            "Waiting for Spring Beneath Cedar Roots",
+            "A Little Pine-Cone Boat on Whispering Brook",
+            "The Day Leo Learned to Listen to Moss",
+            "Tiki's Emerald Scarf and the Lost Firefly",
+            "Warm Acorn Tea Before the First Snowfall",
+            "Counting Shooting Stars Over Willow Clearing",
+            "Two Gentle Shadows Walking Home at Dawn",
         ],
     },
     "beyond_reality": {
         "title": "Season 1: Threshold Hypotheses",
         "premise": "Curiosity-driven scientific what-if scenarios, space engineering, future tech, and speculative worlds distinguishing established physics from fictional hypotheses.",
         "characters": [
-            {"id": "nova", "name": "Commander Nova Lin", "role": "Mission Specialist", "appearance": "calm astronaut engineer in dark-slate hair pinned neat", "clothing": "charcoal & cyan EVA jacket with mission patch (locked)", "voice_id": "scientist_female"},
-            {"id": "atlas", "name": "Dr. Aris Thorne", "role": "Theoretical Physicist", "appearance": "observatory scientist with warm rim light and holographic star charts", "clothing": "minimal black turtleneck under grey coat (locked)", "voice_id": "host_male"},
+            {"id": "nova", "name": "Commander Nova Lin", "role": "Mission Specialist", "species": "human", "appearance": "calm astronaut engineer in dark-slate hair pinned neat", "clothing": "charcoal & cyan EVA jacket with mission patch (locked)", "voice_id": "scientist_female"},
+            {"id": "atlas", "name": "Dr. Aris Thorne", "role": "Theoretical Physicist", "species": "human", "appearance": "observatory scientist with warm rim light and holographic star charts", "clothing": "minimal black turtleneck under grey coat (locked)", "voice_id": "host_male"},
         ],
         "locations": ["Orbital observatory viewport looking at Earth curvature", "Volumetric deep-space simulation bridge"],
         "relationships": ["Atlas frames peer-reviewed physics boundaries while Nova models speculative hypotheses cleanly."],
@@ -364,6 +664,24 @@ _SEASON_TEMPLATES: Dict[str, Dict[str, Any]] = {
         ],
     },
 }
+
+
+def determine_made_for_kids(channel_slug: str, episode_title: str = "", premise: str = "") -> bool:
+    """Classify COPPA made_for_kids accurately by channel purpose and thematic maturity."""
+    text = f"{episode_title} {premise}".lower()
+    if channel_slug == "wildheart_stories":
+        # Stylized 3D talking forest animals aimed primarily at young kids/family bedtime stories
+        adult_markers = ("mature suspense drama", "breakup", "violence", "horror")
+        return not any(m in text for m in adult_markers)
+    return False
+
+
+def canonical_character_bible(channel_slug: str) -> List[Dict[str, Any]]:
+    """Return canonical character definitions with full anatomy, wardrobe, voice & negative constraints."""
+    tmpl = _SEASON_TEMPLATES.get(channel_slug)
+    if not tmpl:
+        return []
+    return [dict(c) for c in tmpl.get("characters", [])]
 
 
 def serialize_channel(ch: ChannelProfile) -> Dict[str, Any]:
@@ -531,7 +849,7 @@ def serialize_episode(ep: SeriesEpisode) -> Dict[str, Any]:
 class MultiChannelSeriesManager:
     """Manages the 5 independent editable channels and persistent 30-50 episode series memory."""
 
-    def seed_default_channels_and_seasons(self, db: Session, default_episodes_per_season: int = 44) -> Dict[str, Any]:
+    def seed_default_channels_and_seasons(self, db: Session, default_episodes_per_season: int = 50) -> Dict[str, Any]:
         """Ensure all 5 channels exist with 1 proposed 30-50 episode season outline each (lazy scripts)."""
         ep_count = max(30, min(50, int(default_episodes_per_season)))
         created_channels = 0
@@ -576,7 +894,7 @@ class MultiChannelSeriesManager:
         self,
         db: Session,
         channel: ChannelProfile,
-        episode_count: int = 44,
+        episode_count: int = 50,
         season_number: int = 1,
         custom_title: Optional[str] = None,
     ) -> SeriesBible:
@@ -614,6 +932,22 @@ class MultiChannelSeriesManager:
                 "character_identities": {c["id"]: c["appearance"] for c in tmpl["characters"]},
                 "costumes": {c["id"]: c["clothing"] for c in tmpl["characters"]},
                 "unresolved_mysteries": [f"Mystery threaded across {arc}" for arc in arcs[:2]],
+                "character_bible": {
+                    c["id"]: {
+                        "name": c.get("name"),
+                        "species": c.get("species", "human"),
+                        "role": c.get("role"),
+                        "appearance": c.get("appearance"),
+                        "anatomy_invariants": c.get("anatomy_invariants", ""),
+                        "personality": c.get("personality", ""),
+                        "clothing": c.get("clothing"),
+                        "accessories": c.get("accessories", ""),
+                        "voice_id": c.get("voice_id"),
+                        "relationships": c.get("relationships", []),
+                        "negative_constraints": c.get("negative_constraints", ""),
+                    }
+                    for c in tmpl["characters"]
+                },
                 "previous_episode_summaries": [],
                 "future_story_arcs": arcs[1:],
             }),
@@ -634,18 +968,20 @@ class MultiChannelSeriesManager:
         for ep_num in range(1, count + 1):
             arc_idx = min(len(arcs) - 1, (ep_num - 1) * len(arcs) // count)
             topic = topics[(ep_num - 1) % len(topics)]
-            chapter_suffix = f" (Part {((ep_num - 1) // len(topics)) + 1})" if ep_num > len(topics) else ""
+            chapter_suffix = f" (Chapter {((ep_num - 1) // len(topics)) + 1}: New Discovery)" if ep_num > len(topics) else ""
             ep_title = f"{topic}{chapter_suffix}"
             loc = locs[(ep_num - 1) % len(locs)]
             main_char = chars[(ep_num - 1) % len(chars)]["name"]
+            prev_topic = topics[(ep_num - 2) % len(topics)] if ep_num > 1 else ""
+            continuity_clause = f"Following Ep {ep_num - 1} ('{prev_topic}'), " if ep_num > 1 else ""
             ep = SeriesEpisode(
                 id=str(uuid.uuid4()),
                 series_id=sr.id,
                 channel_id=channel.id,
                 episode_number=ep_num,
                 title=ep_title,
-                summary=f"Arc '{arcs[arc_idx]}': {main_char} navigates '{topic}' at {loc}, building directly on Episode {max(1, ep_num - 1)} continuity.",
-                cliffhanger=f"Next episode hint: a new signal emerges near {locs[ep_num % len(locs)]}." if ep_num < count else "Season finale resolution.",
+                summary=f"Arc '{arcs[arc_idx]}': {continuity_clause}{main_char} confronts '{topic}' at {loc}, deepening stakes before next turn.",
+                cliffhanger=f"Next episode hook: {locs[ep_num % len(locs)]} reveals an unexpected clue tied to {topics[ep_num % len(topics)]}." if ep_num < count else "Season finale resolution.",
                 emotional_beat=emotions[(ep_num - 1) % len(emotions)],
                 continuity_tags_json=json.dumps([arcs[arc_idx], loc, f"ep:{ep_num}"]),
                 target_duration_seconds=durations[(ep_num - 1) % len(durations)],
@@ -656,6 +992,106 @@ class MultiChannelSeriesManager:
 
         db.flush()
         return sr
+
+    def sync_canonical_character_bibles_and_outlines(self, db: Session) -> Dict[str, Any]:
+        """Idempotently align existing DB series character bibles & unrendered future outlines with canonical definitions."""
+        updated_series = 0
+        updated_outlines = 0
+        channels = db.query(ChannelProfile).all()
+        for ch in channels:
+            tmpl = _SEASON_TEMPLATES.get(ch.slug)
+            if not tmpl:
+                continue
+            ch.made_for_kids_default = determine_made_for_kids(ch.slug)
+            srs = db.query(SeriesBible).filter(SeriesBible.channel_id == ch.id).all()
+            for sr in srs:
+                chars = tmpl["characters"]
+                sb = json.loads(sr.story_bible_json or "{}")
+                sb["character_identities"] = {c["id"]: c.get("appearance", "") for c in chars}
+                sb["costumes"] = {c["id"]: c.get("clothing", "") for c in chars}
+                sb["character_bible"] = {
+                    c["id"]: {
+                        "name": c.get("name"),
+                        "species": c.get("species", "human"),
+                        "role": c.get("role"),
+                        "appearance": c.get("appearance"),
+                        "anatomy_invariants": c.get("anatomy_invariants", ""),
+                        "personality": c.get("personality", ""),
+                        "clothing": c.get("clothing"),
+                        "accessories": c.get("accessories", ""),
+                        "voice_id": c.get("voice_id"),
+                        "relationships": c.get("relationships", []),
+                        "negative_constraints": c.get("negative_constraints", ""),
+                    }
+                    for c in chars
+                }
+                sr.character_registry_json = json.dumps(chars)
+                sr.locations_json = json.dumps(tmpl["locations"])
+                sr.relationships_json = json.dumps(tmpl["relationships"])
+                sr.emotional_arcs_json = json.dumps(tmpl["arcs"])
+                sr.premise = tmpl["premise"]
+                sr.story_bible_json = json.dumps(sb)
+                updated_series += 1
+
+                # Refresh ONLY unrendered future OUTLINE_ONLY episodes (ep >= 2 without video)
+                if ch.slug == "beyond_reality":
+                    continue
+                topics = tmpl["topics"]
+                arcs = tmpl["arcs"]
+                locs = tmpl["locations"]
+                eps = (
+                    db.query(SeriesEpisode)
+                    .filter(SeriesEpisode.series_id == sr.id)
+                    .order_by(SeriesEpisode.episode_number)
+                    .all()
+                )
+                target_count = max(len(eps), min(50, len(topics)), sr.planned_episode_count or 50)
+                if (sr.planned_episode_count or 0) < target_count:
+                    sr.planned_episode_count = target_count
+                    updated_series += 1
+                durations = [45, 60, 60, 90, 60, 45, 180]
+                emotions = ["curiosity", "wonder", "tension", "empathy", "triumph", "warmth", "reflection"]
+                existing_nums = {int(e.episode_number) for e in eps}
+                for missing_num in range(1, target_count + 1):
+                    if missing_num not in existing_nums:
+                        arc_idx = min(len(arcs) - 1, (missing_num - 1) * len(arcs) // target_count)
+                        topic = topics[(missing_num - 1) % len(topics)]
+                        chapter_suffix = f" (Chapter {((missing_num - 1) // len(topics)) + 1}: New Discovery)" if missing_num > len(topics) else ""
+                        loc = locs[(missing_num - 1) % len(locs)]
+                        main_char = chars[(missing_num - 1) % len(chars)]["name"]
+                        prev_topic = topics[(missing_num - 2) % len(topics)] if missing_num > 1 else ""
+                        new_ep = SeriesEpisode(
+                            id=str(uuid.uuid4()),
+                            series_id=sr.id,
+                            channel_id=ch.id,
+                            episode_number=missing_num,
+                            title=f"{topic}{chapter_suffix}",
+                            summary=f"Arc '{arcs[arc_idx]}': Following Ep {missing_num - 1} ('{prev_topic}'), {main_char} navigates '{topic}' at {loc}, raising personal stakes.",
+                            cliffhanger=f"Next episode hook: {locs[missing_num % len(locs)]} hints at {topics[missing_num % len(topics)]}." if missing_num < target_count else "Season finale resolution.",
+                            emotional_beat=emotions[(missing_num - 1) % len(emotions)],
+                            continuity_tags_json=json.dumps([arcs[arc_idx], loc, f"ep:{missing_num}"]),
+                            target_duration_seconds=durations[(missing_num - 1) % len(durations)],
+                            status="OUTLINE_ONLY",
+                        )
+                        db.add(new_ep)
+                        updated_outlines += 1
+                count = target_count
+                for ep in eps:
+                    if ep.episode_number >= 2 and not ep.pilot_video_path and ep.status == "OUTLINE_ONLY":
+                        ep_num = ep.episode_number
+                        arc_idx = min(len(arcs) - 1, (ep_num - 1) * len(arcs) // count)
+                        topic = topics[(ep_num - 1) % len(topics)]
+                        chapter_suffix = f" (Chapter {((ep_num - 1) // len(topics)) + 1}: New Discovery)" if ep_num > len(topics) else ""
+                        loc = locs[(ep_num - 1) % len(locs)]
+                        main_char = chars[(ep_num - 1) % len(chars)]["name"]
+                        prev_topic = topics[(ep_num - 2) % len(topics)]
+                        ep.title = f"{topic}{chapter_suffix}"
+                        ep.summary = f"Arc '{arcs[arc_idx]}': Following Ep {ep_num - 1} ('{prev_topic}'), {main_char} navigates '{topic}' at {loc}, raising personal stakes."
+                        ep.cliffhanger = f"Next episode hook: {locs[ep_num % len(locs)]} hints at {topics[ep_num % len(topics)]}."
+                        ep.continuity_tags_json = json.dumps([arcs[arc_idx], loc, f"ep:{ep_num}"])
+                        updated_outlines += 1
+        db.commit()
+        return {"updated_series": updated_series, "updated_outlines": updated_outlines}
 
     def update_channel(self, db: Session, channel_id: str, updates: Dict[str, Any]) -> ChannelProfile:
         ch = db.get(ChannelProfile, channel_id)

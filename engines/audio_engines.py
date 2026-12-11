@@ -354,7 +354,25 @@ class ProceduralSFXEngine(SFXEngine):
         t = np.linspace(0.0, dur, n, endpoint=False)
         rng = np.random.default_rng(abs(hash(q)) % (2**31))
 
-        if any(k in q for k in ("rain", "drizzle", "storm")):
+        if any(k in q for k in ("fire", "crackle", "hearth", "ember", "kiln")):
+            # Warm hearth crackle pops + subtle low ember bed
+            audio = 0.045 * _filtered_noise(rng, n, cutoff_alpha=0.05)
+            for _ in range(int(dur * 14)):
+                pos = int(rng.integers(int(0.02 * sr), max(int(0.03 * sr), n - int(0.04 * sr))))
+                plen = min(int(0.03 * sr), n - pos)
+                pt = np.linspace(0.0, plen / sr, plen, endpoint=False)
+                pf = float(rng.uniform(1100.0, 2900.0))
+                audio[pos:pos + plen] += 0.14 * np.exp(-95.0 * pt) * (
+                    0.5 * np.sin(2.0 * math.pi * pf * pt) + 0.5 * _filtered_noise(rng, plen, 0.35)
+                )
+        elif any(k in q for k in ("water_brook", "brook", "river", "stream")):
+            babble = _filtered_noise(rng, n, cutoff_alpha=0.18) * 0.065
+            swell = 0.65 + 0.35 * np.sin(2.0 * math.pi * 1.15 * t)
+            audio = babble * swell
+            for w_start in range(int(sr * 0.1), n - int(sr * 0.09), int(sr * 0.24)):
+                wt = np.linspace(0.0, 0.06, int(sr * 0.06), endpoint=False)
+                audio[w_start:w_start + len(wt)] += 0.028 * np.exp(-42.0 * wt) * np.sin(2.0 * math.pi * (680 + (w_start % 380)) * wt)
+        elif any(k in q for k in ("rain", "drizzle", "storm")):
             patter = _filtered_noise(rng, n, cutoff_alpha=0.22) * 0.09
             swell = 0.7 + 0.3 * np.sin(2.0 * math.pi * 0.45 * t)
             audio = patter * swell

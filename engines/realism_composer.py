@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 from engines.audio_engines import ProceduralMusicEngine, ProceduralSFXEngine, read_wav_duration
 from engines.human_voice_engine import (
     analyze_audio_realism_metrics,
+    analyze_multi_turn_dialogue_consistency,
     apply_human_acoustics_and_loudness,
     normalize_pronunciation,
     normalize_wav_ffmpeg_loudnorm,
@@ -65,23 +66,39 @@ def _create_reconstruction_badge_clip(
     width: int = 1080,
     height: int = 1920,
     accent_hex: str = "#F59E0B",
+    gamma_val: float = 1.04,
 ) -> Path:
-    """Apply crisp cinema color grade, subtle grain, and non-intrusive disclosure banner for historical reconstructions."""
+    """Apply crisp cinema color grade, subtle grain, and full non-truncated disclosure badge for historical scenes."""
     overlay_png = out_mp4.with_suffix(".badge.png")
     banner = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(banner)
-    # Clean semi-transparent top-center badge clearly distinguishing reconstruction from camera archival footage
     is_recon = "RECONSTRUCTION" in label_text.upper() or "DRAMATIZED" in label_text.upper()
-    fill_col = (120, 53, 15, 210) if is_recon else (15, 23, 42, 210)
-    border_col = (245, 158, 11, 240) if is_recon else (56, 189, 248, 240)
-    draw.rounded_rectangle([60, 74, width - 60, 140], radius=14, fill=fill_col, outline=border_col, width=3)
-    draw.text((88, 92), label_text[:68], fill=(248, 250, 252, 255), font=_font(28))
+    fill_col = (120, 53, 15, 215) if is_recon else (15, 23, 42, 215)
+    border_col = (245, 158, 11, 245) if is_recon else (56, 189, 248, 245)
+
+    max_w = width - 168
+    clean_lbl = " ".join(str(label_text or "").split())
+    fit_font = _font(20)
+    for fsz in (26, 24, 22, 20, 18):
+        cf = _font(fsz)
+        if draw.textbbox((0, 0), clean_lbl, font=cf)[2] <= max_w:
+            fit_font = cf
+            break
+    else:
+        import textwrap
+        clean_lbl = "\n".join(textwrap.wrap(clean_lbl, width=54)[:2])
+        fit_font = _font(19)
+
+    multiline = "\n" in clean_lbl
+    box_bottom = 166 if multiline else 140
+    draw.rounded_rectangle([60, 74, width - 60, box_bottom], radius=14, fill=fill_col, outline=border_col, width=3)
+    draw.multiline_text((84, 88 if multiline else 92), clean_lbl, fill=(248, 250, 252, 255), font=fit_font, spacing=4)
     banner.save(overlay_png)
 
     cmd = [
         "ffmpeg", "-y", "-i", str(src_mp4), "-i", str(overlay_png),
         "-filter_complex",
-        f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,eq=contrast=1.05:saturation=1.06:brightness=0.01,noise=alls=3:allf=t,fps=24[bg];[bg][1:v]overlay=0:0[v]",
+        f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,eq=gamma={gamma_val:.2f}:contrast=1.05:saturation=1.06:brightness=0.015,noise=alls=3:allf=t,fps=24[bg];[bg][1:v]overlay=0:0[v]",
         "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p",
         str(out_mp4),
     ]
@@ -98,53 +115,78 @@ def generate_knowledgestream_ui_card_plate(
     width: int = 1080,
     height: int = 1920,
     screenshot_path: Optional[Path] = None,
+    feature_maturity: str = "verified_live",
 ) -> Path:
-    """Create crisp readable product/benchmark demonstration frame or composite live screenshot."""
+    """Create bright, high-readability product demonstration frame with zero truncated words."""
+    import textwrap
+    from PIL import ImageEnhance
+
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    canvas = Image.new("RGB", (width, height), (9, 15, 30))
+    canvas = Image.new("RGB", (width, height), (18, 30, 56))
     d = ImageDraw.Draw(canvas)
 
-    # Top header badge
-    d.rounded_rectangle([48, 70, width - 48, 210], radius=22, fill=(14, 28, 56), outline=(14, 165, 233), width=3)
-    d.text((82, 92), f"KNOWLEDGESTREAM AI // {ui_tag.upper()}", fill=(56, 189, 248), font=_font(28))
-    d.text((82, 138), title[:44], fill=(248, 250, 252), font=_font(38))
+    # Top header badge with dynamic font fitting so title words never truncate
+    d.rounded_rectangle([48, 64, width - 48, 232], radius=22, fill=(24, 44, 82), outline=(56, 189, 248), width=3)
+    maturity_lbl = "VERIFIED LIVE" if feature_maturity == "verified_live" else "DEVELOPMENT / ROADMAP"
+    badge_bg = (6, 95, 70) if feature_maturity == "verified_live" else (120, 53, 15)
+    d.rounded_rectangle([width - 360, 82, width - 72, 118], radius=10, fill=badge_bg)
+    d.text((width - 344, 88), maturity_lbl, fill=(248, 250, 252), font=_font(20))
+    d.text((82, 86), f"KNOWLEDGESTREAM AI // {ui_tag.upper()[:22]}", fill=(125, 211, 252), font=_font(24))
+
+    max_title_w = width - 168
+    title_str = " ".join(str(title or "").split())
+    title_font = _font(28)
+    title_lines = [title_str]
+    for fsz in (36, 32, 28):
+        cf = _font(fsz)
+        if d.textbbox((0, 0), title_str, font=cf)[2] <= max_title_w:
+            title_font = cf
+            title_lines = [title_str]
+            break
+    else:
+        for wchars in (36, 40, 44):
+            wrapped_t = textwrap.wrap(title_str, width=wchars)[:2]
+            if all(d.textbbox((0, 0), ln, font=_font(28))[2] <= max_title_w for ln in wrapped_t):
+                title_font = _font(28)
+                title_lines = wrapped_t
+                break
+
+    y_t = 132 if len(title_lines) == 1 else 124
+    for tl in title_lines:
+        d.text((82, y_t), tl, fill=(248, 250, 252), font=title_font)
+        y_t += 36
 
     if screenshot_path and screenshot_path.exists():
         shot = Image.open(screenshot_path).convert("RGB")
-        # Fit readable interface screenshot cleanly in upper-middle band
+        # Gentle luminance lift so dark-mode dashboards remain crisp & bright on mobile feeds
+        shot = ImageEnhance.Brightness(ImageEnhance.Contrast(shot).enhance(1.08)).enhance(1.16)
         sw, sh = shot.size
         target_w = width - 96
         target_h = int(sh * (target_w / float(max(1, sw))))
         target_h = min(target_h, 760)
         shot_r = shot.resize((target_w, target_h), Image.Resampling.LANCZOS)
-        canvas.paste(shot_r, (48, 244))
-        d.rounded_rectangle([48, 244, 48 + target_w, 244 + target_h], radius=12, outline=(56, 189, 248), width=3)
-        y_cursor = 244 + target_h + 44
+        canvas.paste(shot_r, (48, 256))
+        d.rounded_rectangle([48, 256, 48 + target_w, 256 + target_h], radius=12, outline=(56, 189, 248), width=3)
+        y_cursor = 256 + target_h + 36
     else:
-        y_cursor = 260
+        y_cursor = 276
 
-    d.rounded_rectangle([48, y_cursor, width - 48, height - 320], radius=24, fill=(13, 24, 46), outline=(30, 58, 138), width=3)
-    d.text((82, y_cursor + 28), "Verified Implemented Metrics & Architecture", fill=(52, 211, 153), font=_font(28))
-    yy = y_cursor + 82
-    import textwrap
+    d.rounded_rectangle([48, y_cursor, width - 48, height - 290], radius=24, fill=(22, 39, 72), outline=(59, 130, 246), width=3)
+    d.text((82, y_cursor + 26), "Real Product Architecture & Measured Facts", fill=(52, 211, 153), font=_font(28))
+    yy = y_cursor + 78
 
     item_font = _font(25)
-    title_wrapped = textwrap.wrap(title, width=36)
-    if len(title_wrapped) > 1:
-        d.rectangle([70, 128, width - 70, 200], fill=(14, 28, 56))
-        d.text((82, 134), " ".join(title_wrapped[:2])[:42], fill=(248, 250, 252), font=_font(33))
-
     for line in body_lines[:6]:
         wrapped = textwrap.wrap(line, width=48)[:2]
-        box_h = 96 if len(wrapped) == 2 else 78
-        if yy + box_h > height - 340:
+        box_h = 94 if len(wrapped) == 2 else 74
+        if yy + box_h > height - 310:
             break
-        d.rounded_rectangle([76, yy, width - 76, yy + box_h], radius=14, fill=(17, 34, 68), outline=(30, 41, 59), width=2)
-        ty = yy + (18 if len(wrapped) == 2 else 24)
+        d.rounded_rectangle([76, yy, width - 76, yy + box_h], radius=14, fill=(28, 52, 94), outline=(71, 85, 105), width=2)
+        ty = yy + (16 if len(wrapped) == 2 else 22)
         for wl in wrapped:
             d.text((100, ty), wl, fill=(241, 245, 249), font=item_font)
             ty += 32
-        yy += box_h + 18
+        yy += box_h + 16
 
     canvas.save(out_png)
     return out_png
@@ -167,7 +209,7 @@ def render_knowledgestream_ui_demo_clips(
         (2, "architecture_hub", "5-Channel NEXUS Control Room (Local First)", [
             "1. KnowledgeStream AI, NEXUS Cinema, Origins, WildHeart active",
             "2. Beyond Reality safely PAUSED with emergency stop intact",
-            "3. SQLite series bible tracks 44 episodes & voice identities",
+            "3. SQLite series bible tracks 50 episodes & voice identities",
             "4. Cross-channel upload guard blocks personal account binding",
         ], ui_dir / "ui_voices_hub.png"),
         (3, "license_gate", "Strict Commercial License & Weight Gate", [
@@ -259,9 +301,28 @@ def compose_upgraded_realistic_episode(
     cap_scene_durs: List[float] = []
     cap_speech_durs: List[float] = []
     padded_wavs: List[Path] = []
+    raw_turn_wavs: List[Path] = []
     sfx_tracks: List[Path] = []
     norm_clips: List[Path] = []
+    clip_durations: List[float] = []
+    transitions_used: List[str] = []
     t_cursor = 0.0
+
+    def _clip_mean_luma(cpath: Path) -> float:
+        try:
+            raw = subprocess.check_output(
+                ["ffmpeg", "-v", "quiet", "-i", str(cpath), "-vframes", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                timeout=12,
+            )
+            import io
+            from PIL import ImageStat
+            im = Image.open(io.BytesIO(raw)).convert("L").resize((120, 214))
+            return float(ImageStat.Stat(im).mean[0])
+        except Exception:
+            return 72.0
+
+    clip_lumas = [_clip_mean_luma(cp) for cp in scene_clips]
+    median_luma = float(sorted(clip_lumas)[len(clip_lumas) // 2]) if clip_lumas else 72.0
 
     for idx, (clip_p, line) in enumerate(zip(scene_clips, dialogue_lines), start=1):
         turn_wav = out_dir / f"upgraded_line_{idx:02d}.wav"
@@ -308,6 +369,8 @@ def compose_upgraded_realistic_episode(
             backend_used = synth.get("backend", "piper")
 
         line["voice_backend"] = backend_used
+        if not line.get("silent_beat"):
+            raw_turn_wavs.append(turn_wav)
         line_dur = max(1.8, read_wav_duration(turn_wav))
 
         pad_wav = out_dir / f"upgraded_padded_{idx:02d}.wav"
@@ -342,49 +405,57 @@ def compose_upgraded_realistic_episode(
                 check=True, capture_output=True, timeout=60,
             )
         padded_wavs.append(pad_wav)
+        clip_durations.append(scene_dur)
 
-        # Normalize visual scene clip with filmic grade & optional Origins Uncovered reconstruction badge
+        # Context-aware transition intent (overlap dissolve ONLY when explicit soft_dissolve & idx < n)
+        trans_out = str(line.get("transition_out") or ("soft_dissolve" if (channel_slug != "nexus_cinema" and idx % 4 == 0) else "hard_cut"))
+        if idx == len(scene_clips):
+            trans_out = "fade_out"
+        transitions_used.append(trans_out)
+        dissolve_pad = 0.18 if trans_out == "soft_dissolve" else 0.0
+        clip_render_dur = round(scene_dur + dissolve_pad, 3)
+
+        # Gentle exposure continuity calibration toward median scene luma without flattening dark cave/night shots
+        cur_luma = clip_lumas[idx - 1]
+        gamma_adj = 1.04
+        if cur_luma < 42.0:
+            gamma_adj = 1.15
+        elif cur_luma > 105.0 and median_luma < 85.0:
+            gamma_adj = 0.94
+
         norm_c = out_dir / f"norm_{idx:02d}_{width}x{height}.mp4"
-        base_trimmed = out_dir / f"_trim_{idx:02d}.mp4"
-        if override and Path(override).exists() and not line.get("silent_beat"):
-            # Freeze lead/tail listening frames cleanly rather than looping back to frame 0 mouth motion!
-            trail_pad = max(0.35, scene_dur - line_dur)
-            subprocess.run(
-                [
-                    "ffmpeg", "-y", "-i", str(clip_p),
-                    "-vf", f"fps=24,tpad=start_duration=0.14:start_mode=clone:stop_duration={trail_pad:.3f}:stop_mode=clone",
-                    "-t", f"{scene_dur:.3f}",
-                    "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "18", str(base_trimmed),
-                ],
-                check=True, capture_output=True, timeout=90,
-            )
-        else:
-            subprocess.run(
-                [
-                    "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(clip_p),
-                    "-t", f"{scene_dur:.3f}", "-vf", "fps=24",
-                    "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "18", str(base_trimmed),
-                ],
-                check=True, capture_output=True, timeout=90,
-            )
-        base_vf = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,eq=contrast=1.05:saturation=1.06:brightness=0.01,noise=alls=3:allf=t,fps=24"
+        base_vf = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,eq=gamma={gamma_adj:.2f}:contrast=1.05:saturation=1.06:brightness=0.015,noise=alls=3:allf=t,fps=24"
         if idx == 1:
             base_vf += ",fade=t=in:st=0:d=0.28"
         elif idx == len(scene_clips):
-            base_vf += f",fade=t=out:st={max(0.5, scene_dur - 0.35):.3f}:d=0.35"
+            base_vf += f",fade=t=out:st={max(0.5, clip_render_dur - 0.35):.3f}:d=0.35"
+
+        if override and Path(override).exists() and not line.get("silent_beat"):
+            trail_pad = max(0.35, clip_render_dur - line_dur)
+            src_args = ["-i", str(clip_p)]
+            pre_vf = f"fps=24,tpad=start_duration=0.14:start_mode=clone:stop_duration={trail_pad:.3f}:stop_mode=clone,{base_vf}"
+        else:
+            src_args = ["-stream_loop", "-1", "-i", str(clip_p)]
+            pre_vf = base_vf
+
         if channel_slug == "origins_uncovered" and line.get("reconstruction_label"):
-            _create_reconstruction_badge_clip(base_trimmed, norm_c, str(line["reconstruction_label"]), width, height, accent_hex)
+            overlay_png = norm_c.with_suffix(".badge.png")
+            base_trimmed = out_dir / f"_trim_{idx:02d}.mp4"
+            subprocess.run(
+                ["ffmpeg", "-y", *src_args, "-t", f"{clip_render_dur:.3f}", "-vf", "fps=24", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", str(base_trimmed)],
+                check=True, capture_output=True, timeout=90,
+            )
+            _create_reconstruction_badge_clip(base_trimmed, norm_c, str(line["reconstruction_label"]), width, height, accent_hex, gamma_val=gamma_adj)
+            base_trimmed.unlink(missing_ok=True)
         else:
             subprocess.run(
                 [
-                    "ffmpeg", "-y", "-i", str(base_trimmed),
-                    "-vf", base_vf,
-                    "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p", str(norm_c),
+                    "ffmpeg", "-y", *src_args, "-t", f"{clip_render_dur:.3f}",
+                    "-vf", pre_vf,
+                    "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", str(norm_c),
                 ],
                 check=True, capture_output=True, timeout=90,
             )
-        if base_trimmed.exists():
-            base_trimmed.unlink(missing_ok=True)
         norm_clips.append(norm_c)
 
         # Scene contextual foley SFX padded to scene duration
@@ -417,14 +488,38 @@ def compose_upgraded_realistic_episode(
 
     total_dur = round(t_cursor, 3)
 
-    # Concat normalized video seamlessly (with subtle 0.12s fade transitions via concat filter)
+    # Assemble normalized clips using context-aware transitions (pairwise xfade dissolves where marked, fast concat otherwise)
     joined_vid = out_dir / f"joined_{width}x{height}.mp4"
+    segments_for_concat: List[Path] = []
+    i_seg = 0
+    while i_seg < len(norm_clips):
+        if i_seg < len(norm_clips) - 1 and transitions_used[i_seg] == "soft_dissolve":
+            pair_out = out_dir / f"_xfade_{i_seg + 1:02d}_{i_seg + 2:02d}.mp4"
+            off_s = max(0.2, float(clip_durations[i_seg]))
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-i", str(norm_clips[i_seg]), "-i", str(norm_clips[i_seg + 1]),
+                    "-filter_complex", f"[0:v][1:v]xfade=transition=fade:duration=0.18:offset={off_s:.3f}[vout]",
+                    "-map", "[vout]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "24",
+                    str(pair_out),
+                ],
+                check=True, capture_output=True, timeout=120,
+            )
+            segments_for_concat.append(pair_out)
+            i_seg += 2
+        else:
+            segments_for_concat.append(norm_clips[i_seg])
+            i_seg += 1
+
     v_txt = out_dir / "v_concat_upgraded.txt"
-    v_txt.write_text("\n".join(f"file '{p.resolve().as_posix()}'" for p in norm_clips), encoding="utf-8")
+    v_txt.write_text("\n".join(f"file '{p.resolve().as_posix()}'" for p in segments_for_concat), encoding="utf-8")
     subprocess.run(
-        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(v_txt), "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", str(joined_vid)],
+        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(v_txt), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", str(joined_vid)],
         check=True, capture_output=True, timeout=180,
     )
+    for seg_p in segments_for_concat:
+        if seg_p.name.startswith("_xfade_"):
+            seg_p.unlink(missing_ok=True)
 
     # Concat dialogue + SFX tracks
     dlg_full = out_dir / "dialogue_full.wav"
@@ -476,11 +571,33 @@ def compose_upgraded_realistic_episode(
             "ffmpeg", "-y", "-i", str(joined_vid), "-i", str(mixed_wav),
             "-vf", f"ass='{ass_escaped}'",
             "-map", "0:v", "-map", "1:a",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-shortest", str(master_mp4),
         ],
         check=True, capture_output=True, timeout=180,
     )
+
+    hero_png = out_dir / "hero_frame.png"
+    alt_png = out_dir / "alt_frame.png"
+    third_png = out_dir / "third_frame.png"
+    subprocess.run(["ffmpeg", "-y", "-i", str(norm_clips[0]), "-frames:v", "1", str(hero_png)], capture_output=True, check=True, timeout=30)
+    alt_src = norm_clips[min(len(norm_clips) - 1, max(0, len(norm_clips) // 2 - 1))]
+    third_src = norm_clips[-1]
+    subprocess.run(["ffmpeg", "-y", "-i", str(alt_src), "-frames:v", "1", str(alt_png)], capture_output=True, check=True, timeout=30)
+    subprocess.run(["ffmpeg", "-y", "-i", str(third_src), "-frames:v", "1", str(third_png)], capture_output=True, check=True, timeout=30)
+
+    thumbs = ed.generate_thumbnail_suite(
+        hero_frame=hero_png,
+        alt_frame=alt_png,
+        channel_name=channel_name,
+        episode_title=episode_title,
+        accent_hex=accent_hex,
+        out_dir=out_dir / "thumbnails",
+        aspect="9:16" if height > width else "16:9",
+        caption_free=True,
+        third_frame=third_png,
+    )
+    dialogue_consistency = analyze_multi_turn_dialogue_consistency(raw_turn_wavs)
 
     return {
         "master_video_path": str(master_mp4),
@@ -490,8 +607,11 @@ def compose_upgraded_realistic_episode(
         "dialogue_audio_path": str(dlg_full),
         "captions_srt_path": str(srt_path),
         "captions_ass_path": str(ass_path),
+        "thumbnails": thumbs,
         "audio_realism": analyze_audio_realism_metrics(dlg_full),
-        "lipsync_report": lipsync_report or {"is_neural_lipsync": False},
+        "dialogue_consistency": dialogue_consistency,
+        "lipsync_report": lipsync_report or {"is_neural_lipsync": False, "mode": "timed_dialogue_no_neural_lipsync"},
         "voice_backends_used": sorted({str(d.get("voice_backend") or "unknown") for d in dialogue_lines}),
+        "transitions_used": transitions_used,
         "norm_clips": [str(p) for p in norm_clips],
     }

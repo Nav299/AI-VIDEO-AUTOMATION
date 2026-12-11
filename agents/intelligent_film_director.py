@@ -279,34 +279,147 @@ CHANNEL_HUMANIZED_BEATS: Dict[str, List[Dict[str, Any]]] = {
 }
 
 
+import re
+
+def _token_ngrams(text: str, n: int = 3) -> set[str]:
+    words = re.findall(r"[a-z0-9']+", str(text or "").lower())
+    if len(words) < n:
+        return {" ".join(words)} if words else set()
+    return {" ".join(words[i : i + n]) for i in range(len(words) - n + 1)}
+
+
+def _infer_sfx_cue(channel_slug: str, text: str, emotion: str, scene_idx: int) -> str:
+    low = str(text or "").lower()
+    if any(k in low for k in ("rain", "umbrella", "wet", "drizzle", "awning")):
+        return "rain_window"
+    if any(k in low for k in ("fire", "ember", "hearth", "ash", "kiln", "cook", "roast", "lamp", "torch")):
+        return "fire_crackle"
+    if any(k in low for k in ("cup", "tea", "coffee", "saucer", "kettle")):
+        return "cup_clink"
+    if any(k in low for k in ("door", "latch", "suitcase", "lock", "key")):
+        return "door_latch"
+    if any(k in low for k in ("walk", "step", "platform", "bridge", "trail", "stone", "foot")):
+        return "footsteps"
+    if any(k in low for k in ("creek", "brook", "water", "river", "stream", "ferry")):
+        return "water_brook"
+    if any(k in low for k in ("notebook", "paper", "letter", "citation", "evidence", "book", "archive", "record")):
+        return "paper_turn"
+    if any(k in low for k in ("owl", "bird", "cedar", "forest", "leaf", "meadow", "tree", "clover")):
+        return "forest_birds"
+    if any(k in low for k in ("ui", "dashboard", "codexa", "virtual teacher", "onnx", "benchmark", "code", "nexus")):
+        return "keyboard_ui_click" if scene_idx % 2 == 0 else "ui_whoosh"
+    policy = CHANNEL_DIRECTOR_POLICIES.get(channel_slug, CHANNEL_DIRECTOR_POLICIES["nexus_cinema"])
+    defaults = policy.get("default_sfx") or ["room_tone"]
+    return str(defaults[scene_idx % len(defaults)])
+
+
 def check_template_repetition(screenplays: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Verify scripts do not repeat identical dialogue openings or clichés across episodes."""
+    """Verify scripts do not repeat identical dialogue openings, cliché lines, or high n-gram overlap across episodes."""
     seen_hooks: set[str] = set()
     duplicates: List[str] = []
     cliche_hits: List[str] = []
+    cross_episode_overlaps: List[Dict[str, Any]] = []
     banned_cliches = (
         "in today's video we will explore",
         "welcome back guys to another",
         "like and subscribe right now",
         "once upon a time in a magical forest",
+        "check what just shifted here",
+        "look closely at",
+        "beyond the far ridge of",
+        "hold position beside",
     )
+    ep_ngrams: List[tuple[str, set[str]]] = []
     for sp in screenplays:
+        title = str(sp.get("episode_title") or "unknown")
         lines = sp.get("dialogue_lines") or []
         if lines:
             hook = str(lines[0].get("text") or "").strip().lower()
             h_sig = hashlib.sha1(hook.encode("utf-8")).hexdigest()[:12]
             if h_sig in seen_hooks:
-                duplicates.append(str(sp.get("episode_title") or "unknown"))
+                duplicates.append(title)
             seen_hooks.add(h_sig)
+        joined = " ".join(str(ln.get("text") or "") for ln in lines)
+        grams = _token_ngrams(joined, n=4)
+        for prev_title, prev_grams in ep_ngrams:
+            if grams and prev_grams:
+                jacc = len(grams & prev_grams) / float(max(1, len(grams | prev_grams)))
+                if jacc >= 0.42:
+                    cross_episode_overlaps.append({"a": prev_title, "b": title, "jaccard": round(jacc, 3)})
+        ep_ngrams.append((title, grams))
         for ln in lines:
             txt = str(ln.get("text") or "").lower()
             for bc in banned_cliches:
                 if bc in txt:
                     cliche_hits.append(bc)
     return {
-        "anti_repetition_passed": len(duplicates) == 0 and len(cliche_hits) == 0,
+        "anti_repetition_passed": len(duplicates) == 0 and len(cliche_hits) == 0 and len(cross_episode_overlaps) == 0,
         "duplicate_hooks": duplicates,
         "banned_cliches_found": cliche_hits,
+        "cross_episode_overlaps": cross_episode_overlaps,
+    }
+
+
+def evaluate_script_audience_readiness(
+    screenplay: Dict[str, Any],
+    prior_screenplays: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Pre-GPU story engagement gate: verifies opening <3s hook, emotional progression, originality & cliffhanger."""
+    lines = screenplay.get("dialogue_lines") or []
+    scenes = screenplay.get("scenes") or []
+    blockers: List[str] = []
+    warnings: List[str] = []
+
+    hook_text = str(screenplay.get("hook") or (lines[0].get("text") if lines else "") or "").strip()
+    hook_words = len(hook_text.split())
+    has_question_or_stakes = any(tok in hook_text for tok in ("?", "!", "...", "—")) or any(
+        w in hook_text.lower() for w in ("why", "what", "how", "nobody", "before", "never", "still", "wait", "missing", "secret", "discovered", "without")
+    )
+    hook_ok = hook_words >= 5 and has_question_or_stakes and not any(
+        c in hook_text.lower() for c in ("welcome back", "in today's video", "subscribe")
+    )
+    if not hook_ok:
+        blockers.append("Weak or generic opening 3-second hook; rewrite first beat with curiosity, stakes, or vivid tension.")
+
+    emotions = {str(d.get("emotion") or "").lower() for d in lines if str(d.get("text") or "").strip()}
+    emotional_arc_ok = len(emotions) >= 3
+    if not emotional_arc_ok:
+        blockers.append(f"Flat emotional delivery ({len(emotions)} emotion states); need varied escalation and payoff.")
+
+    cliffhanger = str(screenplay.get("cliffhanger") or (lines[-1].get("text") if lines else "") or "").strip()
+    cliff_ok = len(cliffhanger.split()) >= 5
+    if not cliff_ok:
+        blockers.append("Missing satisfying ending or next-episode curiosity cliffhanger.")
+
+    combined = [screenplay] + list(prior_screenplays or [])
+    rep = check_template_repetition(combined)
+    if not rep["anti_repetition_passed"]:
+        blockers.append(
+            f"Script repetition gate failed: duplicates={rep['duplicate_hooks']}, overlaps={rep['cross_episode_overlaps']}, cliches={rep['banned_cliches_found']}."
+        )
+
+    def _has_split_screen(sc: Dict[str, Any]) -> bool:
+        st = str(sc.get("shot_type") or "").lower()
+        cd = str(sc.get("camera_direction") or "").lower()
+        for neg in ("no split-screen", "no split screen", "avoid split-screen", "without split-screen"):
+            st = st.replace(neg, "")
+            cd = cd.replace(neg, "")
+        return bool(re.search(r"\b(split[\s_-]*screen|split)\b", st) or re.search(r"\b(split[\s_-]*screen|split)\b", cd))
+
+    split_screen_count = sum(1 for sc in scenes if _has_split_screen(sc))
+    if scenes and split_screen_count > max(1, len(scenes) // 4):
+        blockers.append(f"Repetitive split-screen composition ({split_screen_count}/{len(scenes)} scenes); plan proper close-ups, OTS, and establishing shots.")
+
+    return {
+        "ready_for_gpu": len(blockers) == 0,
+        "hook_ok": hook_ok,
+        "emotional_arc_ok": emotional_arc_ok,
+        "cliffhanger_ok": cliff_ok,
+        "unique_emotion_states": len(emotions),
+        "anti_repetition": rep,
+        "split_screen_scenes": split_screen_count,
+        "blockers": blockers,
+        "warnings": warnings,
     }
 
 
@@ -315,19 +428,36 @@ def enrich_screenplay_with_director_intelligence(
     channel_slug: str,
     characters: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Upgrade screenplay lines & scene descriptors with acting instructions, pauses, UI/reconstruction tags & foley SFX."""
+    """Upgrade screenplay lines & scene descriptors with acting cues, shot choreography, transitions & foley SFX.
+
+    Preserves populated Episode 1..50 dialogue intact — NEVER overwrites episode-specific lines with Episode 1 text.
+    """
     policy = CHANNEL_DIRECTOR_POLICIES.get(channel_slug, CHANNEL_DIRECTOR_POLICIES["nexus_cinema"])
     beats = CHANNEL_HUMANIZED_BEATS.get(channel_slug)
     scenes = [dict(s) for s in (screenplay.get("scenes") or [])]
     d_lines = [dict(d) for d in (screenplay.get("dialogue_lines") or [])]
+    ep_num = int(screenplay.get("episode_number") or 1)
+    has_existing_dialogue = any(bool(str(d.get("text") or "").strip()) for d in d_lines)
 
-    if beats:
+    shot_cycle = [
+        ("establishing_wide", "slow_push_in", "f/2.8 environmental establish"),
+        ("medium_3q", "gentle_tracking", "f/2.0 crisp subject focus"),
+        ("close_up_3q", "micro_push", "f/1.8 shallow eye focus"),
+        ("over_the_shoulder", "subtle_arc_left", "f/2.0 spatial geography lock"),
+        ("reverse_close_up", "steady_handheld_breath", "f/1.8 reaction intimacy"),
+        ("detail_insert", "slow_dolly_in", "f/2.4 tactile prop focus"),
+        ("medium_two_shot", "gentle_dolly_right", "f/2.2 character interaction"),
+        ("close_up_reaction", "locked_intimate", "f/1.8 silent listener stillness"),
+        ("pull_back_horizon", "slow_pull_back", "f/2.8 closing vista"),
+    ]
+    sources = list(screenplay.get("sources") or screenplay.get("citations") or [])
+
+    if beats and ep_num <= 1 and not has_existing_dialogue:
         for i in range(min(len(scenes), len(beats))):
             b = beats[i]
             char = characters[b["speaker_slot"] % max(1, len(characters))] if characters else {"name": "Host", "voice_id": "host_male"}
             vid = str(char.get("voice_id") or "host_male")
             spk = str(char.get("name") or f"Speaker {b['speaker_slot'] + 1}")
-            # Update scene metadata with rich acting/camera/SFX/channel-specific cues
             scenes[i].update({
                 "speaker": spk,
                 "voice_id": vid,
@@ -337,6 +467,7 @@ def enrich_screenplay_with_director_intelligence(
                 "acting_instruction": b.get("acting", ""),
                 "listener_reaction": b.get("listener_reaction", ""),
                 "sfx_cue": b.get("sfx", "room_tone"),
+                "transition_out": "soft_dissolve" if i in (0, 5) else ("reaction_cut" if i % 4 == 2 else "hard_cut"),
                 "ui_asset_tag": b.get("ui_asset_tag"),
                 "is_reconstruction": b.get("is_reconstruction"),
                 "reconstruction_label": b.get("reconstruction_label"),
@@ -354,10 +485,84 @@ def enrich_screenplay_with_director_intelligence(
                     "is_reconstruction": b.get("is_reconstruction"),
                     "reconstruction_label": b.get("reconstruction_label"),
                 })
+    else:
+        n_scenes = len(scenes)
+        for i in range(n_scenes):
+            sc = scenes[i]
+            dl = d_lines[i] if i < len(d_lines) else {}
+            txt = str(dl.get("text") or sc.get("narration_text") or "")
+            emo = str(dl.get("emotion") or sc.get("emotion") or "warm")
+            spk = str(dl.get("speaker_name") or dl.get("speaker") or (characters[i % len(characters)]["name"] if characters else "Host"))
+            vid = str(dl.get("voice_id") or (characters[i % len(characters)].get("voice_id") if characters else "host_male"))
+            partner = str(characters[(i + 1) % len(characters)]["name"]) if len(characters) > 1 else "Companion"
+            shot_t, cam_m, dof = shot_cycle[i % len(shot_cycle)]
+            sfx = str(sc.get("sfx_cue") or _infer_sfx_cue(channel_slug, txt, emo, i))
+            is_reaction = bool(dl.get("is_reaction_shot") or sc.get("is_reaction_shot") or i % 4 == 3)
+            trans_out = (
+                "fade_out"
+                if i == n_scenes - 1
+                else ("j_cut" if channel_slug == "nexus_cinema" and i % 2 == 0 else ("soft_dissolve" if i in (2, 5) else "hard_cut"))
+            )
+            # Dynamic Origins citation vs reconstruction labeling per episode
+            is_recon = sc.get("is_reconstruction")
+            recon_label = sc.get("reconstruction_label")
+            if channel_slug == "origins_uncovered" and not recon_label:
+                is_recon = (i % 2 == 0)
+                cite = str(sources[0]) if sources else "Archaeological Stratigraphy & Comparative Records"
+                recon_label = (
+                    f"HISTORICAL RECONSTRUCTION (ARTISTIC — EP {ep_num})"
+                    if is_recon
+                    else f"EVIDENCE RECORD: {cite[:46]}"
+                )
+            ui_tag = sc.get("ui_asset_tag")
+            maturity = sc.get("feature_maturity")
+            if channel_slug == "knowledgestream_ai":
+                ui_tag = ui_tag or f"ep{ep_num:02d}_scene{i+1:02d}"
+                maturity = maturity or ("development_stage" if "planned" in txt.lower() else "verified_live")
+
+            acting = sc.get("acting_instruction") or f"{spk} delivers with grounded {emo} pacing and authentic eye focus ({dof})."
+            listener = sc.get("listener_reaction") or (
+                f"{partner} stays completely still with closed mouth and natural blinking while listening."
+                if len(characters) > 1
+                else ""
+            )
+            sc.update({
+                "speaker": spk,
+                "voice_id": vid,
+                "emotion": emo,
+                "shot_type": sc.get("shot_type") or shot_t,
+                "camera_motion": sc.get("camera_motion") or cam_m,
+                "depth_of_field": dof,
+                "acting_instruction": acting,
+                "listener_reaction": listener,
+                "sfx_cue": sfx,
+                "transition_out": trans_out,
+                "avoid_split_screen": True,
+                "ui_asset_tag": ui_tag,
+                "feature_maturity": maturity,
+                "is_reconstruction": is_recon,
+                "reconstruction_label": recon_label,
+            })
+            if i < len(d_lines):
+                d_lines[i].update({
+                    "speaker": spk,
+                    "voice_id": vid,
+                    "emotion": emo,
+                    "acting_instruction": acting,
+                    "listener_reaction": listener,
+                    "sfx_cue": sfx,
+                    "transition_out": trans_out,
+                    "ui_asset_tag": ui_tag,
+                    "feature_maturity": maturity,
+                    "is_reconstruction": is_recon,
+                    "reconstruction_label": recon_label,
+                })
 
     screenplay["scenes"] = scenes
     screenplay["dialogue_lines"] = d_lines
     screenplay["director_policy"] = policy
     screenplay["director_upgraded"] = True
+    screenplay["avoid_split_screen"] = True
     screenplay["repetition_audit"] = check_template_repetition([screenplay])
+    screenplay["audience_readiness"] = evaluate_script_audience_readiness(screenplay)
     return screenplay

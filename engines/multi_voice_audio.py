@@ -20,6 +20,8 @@ PIPER_WEIGHTS_DIR = ROOT_DIR / "models" / "weights" / "piper"
 KOKORO_WEIGHTS_DIR = ROOT_DIR / "models" / "weights" / "kokoro"
 KOKORO_MODEL_PATH = KOKORO_WEIGHTS_DIR / "kokoro-v1.0.int8.onnx"
 KOKORO_VOICES_PATH = KOKORO_WEIGHTS_DIR / "voices-v1.0.bin"
+_PIPER_VOICE_CACHE: Dict[str, Any] = {}
+_KOKORO_CACHE: Any = None
 
 
 # Strict license-audited commercial-safe voice catalog mapped to installed local ONNX checkpoints
@@ -297,18 +299,19 @@ class MultiSpeakerAudioEngine:
     """Synthesizes distinct commercial-safe speaker voices and mixes dialogue + pauses cleanly."""
 
     def __init__(self) -> None:
-        self._voices: Dict[str, Any] = {}
-        self._kokoro: Any = None
+        self._voices: Dict[str, Any] = _PIPER_VOICE_CACHE
+        self._kokoro: Any = _KOKORO_CACHE
 
     def _load_piper(self, model_file: str):
-        if model_file not in self._voices:
+        if model_file not in _PIPER_VOICE_CACHE:
             from piper import PiperVoice
 
             mpath = PIPER_WEIGHTS_DIR / model_file
             if not mpath.exists():
                 raise RuntimeError(f"Commercial Piper voice checkpoint missing: {mpath}")
-            self._voices[model_file] = PiperVoice.load(str(mpath))
-        return self._voices[model_file]
+            _PIPER_VOICE_CACHE[model_file] = PiperVoice.load(str(mpath))
+        self._voices[model_file] = _PIPER_VOICE_CACHE[model_file]
+        return _PIPER_VOICE_CACHE[model_file]
 
     def _get_kokoro(self):
         try:
@@ -317,15 +320,17 @@ class MultiSpeakerAudioEngine:
             return None
 
     def _load_kokoro(self):
-        if self._kokoro is None:
+        global _KOKORO_CACHE
+        if _KOKORO_CACHE is None:
             if not KOKORO_MODEL_PATH.exists() or not KOKORO_VOICES_PATH.exists():
                 raise RuntimeError(
                     f"Commercial Apache-2.0 Kokoro weights missing under {KOKORO_WEIGHTS_DIR}."
                 )
             from kokoro_onnx import Kokoro
 
-            self._kokoro = Kokoro(str(KOKORO_MODEL_PATH), str(KOKORO_VOICES_PATH))
-        return self._kokoro
+            _KOKORO_CACHE = Kokoro(str(KOKORO_MODEL_PATH), str(KOKORO_VOICES_PATH))
+        self._kokoro = _KOKORO_CACHE
+        return _KOKORO_CACHE
 
     def synthesize_line(
         self,

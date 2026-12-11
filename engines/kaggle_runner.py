@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -137,11 +138,16 @@ class KaggleRunner:
                     "blocker": (proc.stderr or proc.stdout).strip()[:400],
                     "kernel_id": meta["id"],
                 }
+            stdout_txt = proc.stdout.strip()
+            actual_kid = meta["id"]
+            m_url = re.search(r"https?://(?:www\.)?kaggle\.com/code/([A-Za-z0-9_-]+/[A-Za-z0-9_-]+)", stdout_txt)
+            if m_url:
+                actual_kid = m_url.group(1).lower()
             return {
                 "submitted": True,
                 "status": "SUBMITTED",
-                "kernel_id": meta["id"],
-                "message": proc.stdout.strip(),
+                "kernel_id": actual_kid,
+                "message": stdout_txt,
             }
 
         # Official Kaggle REST API v1 push fallback if kaggle.json exists without CLI binary

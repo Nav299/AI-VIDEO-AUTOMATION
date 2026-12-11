@@ -121,12 +121,68 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         accent_hex: str,
         out_dir: Path,
         aspect: str = "9:16",
+        caption_free: bool = False,
+        third_frame: Optional[Path] = None,
     ) -> Dict[str, Any]:
-        """Create primary hero thumbnail + 2 A/B variants & visual comparison grid + Shorts notice."""
+        """Create primary hero thumbnail + 2 A/B variants (caption-free cinematic mode supported) & comparison sheet."""
         out_dir.mkdir(parents=True, exist_ok=True)
         w, h = (1080, 1920) if aspect == "9:16" else (1280, 720)
         base_a = Image.open(hero_frame).convert("RGB").resize((w, h), Image.Resampling.LANCZOS)
         base_b = Image.open(alt_frame if alt_frame.exists() else hero_frame).convert("RGB").resize((w, h), Image.Resampling.LANCZOS)
+        base_c = Image.open(third_frame if third_frame and third_frame.exists() else (alt_frame if alt_frame.exists() else hero_frame)).convert("RGB").resize((w, h), Image.Resampling.LANCZOS)
+
+        if caption_free:
+            from PIL import ImageFilter
+
+            # High-contrast clean visual frames with zero embedded captions/text banners
+            var_a = ImageEnhance.Color(ImageEnhance.Contrast(base_a).enhance(1.10)).enhance(1.06)
+            var_b = ImageEnhance.Color(ImageEnhance.Contrast(base_b).enhance(1.15)).enhance(1.12)
+            # Crisp edge accent & subtle crop zoom on Variant C for distinct composition
+            crop_margin_x, crop_margin_y = int(w * 0.04), int(h * 0.04)
+            var_c = (
+                ImageEnhance.Brightness(base_c.crop((crop_margin_x, crop_margin_y, w - crop_margin_x, h - crop_margin_y)))
+                .enhance(1.06)
+                .resize((w, h), Image.Resampling.LANCZOS)
+                .filter(ImageFilter.UnsharpMask(radius=1.4, percent=120, threshold=3))
+            )
+            saved_paths: List[str] = []
+            tiles: List[Image.Image] = []
+            overflow_report: List[Dict[str, Any]] = []
+            for fname, img_v in [
+                ("thumb_A_cinematic_clean.png", var_a),
+                ("thumb_B_high_contrast_hook.png", var_b),
+                ("thumb_C_warm_golden_badge.png", var_c),
+            ]:
+                out_p = out_dir / fname
+                img_v.save(out_p)
+                saved_paths.append(str(out_p))
+                tiles.append(img_v.resize((360, int(360 * h / w)), Image.Resampling.LANCZOS))
+                overflow_report.append({
+                    "file": fname,
+                    "caption_free": True,
+                    "lines": [],
+                    "measured_line_widths_px": [],
+                    "max_allowed_width_px": w - 96,
+                    "overflow_detected": False,
+                })
+            comp = Image.new("RGB", (tiles[0].width * 3 + 48, tiles[0].height + 70), (12, 17, 29))
+            cdraw = ImageDraw.Draw(comp)
+            cdraw.text((16, 14), f"Caption-Free Thumbnail A/B/C - {episode_title[:52]}", fill="#F8FAFC", font=_load_font(22))
+            for i, tile in enumerate(tiles):
+                comp.paste(tile, (12 + i * (tile.width + 12), 54))
+            comp_path = out_dir / "thumbnail_comparison.png"
+            comp.save(comp_path)
+            return {
+                "primary_thumbnail": saved_paths[0],
+                "alternatives": saved_paths,
+                "comparison_sheet": str(comp_path),
+                "caption_free": True,
+                "text_overflow_validated": True,
+                "overflow_report": overflow_report,
+                "shorts_limitation_note": (
+                    "Caption-free high-contrast keyframes prepared cleanly for video-frame cover selection and Studio preview."
+                ),
+            }
 
         variants: List[Tuple[str, Image.Image, str]] = [
             ("thumb_A_cinematic_clean.png", ImageEnhance.Contrast(base_a).enhance(1.08), f"{channel_name.upper()} | {episode_title}"),

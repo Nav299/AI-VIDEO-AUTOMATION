@@ -31,8 +31,19 @@ _TE_PRONUNCIATION_MAP = {
     "Kabir": "కబీర్",
     "Meera": "మీరా",
     "Tiki": "టికీ",
+    "Leo": "లియో",
+    "Rajan": "రాజన్",
+    "Aria": "ఆర్య",
+    "Dev": "దేవ్",
     "Codexa": "కొడెక్సా",
     "Virtual Teacher": "వర్చువల్ టీచర్",
+    "SCERT": "ఎస్‌సీఈఆర్‌టీ",
+    "Sha-256": "షా టూ ఫిఫ్టీ సిక్స్",
+    "API": "ఏపీఐ",
+    "OAuth": "ఓఆత్",
+    "UI": "యూఐ",
+    "LUFS": "లఫ్స్",
+    "Ep": "భాగం",
     "Dr": "డాక్టర్",
     "Elena": "ఎలెనా",
     "Morales": "మొరేల్స్",
@@ -70,7 +81,7 @@ _TE_CHANNEL_LINES: Dict[str, List[str]] = {
         "ఒక్క క్షణం ఆగి చుట్టూ వినడంతో మిత్రుల జాగ్రత్తలు దానిలో ధైర్యాన్ని నింపాయి.",
         "సహాయం కోసం పిలవగానే మిత్రులు వెంటనే అక్కడికి చేరుకుని అండగా నిలిచారు.",
         "అందరూ కలిసి ఆలోచించడంతో కష్టమైన సమస్య కూడా సులభంగా తేలికపడింది.",
-        "ఉదయపు వెలుతురులో చిట్టి కోతి మెరుస్తున్న చిన్న కంటి వెలుగుతో ఆనందంగా చూసింది.",
+        "ఉదయపు వెలుతురులో చిట్టి ఉడుత టికీ తన ఎమరాల్డ్ ఆకుపచ్చ స్కార్ఫ్‌తో ఆనందంగా చూసింది.",
         "అందరి సహకారంతో ఆ రోజు ఎంతో మధురమైన జ్ఞాపకంగా మిగిలిపోయింది.",
         "మంచి మనసుతో కలిసి నడిస్తే ప్రతి అడుగులో విజయం లభిస్తుందని టికీ తెలుసుకుంది.",
     ],
@@ -137,11 +148,13 @@ def _resolve_episode_dialogue(
         language=lang,
         use_live_llm=False,
         seed_root=7200 + episode.episode_number * 17,
+        episode_number=episode.episode_number,
+        previous_episode_summary=str(saved_sp.get("previous_episode_summary") or ""),
     )
     lines = [dict(x) for x in sp["dialogue_lines"]]
 
     if lang == "te":
-        te_pool = _TE_CHANNEL_LINES.get(channel.slug) or []
+        te_pool = _TE_CHANNEL_LINES.get(channel.slug, []) if episode.episode_number == 1 else []
         if saved_lines and len(saved_lines) == len(lines):
             # Sync speakers/emotions cleanly with the saved English screenplay scenes
             for i, item in enumerate(lines):
@@ -166,6 +179,7 @@ def export_episode_localization_and_mla(
     series: SeriesBible,
     episode: SeriesEpisode,
     languages: List[str] | None = None,
+    pre_synthesized_turn_wavs: Optional[Dict[str, List[Path]]] = None,
 ) -> Dict[str, Any]:
     """Generate English & natural Telugu full-duration timeline audio tracks, SFX, music & speech-locked SRT."""
     langs = [x for x in (languages or ["en", "te"]) if x in {"en", "te", "hi"}]
@@ -208,21 +222,30 @@ def export_episode_localization_and_mla(
         sfx_delays_ms: List[tuple[int, Path]] = []
         cursor_s = 0.0
 
+        pre_wavs = (pre_synthesized_turn_wavs or {}).get(lang) or []
         for idx, (dl, slot_dur) in enumerate(zip(dialogue_lines, clip_durs)):
             w_out = lang_dir / f"line_{idx + 1:02d}_{lang}.wav"
             tts_text = sanitize_telugu_tts_text(dl["text"]) if lang == "te" else str(dl["text"])
             # For reaction shots, tighten usable speech window slightly to preserve intentional silence after speech
             speech_target_window = slot_dur - (0.35 if dl.get("is_reaction_shot") else 0.0)
-            vres = audio_engine.synthesize_line(
-                text=tts_text,
-                voice_id=dl.get("voice_id") or ("telugu_narrator" if lang == "te" else "narrator_warm"),
-                emotion=dl.get("emotion", "calm"),
-                target_window_s=slot_dur,
-                output_wav=w_out,
-                language=lang,
-            )
+            if idx < len(pre_wavs) and Path(pre_wavs[idx]).exists() and Path(pre_wavs[idx]).stat().st_size > 1000:
+                import shutil
+                from engines.audio_engines import read_wav_duration
+
+                shutil.copy2(pre_wavs[idx], w_out)
+                sp_dur = read_wav_duration(w_out)
+                vres = {"backend": "kokoro_onnx_expressive", "speech_duration_seconds": sp_dur}
+            else:
+                vres = audio_engine.synthesize_line(
+                    text=tts_text,
+                    voice_id=dl.get("voice_id") or ("telugu_narrator" if lang == "te" else "narrator_warm"),
+                    emotion=dl.get("emotion", "calm"),
+                    target_window_s=slot_dur,
+                    output_wav=w_out,
+                    language=lang,
+                )
+                sp_dur = float(vres.get("speech_duration_seconds") or 0.0)
             seg_wavs.append(w_out)
-            sp_dur = float(vres.get("speech_duration_seconds") or 0.0)
             # Clamp speech window to leave intentional breathing/reaction silence inside slot
             dl["speech_duration_seconds"] = round(min(sp_dur, max(0.8, speech_target_window - 0.25)), 3)
             speech_durations.append(dl["speech_duration_seconds"])

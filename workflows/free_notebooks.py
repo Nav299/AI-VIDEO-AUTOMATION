@@ -113,17 +113,18 @@ def _md_cell(lines: List[str]) -> Dict[str, Any]:
 def build_kaggle_480p_notebook(prompt_bundle: Dict[str, Any]) -> Dict[str, Any]:
     """Generate an independently authored, ToS-compliant batched multi-scene Kaggle 480p notebook."""
     w, h = int(prompt_bundle.get("width", 480)), int(prompt_bundle.get("height", 832))
-    raw_shots = prompt_bundle.get("shots") or [{}]
+    raw_shots = prompt_bundle.get("shots") or prompt_bundle.get("scenes") or [{}]
     embedded_shots = [
         {
             "scene_number": int(s.get("scene_number", idx + 1)),
             "title": s.get("title", f"Scene {idx + 1}"),
             "status": s.get("status", "PENDING"),
             "has_ref_image": bool(s.get("has_ref_image", False)),
+            "character_id": s.get("primary_character_id") or s.get("character_id") or "",
             "seed": int(s.get("seed", 4200 + idx)),
-            "t2i_reference_prompt": s.get("t2i_reference_prompt") or prompt_bundle.get("premise", ""),
-            "i2v_motion_prompt": s.get("i2v_motion_prompt") or prompt_bundle.get("premise", ""),
-            "negative_prompt": s.get("negative_prompt") or "blurry, static, distorted anatomy, watermark, text",
+            "t2i_reference_prompt": s.get("t2i_reference_prompt") or s.get("t2i_prompt") or s.get("keyframe_prompt") or prompt_bundle.get("premise", ""),
+            "i2v_motion_prompt": s.get("i2v_motion_prompt") or s.get("i2v_prompt") or prompt_bundle.get("premise", ""),
+            "negative_prompt": s.get("negative_prompt") or "split screen, blurry, static, distorted anatomy, watermark, text",
         }
         for idx, s in enumerate(raw_shots)
     ]
@@ -160,6 +161,7 @@ def build_kaggle_480p_notebook(prompt_bundle: Dict[str, Any]) -> Dict[str, Any]:
             "EMBEDDED_BUNDLE = " + repr({
                 "project_id": prompt_bundle.get("project_id") or prompt_bundle.get("run_id", ""),
                 "title": prompt_bundle.get("title", "NEXUS Batched Story"),
+                "model_id": prompt_bundle.get("model_id", "Wan-AI/Wan2.2-TI2V-5B-Diffusers"),
                 "width": w,
                 "height": h,
                 "shots": embedded_shots,
@@ -194,19 +196,29 @@ def build_kaggle_480p_notebook(prompt_bundle: Dict[str, Any]) -> Dict[str, Any]:
             "if need_refs:",
             "    from diffusers import StableDiffusionXLPipeline",
             "    t0 = time.time()",
+            "    anchor_map = {}",
+            "    for anc in list(Path('/kaggle/input').rglob('anchor_*.png')) + list(INPUT_DIR.glob('anchor_*.png')):",
+            "        anchor_map[anc.stem.replace('anchor_', '')] = Image.open(anc).convert('RGB')",
             "    t2i_pipe = StableDiffusionXLPipeline.from_pretrained('SG161222/RealVisXL_V4.0', torch_dtype=torch.float16, variant='fp16')",
+            "    if anchor_map:",
+            "        try:",
+            "            from transformers import CLIPVisionModelWithProjection",
+            "            img_enc = CLIPVisionModelWithProjection.from_pretrained('h94/IP-Adapter', subfolder='models/image_encoder', torch_dtype=torch.float16)",
+            "            t2i_pipe.register_modules(image_encoder=img_enc)",
+            "            t2i_pipe.load_ip_adapter('h94/IP-Adapter', subfolder='sdxl_models', weight_name='ip-adapter-plus_sdxl_vit-h.safetensors')",
+            "            t2i_pipe.set_ip_adapter_scale(0.60)",
+            "        except Exception as ipa_exc:",
+            "            print('IP-Adapter fallback to prompt-locked RealVisXL:', ipa_exc)",
+            "            anchor_map = {}",
             "    t2i_pipe.enable_model_cpu_offload()",
             "    for s in need_refs:",
             "        idx = int(s['scene_number'])",
             "        st = time.time()",
-            "        img = t2i_pipe(",
-            "            prompt=s['t2i_reference_prompt'],",
-            "            negative_prompt=s['negative_prompt'],",
-            "            width=WIDTH,",
-            "            height=HEIGHT,",
-            "            num_inference_steps=20,",
-            "            generator=torch.Generator('cpu').manual_seed(int(s.get('seed', 4200 + idx))),",
-            "        ).images[0]",
+            "        kw = dict(prompt=s['t2i_reference_prompt'], negative_prompt=s['negative_prompt'], width=WIDTH, height=HEIGHT, num_inference_steps=20, generator=torch.Generator('cpu').manual_seed(int(s.get('seed', 4200 + idx))))",
+            "        cid = s.get('character_id', '')",
+            "        if anchor_map:",
+            "            kw['ip_adapter_image'] = anchor_map.get(cid) or next(iter(anchor_map.values()))",
+            "        img = t2i_pipe(**kw).images[0]",
             "        ref_path = OUTPUT_DIR / f'ref_scene_{idx:02d}.png'",
             "        img.save(ref_path)",
             "        print(f'Scene {idx} keyframe ready in {time.time() - st:.1f}s -> {ref_path}')",

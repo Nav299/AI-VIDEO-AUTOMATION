@@ -1363,3 +1363,114 @@ class MultiChannelSystemTests(unittest.TestCase):
             ch = db.get(ChannelProfile, channel_id)
             db.expunge(ch)
             return ch
+
+    def test_episodes_2_to_50_diversity_realism_statuses_and_wildheart_bible(self) -> None:
+        import json
+        from agents.channel_series_engine import MultiChannelSeriesManager
+        from agents.dialogue_screenplay_engine import build_dialogue_screenplay
+        from agents.intelligent_film_director import (
+            check_template_repetition,
+            evaluate_script_audience_readiness,
+        )
+        from agents.realism_inspector import RealismInspector
+        from backend.db_models import ChannelProfile, SeriesBible, SeriesEpisode
+
+        self.assertEqual(self.client.get("/api/channels").status_code, 200)
+        mgr = MultiChannelSeriesManager()
+        with self.app.state.db_manager.SessionLocal() as db:
+            sync_res = mgr.sync_canonical_character_bibles_and_outlines(db)
+            self.assertIn("updated_series", sync_res)
+            self.assertGreaterEqual(sync_res["updated_series"], 0)
+
+            # Verify canonical WildHeart character bible: Tiki (red squirrel + emerald neckerchief) & Leo (unspotted lion cub)
+            wh_ch = db.query(ChannelProfile).filter_by(slug="wildheart_stories").first()
+            wh_sr = db.query(SeriesBible).filter_by(channel_id=wh_ch.id).first()
+            wh_chars = {c["id"]: c for c in json.loads(wh_sr.character_registry_json or "[]")}
+            self.assertIn("tiki", wh_chars)
+            self.assertIn("squirrel", wh_chars["tiki"]["species"].lower())
+            self.assertIn("emerald", (wh_chars["tiki"].get("clothing", "") + " " + wh_chars["tiki"].get("accessories", "")).lower())
+            self.assertIn("leo", wh_chars)
+            self.assertIn("unspotted", (wh_chars["leo"].get("clothing", "") + " " + wh_chars["leo"].get("anatomy_invariants", "") + " " + wh_chars["leo"].get("appearance", "")).lower())
+
+            # Verify Episodes 2-50 across all 4 active channels in EN + TE pass anti-repetition & readiness gates
+            for slug in ("knowledgestream_ai", "nexus_cinema", "origins_uncovered", "wildheart_stories"):
+                ch = db.query(ChannelProfile).filter_by(slug=slug).first()
+                sr = db.query(SeriesBible).filter_by(channel_id=ch.id).first()
+                chars = json.loads(sr.character_registry_json or "[]")
+                locs = json.loads(sr.locations_json or "[]")
+                eps = (
+                    db.query(SeriesEpisode)
+                    .filter(SeriesEpisode.channel_id == ch.id, SeriesEpisode.episode_number >= 2, SeriesEpisode.episode_number <= 50)
+                    .order_by(SeriesEpisode.episode_number.asc())
+                    .all()
+                )
+                self.assertEqual(len(eps), 49, f"Expected Ep 2-50 outlines for {slug}")
+                for lang in ("en", "te"):
+                    screenplays = [
+                        build_dialogue_screenplay(
+                            channel_slug=ch.slug,
+                            channel_name=ch.name,
+                            visual_style=ch.visual_style_default,
+                            episode_title=ep.title,
+                            premise=ep.summary,
+                            characters=chars,
+                            locations=locs,
+                            target_duration_seconds=50,
+                            language=lang,
+                            use_live_llm=False,
+                            seed_root=8100 + ep.episode_number,
+                            episode_number=ep.episode_number,
+                        )
+                        for ep in eps
+                    ]
+                    rep = check_template_repetition(screenplays)
+                    self.assertTrue(rep["anti_repetition_passed"], f"{slug} ({lang}) failed anti-repetition: {rep}")
+                    if lang == "en":
+                        for idx, sp_item in enumerate(screenplays):
+                            prev = screenplays[:idx]
+                            gate = evaluate_script_audience_readiness(sp_item, prev[-5:])
+                            self.assertTrue(gate["ready_for_gpu"], f"{slug} Ep {idx + 2} readiness blockers: {gate['blockers']}")
+
+        # Verify RealismInspector honest check_statuses (no false is_neural_lipsync, no fake 7.5 character score)
+        dummy_dir = self.storage_dir / "inspector_honest_check"
+        dummy_dir.mkdir(parents=True, exist_ok=True)
+        dummy_mp4 = dummy_dir / "sample_master.mp4"
+        import subprocess
+        from PIL import Image
+        png = dummy_dir / "frame.png"
+        Image.new("RGB", (540, 960), (45, 75, 110)).save(png)
+        subprocess.run(
+            ["ffmpeg", "-y", "-loop", "1", "-i", str(png), "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "3.0", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-pix_fmt", "yuv420p", str(dummy_mp4)],
+            capture_output=True, check=True, timeout=60,
+        )
+        fake_sp = {
+            "dialogue_lines": [
+                {"speaker": "Kabir", "voice_id": "kabir", "emotion": "tense", "text": "Look at this.", "speech_duration_seconds": 1.2, "slot_duration_seconds": 2.5},
+            ],
+            "scenes": [{"scene_number": 1}],
+        }
+        ins_cine = RealismInspector.inspect_episode_realism(
+            channel_slug="nexus_cinema",
+            episode_dir=dummy_dir,
+            master_video_path=dummy_mp4,
+            screenplay=fake_sp,
+            models_used=["hexgrad/Kokoro-82M"],
+            voice_ids_used=["kabir"],
+            lipsync_report={"engine_used": "audio_timed_cutaway_no_neural_lipsync", "is_neural_lipsync": False},
+        )
+        self.assertEqual(ins_cine["check_statuses"]["lipsync_accuracy"], "failed")
+        self.assertEqual(ins_cine["check_statuses"]["character_consistency"], "not_checked")
+        self.assertLessEqual(ins_cine["dimension_scores"]["character_consistency"], 5.0)
+        self.assertFalse(ins_cine["lipsync_status"]["is_neural_lipsync"])
+
+        ins_ks = RealismInspector.inspect_episode_realism(
+            channel_slug="knowledgestream_ai",
+            episode_dir=dummy_dir,
+            master_video_path=dummy_mp4,
+            screenplay=fake_sp,
+            models_used=["hexgrad/Kokoro-82M"],
+            voice_ids_used=["host_male"],
+            native_generation_resolution="1080x1920",
+        )
+        self.assertEqual(ins_ks["check_statuses"]["lipsync_accuracy"], "not_applicable")
+        self.assertEqual(ins_ks["check_statuses"]["character_consistency"], "not_applicable")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -431,6 +432,7 @@ class MultiChannelProductionScheduler:
         ep: SeriesEpisode,
         ep_dir: Path,
         gate: Dict[str, Any],
+        pre_synthesized_turn_wavs: Optional[Dict[str, List[Path]]] = None,
     ) -> Dict[str, Any]:
         """Stage 6: Export EN/TE localization + MLA tracks & stage private-only publish readiness manifest."""
         from publishing.localization_mla import export_episode_localization_and_mla
@@ -440,7 +442,14 @@ class MultiChannelProductionScheduler:
         if sr is not None:
             try:
                 langs = json.loads(ch.supported_languages_json or '["en", "te"]')
-                loc_res = export_episode_localization_and_mla(self.settings, ch, sr, ep, languages=langs or ["en", "te"])
+                loc_res = export_episode_localization_and_mla(
+                    self.settings,
+                    ch,
+                    sr,
+                    ep,
+                    languages=langs or ["en", "te"],
+                    pre_synthesized_turn_wavs=pre_synthesized_turn_wavs,
+                )
                 loc_bundles = {
                     lg: {
                         "captions_srt_path": info.get("captions_srt_path"),
@@ -593,6 +602,16 @@ class MultiChannelProductionScheduler:
         ep_dir.mkdir(parents=True, exist_ok=True)
         sr = db.get(SeriesBible, ep.series_id)
 
+        # Stage 0a: Disk-space preflight check before rendering
+        disk_free_gb = round(shutil.disk_usage(self.settings.storage_dir).free / 1e9, 2)
+        if disk_free_gb < 1.2:
+            return {
+                "status": "blocked_low_disk_space",
+                "free_gb": disk_free_gb,
+                "min_required_gb": 1.2,
+                "reason": f"Insufficient disk space ({disk_free_gb} GB free < 1.2 GB safety floor). Free disk space or relocate cache before rendering.",
+            }
+
         # Stage 1a: Trend Research & Analytics Feedback
         feedback = self._gather_trend_and_analytics_feedback(db, ch, refresh_live=refresh_live_signals)
         resume["trend_context"] = feedback.get("top_trend")
@@ -604,11 +623,23 @@ class MultiChannelProductionScheduler:
         resume["stage"] = "TREND_AND_ANALYTICS_READY"
         self._save_state(st)
 
-        # Stage 1b: Generate or retrieve screenplay guided by trend/analytics context
+        # Stage 1b: Generate or retrieve screenplay guided by trend/analytics context & episode continuity
+        from agents.intelligent_film_director import check_template_repetition
+        from backend.db_models import SeriesEpisode as _SE
+
         sp = json.loads(ep.screenplay_json or "{}")
         if not sp or len(sp.get("scenes", [])) < 9:
             chars = json.loads((sr.character_registry_json if sr else "[]") or "[]")
             locs = json.loads((sr.locations_json if sr else "[]") or "[]")
+            prev_sum = ""
+            if ep.episode_number > 1 and sr is not None:
+                prev_ep = (
+                    db.query(_SE)
+                    .filter(_SE.series_id == sr.id, _SE.episode_number == ep.episode_number - 1)
+                    .first()
+                )
+                if prev_ep:
+                    prev_sum = f"{prev_ep.title}: {prev_ep.summary}"
             premise_enriched = ep.summary or ""
             if feedback.get("top_trend"):
                 premise_enriched += f" Trend context: {feedback['top_trend']['suggested_idea']}"
@@ -625,8 +656,45 @@ class MultiChannelProductionScheduler:
                 language=ch.default_language or "en",
                 use_live_llm=False,
                 seed_root=9100 + ep.episode_number * 20,
+                episode_number=ep.episode_number,
+                previous_episode_summary=prev_sum,
+                series_memory=json.loads((sr.story_bible_json if sr else "{}") or "{}"),
             )
             sp["trend_feedback"] = feedback
+            # Pre-GPU audience engagement & cross-episode anti-repetition gate
+            prior_sps: List[Dict[str, Any]] = []
+            if sr is not None:
+                prior_rows = (
+                    db.query(_SE)
+                    .filter(_SE.series_id == sr.id, _SE.episode_number < ep.episode_number, _SE.screenplay_json.is_not(None))
+                    .order_by(_SE.episode_number.desc())
+                    .limit(10)
+                    .all()
+                )
+                for pr in prior_rows:
+                    try:
+                        parsed_pr = json.loads(pr.screenplay_json or "{}")
+                        if parsed_pr.get("dialogue_lines"):
+                            prior_sps.append(parsed_pr)
+                    except Exception:
+                        pass
+            rep_self = check_template_repetition([sp])
+            rep_cross = check_template_repetition([sp] + prior_sps)
+            anti_rep_ok = (
+                len(rep_self.get("banned_cliches_found", [])) == 0
+                and len(rep_cross.get("duplicate_hooks", [])) == 0
+                and len(rep_cross.get("cross_episode_overlaps", [])) == 0
+            )
+            readiness = sp.get("audience_readiness") or {}
+            if not anti_rep_ok or not readiness.get("ready_for_gpu", True):
+                ep.status = "SCRIPT_BLOCKED"
+                db.commit()
+                return {
+                    "status": "blocked_pre_gpu_story_gate",
+                    "channel_slug": ch.slug,
+                    "episode_number": ep.episode_number,
+                    "blockers": readiness.get("blockers") or [f"Cross-episode repetition detected: {rep_cross}"],
+                }
             ep.screenplay_json = json.dumps(sp)
             ep.status = "SCRIPT_READY"
             db.commit()
@@ -740,20 +808,27 @@ class MultiChannelProductionScheduler:
                     return {"status": "deferred_duplicate_gpu", "kernel_id": k_id, "raw_status": pre_raw, "stage": "REMOTE_GPU_SUBMITTED"}
 
                 pkg_dir = ep_dir / "kaggle_package"
+                shots_payload = [
+                    {
+                        "scene_number": sc["scene_number"],
+                        "title": sc.get("title", ""),
+                        "status": "PENDING",
+                        "primary_character_id": sc.get("primary_character_id", ""),
+                        "seed": sc.get("seed", 4200 + ep.episode_number * 100 + int(sc["scene_number"])),
+                        "t2i_reference_prompt": sc.get("t2i_prompt") or sc.get("keyframe_prompt") or sc.get("visual_prompt", ""),
+                        "i2v_motion_prompt": sc.get("i2v_prompt") or sc.get("visual_action") or sc.get("action", ""),
+                        "negative_prompt": sc.get("negative_prompt") or "split screen, blurry, distorted anatomy, watermark, text artifact",
+                    }
+                    for sc in sp["scenes"]
+                ]
                 prompt_bundle = {
                     "run_id": ep.id,
+                    "project_id": ep.id,
                     "title": ep.title,
+                    "premise": ep.summary or "",
                     "model_id": policy["model"],
-                    "scenes": [
-                        {
-                            "scene_number": sc["scene_number"],
-                            "title": sc.get("title", ""),
-                            "keyframe_prompt": sc.get("keyframe_prompt", sc.get("visual_prompt", "")),
-                            "i2v_motion_prompt": sc.get("visual_prompt", sc.get("action", "")),
-                            "negative_prompt": "blurry, distorted anatomy, watermark, text artifact",
-                        }
-                        for sc in sp["scenes"]
-                    ],
+                    "shots": shots_payload,
+                    "scenes": shots_payload,
                 }
                 pkg_paths = export_notebook_execution_package(
                     package_dir=pkg_dir,
@@ -765,6 +840,7 @@ class MultiChannelProductionScheduler:
                 if Path(meta_p).exists():
                     meta_d = json.loads(Path(meta_p).read_text(encoding="utf-8"))
                     meta_d["id"] = k_id
+                    meta_d["title"] = k_id.split("/", 1)[1] if "/" in k_id else k_id
                     self._atomic_write_json(Path(meta_p), meta_d)
                 push = kr.push_kernel(pkg_dir)
                 if not push.get("submitted"):
@@ -800,39 +876,74 @@ class MultiChannelProductionScheduler:
         resume["stage"] = "CLIPS_READY"
         self._save_state(st)
 
-        # Stage 4: Compose final >=45s video + thumbnails
+        # Stage 4: Compose final >=45s video via Realism Composer + thumbnails + contact sheet
+        from agents.realism_inspector import RealismInspector
+        from engines.captions_and_render import build_scene_contact_sheet
+        from engines.realism_composer import compose_upgraded_realistic_episode
+
         accent = (json.loads(ch.branding_json or "{}").get("accent_color")) or "#38BDF8"
-        comp = ProVideoEditor().compose_multi_character_episode(
+        comp = compose_upgraded_realistic_episode(
+            channel_slug=ch.slug,
+            channel_name=ch.name,
+            episode_title=ep.title,
             scene_clips=clips,
             dialogue_lines=sp["dialogue_lines"],
             music_mood=ch.music_style_default or "uplifting_minimal_tech",
-            channel_name=ch.name,
-            episode_title=ep.title,
             accent_hex=accent,
             out_dir=ep_dir,
+            language=ch.default_language or "en",
             width=1080,
             height=1920,
-            render_horizontal_companion=False,
         )
+        master_path = Path(comp["master_video_path"])
+        try:
+            build_scene_contact_sheet([Path(cp) for cp in clips[:9]], ep_dir / "pilot_contact_sheet.png")
+        except Exception:
+            pass
         resume["stage"] = "COMPOSED"
         self._save_state(st)
 
-        # Stage 5: Quality & commercial licensing gates -> Human Review queue
+        # Stage 5: 12-Dim Realism Inspection + Quality & commercial licensing gates -> Human Review queue
         voices_used = sorted({str(dl.get("voice_id") or "host_male") for dl in sp.get("dialogue_lines", [])})
-        models_used = [] if policy["provider"] == "local_ffmpeg_ui_screenshots" else [policy["model"]]
+        models_used = ["hexgrad/Kokoro-82M"] if any("kokoro" in b for b in comp.get("voice_backends_used", [])) else []
+        if policy["provider"] != "local_ffmpeg_ui_screenshots":
+            models_used.append(policy["model"])
+        realism_rep = RealismInspector.inspect_episode_realism(
+            channel_slug=ch.slug,
+            episode_dir=ep_dir,
+            master_video_path=master_path,
+            screenplay=sp,
+            models_used=models_used,
+            voice_ids_used=voices_used,
+            native_generation_resolution="1080x1920" if policy["provider"] == "local_ffmpeg_ui_screenshots" else "480x832",
+            lipsync_report=comp.get("lipsync_report"),
+        )
+        self._atomic_write_json(ep_dir / "realism_report.json", realism_rep)
+
+        cc_detail = realism_rep.get("character_consistency") or {}
+        id_audit_for_gate = cc_detail if cc_detail.get("checked") else None
+        gate_sources = sp.get("sources") or (
+            ["NEXUS verified telemetry / local repository execution"] if ch.slug in {"knowledgestream_ai", "origins_uncovered", "beyond_reality"} else []
+        )
         gate = evaluate_channel_quality_gates(
             channel_slug=ch.slug,
             made_for_kids=ch.made_for_kids_default,
             screenplay=sp,
             models_used=models_used,
             voice_ids_used=voices_used,
-            actual_duration_seconds=comp["final_duration_seconds"],
-            sources_provided=["NEXUS verified telemetry / local repository execution"] if ch.slug in {"knowledgestream_ai", "origins_uncovered", "beyond_reality"} else [],
+            actual_duration_seconds=comp["duration_seconds"],
+            sources_provided=gate_sources,
             execution_providers_used=[policy["provider"] if policy["provider"] != "local_ffmpeg_ui_screenshots" else "procedural_local_ffmpeg"],
             scene_clip_paths=[str(cp) for cp in clips],
+            identity_audit=id_audit_for_gate,
+            lipsync_report=comp.get("lipsync_report"),
         )
-        ep.pilot_video_path = comp["final_video_path"]
-        ep.pilot_video_sha256 = hashlib.sha256(Path(comp["final_video_path"]).read_bytes()).hexdigest()
+        gate["models_used"] = models_used
+        gate["voice_ids_used"] = voices_used
+        gate["realism_overall_score"] = realism_rep.get("overall_realism_score")
+        gate["realism_check_statuses"] = realism_rep.get("check_statuses")
+        ep.pilot_video_path = str(master_path)
+        ep.pilot_video_sha256 = comp["master_sha256"]
         ep.thumbnail_paths_json = json.dumps(comp["thumbnails"]["alternatives"])
         ep.quality_report_json = json.dumps(gate)
         ep.status = "PILOT_READY" if gate["overall_passed"] else "NEEDS_REVIEW"
@@ -840,15 +951,18 @@ class MultiChannelProductionScheduler:
         db.commit()
 
         # Stage 6: Publishing preparation (EN/TE MLA export + private-only staging manifest)
-        prep_info = self._prepare_publishing_bundle(db, ch, sr, ep, ep_dir, gate)
+        primary_lang = ch.default_language or "en"
+        pre_wavs = {primary_lang: [ep_dir / f"upgraded_line_{i + 1:02d}.wav" for i in range(len(sp.get("dialogue_lines", [])))]}
+        prep_info = self._prepare_publishing_bundle(db, ch, sr, ep, ep_dir, gate, pre_synthesized_turn_wavs=pre_wavs)
 
         st["in_flight_episode"] = None
         st.setdefault("completed_episodes", {})[ep.id] = {
             "channel_slug": ch.slug,
             "episode_number": ep.episode_number,
             "pilot_video_path": ep.pilot_video_path,
-            "duration_s": comp["final_duration_seconds"],
+            "duration_s": comp["duration_seconds"],
             "overall_passed": gate["overall_passed"],
+            "realism_overall_score": realism_rep.get("overall_realism_score"),
             "publish_preparation_path": prep_info["publish_preparation_path"],
             "completed_at": datetime.now(timezone.utc).isoformat(),
         }
@@ -861,8 +975,9 @@ class MultiChannelProductionScheduler:
             "episode_status": ep.status,
             "approval_status": ep.approval_status,
             "pilot_video_path": ep.pilot_video_path,
-            "duration_seconds": comp["final_duration_seconds"],
+            "duration_seconds": comp["duration_seconds"],
             "overall_passed": gate["overall_passed"],
+            "realism_overall_score": realism_rep.get("overall_realism_score"),
             "commercial_publish_cleared": gate["checks"]["licensing"]["commercial_publish_cleared"],
             "thumbnail_overflow_validated": comp["thumbnails"].get("text_overflow_validated", True),
             "scene_jobs_path": str(scene_jobs_path),
@@ -886,19 +1001,23 @@ class MultiChannelProductionScheduler:
         ep_dir: Path,
     ) -> List[Path]:
         import subprocess
-        from PIL import Image, ImageDraw, ImageFont
+        from engines.realism_composer import generate_knowledgestream_ui_card_plate
 
         clips_dir = ep_dir / "clips"
         clips_dir.mkdir(parents=True, exist_ok=True)
-        # Discover verified local screenshots / branding banners inside repo cleanly
-        ep1_clips_dir = self.settings.storage_dir / "multi_channel" / "knowledgestream_ai" / "ep_01" / "clips"
-        cands: List[Path] = sorted(ep1_clips_dir.glob("ks_clip_*.png")) if ep1_clips_dir.exists() else []
+        ui_dir = self.settings.storage_dir / "upgrade_evidence" / "ui_captures"
+        cands: List[Path] = sorted(ui_dir.glob("ui_*.png")) if ui_dir.exists() else []
+        if not cands:
+            ep1_clips_dir = self.settings.storage_dir / "multi_channel" / "knowledgestream_ai" / "ep_01" / "clips"
+            cands = sorted(ep1_clips_dir.glob("ks_clip_*.png")) if ep1_clips_dir.exists() else []
         for bp in (
             self.settings.storage_dir.parent / "assets" / "branding" / "knowledgestream_ai_banner.png",
             self.settings.storage_dir.parent / "assets" / "branding" / "knowledgestream_ai_logo.png",
         ):
             if bp.exists() and bp not in cands:
                 cands.append(bp)
+
+        d_lines = sp.get("dialogue_lines") or []
         out_clips: List[Path] = []
         for idx, sj in enumerate(scene_jobs):
             out_mp4 = clips_dir / f"auto_clip_{sj['scene_index']:02d}.mp4"
@@ -906,24 +1025,32 @@ class MultiChannelProductionScheduler:
                 out_clips.append(out_mp4)
                 continue
             sc = sp["scenes"][idx]
+            dl = d_lines[idx] if idx < len(d_lines) else {}
             frame_png = out_mp4.with_suffix(".png")
-            img = Image.new("RGB", (1080, 1920), (8, 14, 28))
-            draw = ImageDraw.Draw(img)
-            font_h = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 44) if Path("C:/Windows/Fonts/arialbd.ttf").exists() else ImageFont.load_default()
-            font_s = ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 32) if Path("C:/Windows/Fonts/segoeui.ttf").exists() else ImageFont.load_default()
-            draw.rectangle([48, 236, 1032, 244], fill=(14, 165, 233))
-            draw.text((48, 266), f"Ep {ep.episode_number}: {ep.title[:38]}", fill=(248, 250, 252), font=font_h)
-            draw.text((48, 332), f"Scene {sj['scene_index']}: {sc.get('title', '')[:42]}", fill=(56, 189, 248), font=font_s)
-            if cands:
-                im = Image.open(cands[idx % len(cands)]).convert("RGB")
-                im.thumbnail((960, 960))
-                img.paste(im, ((1080 - im.width) // 2, 420))
-            img.save(frame_png)
+            ui_tag = str(sc.get("ui_asset_tag") or f"ep{ep.episode_number:02d}_scene_{idx + 1:02d}")
+            maturity = str(sc.get("feature_maturity") or "verified_live")
+            shot_p = cands[idx % len(cands)] if cands else None
+            bullets = [
+                f"Episode {ep.episode_number}: {ep.title}",
+                str(dl.get("text") or sc.get("narration_text") or ""),
+                f"Shot: {sc.get('shot_type', 'medium_3q')} | Speaker: {sc.get('speaker', 'Aria Rao')}",
+                f"Status: {'Verified Live Module' if maturity == 'verified_live' else 'Development / Roadmap Scope'}",
+            ]
+            generate_knowledgestream_ui_card_plate(
+                ui_tag=ui_tag,
+                title=f"Ep {ep.episode_number}: {sc.get('title', ep.title)}",
+                body_lines=[b for b in bullets if b.strip()],
+                out_png=frame_png,
+                screenshot_path=shot_p,
+                feature_maturity=maturity,
+            )
+            zoom_dir = "in" if idx % 2 == 0 else "out"
+            z_expr = "min(zoom+0.0005,1.06)" if zoom_dir == "in" else "if(eq(on,1),1.06,max(1.00,zoom-0.0005))"
             subprocess.run(
                 [
                     "ffmpeg", "-y", "-loop", "1", "-i", str(frame_png),
-                    "-vf", "scale=1080:1920,zoompan=z='min(zoom+0.0008,1.08)':d=121:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=24,format=yuv420p",
-                    "-t", "5.04", "-c:v", "libx264", "-preset", "fast", "-crf", "20",
+                    "-vf", f"scale=1080:1920,zoompan=z='{z_expr}':d=126:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=24,format=yuv420p",
+                    "-t", "5.25", "-c:v", "libx264", "-preset", "fast", "-crf", "19",
                     str(out_mp4),
                 ],
                 capture_output=True, check=True, timeout=90,

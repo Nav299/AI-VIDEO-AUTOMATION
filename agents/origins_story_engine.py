@@ -449,6 +449,80 @@ class OriginsStoryEngine:
                     seed=40006,
                     historical_accuracy_notes="Continuity of fire use - longest continuous technology in human history",
                 ),
+                OriginsShot(
+                    scene_number=4, shot_number=1,
+                    shot_type="expert_interview", camera_angle="eye_level", camera_movement="locked_off_tripod",
+                    character_positions={"dr_james": "seated in university studio, artifacts shelved behind"},
+                    character_actions={"dr_james": "gesturing naturally while explaining energy economics, leaning forward on key point"},
+                    start_pose={"dr_james": "seated, hands steepled"}, end_pose={"dr_james": "open palms gesture, engaged"},
+                    environment="university interview studio, warm bookshelves", era="Present day",
+                    location="University studio", lighting="museum_lighting",
+                    emotional_expressions={"dr_james": "passionate_explaining"},
+                    dialogue_speaker="dr_james",
+                    graphics_overlay="DR. JAMES OKAFOR • ANTHROPOLOGIST • [INTERPRETATION]",
+                    duration_seconds=6.0,
+                    visual_prompt=("professional expert interview, Dr. James Okafor speaking to off-camera interviewer, "
+                                   "natural hand gestures and head movement, warm studio lighting, artifact shelves softly "
+                                   "blurred behind, broadcast documentary quality, 9:16 vertical"),
+                    negative_prompt="stiff interview, teleprompter stare, plastic skin, cartoon",
+                    seed=40007,
+                    historical_accuracy_notes="INTERPRETATION segment: cooking hypothesis (Wrangham) presented as hypothesis, not settled fact. Gut-brain trade-off per Aiello & Wheeler 1995 expensive tissue hypothesis.",
+                ),
+                OriginsShot(
+                    scene_number=4, shot_number=2,
+                    shot_type="timeline_visual", camera_angle="eye_level", camera_movement="slow_cinematic_push",
+                    character_positions={}, character_actions={},
+                    start_pose={}, end_pose={},
+                    environment="animated timeline graphic, deep time scale", era="1.8 MYA → 400 KYA → Present",
+                    location="Graphic sequence", lighting="museum_lighting",
+                    emotional_expressions={},
+                    screen_content="Timeline: 1.0 MYA earliest disputed fire traces (Wonderwerk) → 400 KYA habitual controlled fire widespread → present",
+                    graphics_overlay="DEEP-TIME TIMELINE • [FACT ≈400 KYA habitual fire] • [HYPOTHESIS: 1.8 MYA first cooking]",
+                    duration_seconds=5.0,
+                    visual_prompt=("clean documentary timeline animation, deep-time scale bar from 1.8 million years ago to present, "
+                                   "markers distinguishing confirmed habitual fire (~400 KYA archaeological consensus) from "
+                                   "hypothesised early cooking (1.8 MYA, debated), minimal professional motion graphics, 9:16"),
+                    negative_prompt="cluttered infographic, wrong dates presented as fact, amateur animation",
+                    seed=40008,
+                    historical_accuracy_notes="FACT vs HYPOTHESIS separation: habitual controlled fire widely accepted by ~400-350 KYA; earliest traces ~1 MYA (Wonderwerk, Berna et al. 2012) debated; routine cooking at 1.8 MYA is the Wrangham hypothesis, not consensus.",
+                ),
+                OriginsShot(
+                    scene_number=5, shot_number=1,
+                    shot_type="recreation_medium", camera_angle="eye_level", camera_movement="tracking_period",
+                    character_positions={"reenactor_group": "moving around the evening fire, passing food hand to hand"},
+                    character_actions={"reenactor_group": "handing roasted pieces person to person, tending flames, sharing the meal as night falls"},
+                    start_pose={"reenactor_group": "seated circle, food being divided"}, end_pose={"reenactor_group": "relaxed around fire, night sky deepening"},
+                    environment="lakeside camp at dusk, fire now central social hearth", era="1.8 MYA — RECONSTRUCTION",
+                    location="Koobi Fora (reconstruction)", lighting="firelight",
+                    emotional_expressions={"reenactor_group": "warm_cooperative"},
+                    graphics_overlay="[RECONSTRUCTION — artistic visualization, not footage]",
+                    duration_seconds=6.0,
+                    visual_prompt=("cinematic reenactment medium shot, early human group sharing fire-cooked food hand to hand "
+                                   "around an evening hearth, firelight on faces, period-accurate morphology and stone tools, "
+                                   "social bonding around the first kitchen, immersive 9:16"),
+                    negative_prompt="modern humans, clean clothes, cartoon, overacting, anachronisms",
+                    seed=40009,
+                    historical_accuracy_notes="RECONSTRUCTION label mandatory: social hearth behaviour is inferred from ethnographic analogy and fire-site spatial patterns, not directly evidenced.",
+                ),
+                OriginsShot(
+                    scene_number=5, shot_number=2,
+                    shot_type="landscape_historical", camera_angle="high_angle_overview", camera_movement="slow_cinematic_pull",
+                    character_positions={"homo_erectus_group": "small around fire, vast valley around them"},
+                    character_actions={"homo_erectus_group": "settling for the night around maintained fire"},
+                    start_pose={"homo_erectus_group": "active at fire"}, end_pose={"homo_erectus_group": "resting, fire tended"},
+                    environment="valley at blue hour, fire glow in growing darkness", era="1.8 MYA — RECONSTRUCTION",
+                    location="Koobi Fora valley", lighting="blue_hour" if False else "firelight",
+                    emotional_expressions={"homo_erectus_group": "safe_warm"},
+                    dialogue_speaker="narrator",
+                    graphics_overlay="THE FIRST KITCHEN CHANGED EVERYTHING AFTER • NEXT: FIRE KEEPERS",
+                    duration_seconds=5.0,
+                    visual_prompt=("cinematic pull-back, small firelit human group in vast Pleistocene valley at dusk, "
+                                   "fire glow against deepening blue darkness, first hearth as first home, "
+                                   "epic documentary closing shot, 9:16"),
+                    negative_prompt="modern structures, cartoon, oversaturated, dollhouse effect",
+                    seed=40010,
+                    historical_accuracy_notes="Closing reconstruction; narrator script distinguishes evidence (burned sediments, charred bone) from inference (social hearth).",
+                ),
             ]
         elif episode_number == 2:  # Fire Keepers
             return self._build_fire_keepers_shots(characters)

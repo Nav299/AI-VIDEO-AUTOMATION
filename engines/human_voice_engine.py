@@ -285,6 +285,11 @@ KOKORO_CHARACTER_BLENDS: Dict[str, List[Tuple[str, float]]] = {
     "mentor_elder": [("bm_george", 0.75), ("am_fenrir", 0.25)],
     "leader_male": [("am_michael", 0.60), ("bm_george", 0.40)],
     "creative_male": [("am_puck", 0.60), ("am_adam", 0.40)],
+
+    # KnowledgeStream AI — AI presenter (explicitly synthetic, never an invented employee)
+    "ks_presenter": [("am_adam", 0.65), ("bm_george", 0.35)],
+    "virtual_teacher": [("af_bella", 0.60), ("af_sarah", 0.40)],
+    "codexa_student": [("am_liam", 0.60), ("am_puck", 0.40)],
 }
 
 

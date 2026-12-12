@@ -702,6 +702,35 @@ class MultiChannelProductionScheduler:
         resume["stage"] = "SCREENPLAY_READY"
         self._save_state(st)
 
+        # Stage 1c: Creative Intelligence preflight on the NORMAL production path.
+        # Generates the channel story-engine plan, runs pre-generation quality gates,
+        # persists stage results + shot plan into the screenplay (Stage 3 prompts are
+        # enriched from it), and hard-blocks only founder-critical invariants
+        # (duration <45s, channel-validator critical defects, broken canon).
+        # Non-critical gate findings are persisted and force NEEDS_REVIEW at Stage 5.
+        creative_summary = self._run_creative_intelligence_preflight(db, ch, ep, sr, sp)
+        resume["creative_intelligence"] = {
+            "ready_for_generation": creative_summary.get("ready_for_generation"),
+            "blocking_defects": creative_summary.get("blocking_defects"),
+            "creative_title": creative_summary.get("creative_title"),
+            "creative_duration_seconds": creative_summary.get("creative_duration_seconds"),
+            "shot_count": creative_summary.get("shot_count"),
+        }
+        self._save_state(st)
+        if creative_summary.get("blocking_defects"):
+            ep.screenplay_json = json.dumps(sp)
+            ep.status = "SCRIPT_BLOCKED"
+            db.commit()
+            return {
+                "status": "blocked_creative_preflight",
+                "channel_slug": ch.slug,
+                "episode_number": ep.episode_number,
+                "blocking_defects": creative_summary["blocking_defects"],
+                "creative_intelligence": creative_summary,
+            }
+        ep.screenplay_json = json.dumps(sp)
+        db.commit()
+
         # Stage 2: Create per-scene checkpoint jobs atomically
         scene_jobs_path = ep_dir / "scene_jobs.json"
         if scene_jobs_path.exists():
@@ -809,6 +838,15 @@ class MultiChannelProductionScheduler:
                     return {"status": "deferred_duplicate_gpu", "kernel_id": k_id, "raw_status": pre_raw, "stage": "REMOTE_GPU_SUBMITTED"}
 
                 pkg_dir = ep_dir / "kaggle_package"
+                _creative_shots = (sp.get("creative_intelligence") or {}).get("shot_plan") or []
+                def _enriched_t2i(sc, _idx):
+                    base_p = sc.get("t2i_prompt") or sc.get("keyframe_prompt") or sc.get("visual_prompt", "")
+                    if _idx < len(_creative_shots):
+                        cp = str((_creative_shots[_idx] or {}).get("visual_prompt") or "").strip()
+                        if cp and cp not in base_p:
+                            return f"{base_p} | Creative shot direction: {cp}"
+                    return base_p
+
                 shots_payload = [
                     {
                         "scene_number": sc["scene_number"],
@@ -816,11 +854,11 @@ class MultiChannelProductionScheduler:
                         "status": "PENDING",
                         "primary_character_id": sc.get("primary_character_id", ""),
                         "seed": sc.get("seed", 4200 + ep.episode_number * 100 + int(sc["scene_number"])),
-                        "t2i_reference_prompt": sc.get("t2i_prompt") or sc.get("keyframe_prompt") or sc.get("visual_prompt", ""),
+                        "t2i_reference_prompt": _enriched_t2i(sc, _pos),
                         "i2v_motion_prompt": sc.get("i2v_prompt") or sc.get("visual_action") or sc.get("action", ""),
                         "negative_prompt": sc.get("negative_prompt") or "split screen, blurry, distorted anatomy, watermark, text artifact",
                     }
-                    for sc in sp["scenes"]
+                    for _pos, sc in enumerate(sp["scenes"])
                 ]
                 prompt_bundle = {
                     "run_id": ep.id,
@@ -943,11 +981,20 @@ class MultiChannelProductionScheduler:
         gate["voice_ids_used"] = voices_used
         gate["realism_overall_score"] = realism_rep.get("overall_realism_score")
         gate["realism_check_statuses"] = realism_rep.get("check_statuses")
+        _creative_pre = sp.get("creative_intelligence") or {}
+        gate["creative_intelligence_preflight"] = {
+            "ready_for_generation": _creative_pre.get("ready_for_generation"),
+            "blocking_defects": _creative_pre.get("blocking_defects"),
+            "creative_title": _creative_pre.get("creative_title"),
+            "creative_duration_seconds": _creative_pre.get("creative_duration_seconds"),
+            "pre_gates_all_passed": ((_creative_pre.get("pre_gates") or {}).get("all_passed")),
+        }
         ep.pilot_video_path = str(master_path)
         ep.pilot_video_sha256 = comp["master_sha256"]
         ep.thumbnail_paths_json = json.dumps(comp["thumbnails"]["alternatives"])
         ep.quality_report_json = json.dumps(gate)
-        ep.status = "PILOT_READY" if gate["overall_passed"] else "NEEDS_REVIEW"
+        _creative_blocking = bool(_creative_pre.get("blocking_defects"))
+        ep.status = "PILOT_READY" if (gate["overall_passed"] and not _creative_blocking) else "NEEDS_REVIEW"
         ep.approval_status = "pending_review"
         db.commit()
 
@@ -1225,6 +1272,143 @@ class MultiChannelProductionScheduler:
             "publishing_preparation": prep_info,
         }
 
+    def _run_creative_intelligence_preflight(
+        self,
+        db: Session,
+        ch: ChannelProfile,
+        ep: SeriesEpisode,
+        sr: Optional[SeriesBible],
+        sp: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Stage 1c helper: run Creative Intelligence story engine + pre-generation gates.
+
+        Persists results to ep_dir/pipeline_output/creative_preflight.json and attaches
+        the full creative shot plan to the screenplay dict (sp["creative_intelligence"])
+        so Stage 3 Kaggle prompts are enriched from the creative pipeline on the
+        NORMAL production path (not only via execute_creative_intelligence_cycle).
+
+        Blocking invariants (founder-critical): duration <45s, channel-validator
+        critical defects, broken WildHeart canon. Other gate findings are recorded
+        and surfaced at approval (Stage 5) without stopping generation.
+        """
+        from agents.realism_inspector import run_all_pre_generation_gates
+
+        summary: Dict[str, Any] = {
+            "executed_on_normal_path": True,
+            "executed_at": datetime.now(timezone.utc).isoformat(),
+            "channel_slug": ch.slug,
+            "episode_number": ep.episode_number,
+            "blocking_defects": [],
+        }
+        try:
+            series_bible = json.loads((sr.story_bible_json if sr else "{}") or "{}")
+        except Exception:
+            series_bible = {}
+        previous_episode: Optional[Dict[str, Any]] = None
+        if ep.episode_number > 1 and sr is not None:
+            try:
+                from backend.db_models import SeriesEpisode as _SE2
+
+                prev_ep = (
+                    db.query(_SE2)
+                    .filter(_SE2.series_id == sr.id, _SE2.episode_number == ep.episode_number - 1)
+                    .first()
+                )
+                if prev_ep and prev_ep.screenplay_json:
+                    previous_episode = json.loads(prev_ep.screenplay_json)
+            except Exception:
+                previous_episode = None
+
+        # Typed plan (for channel validators + canon checks)
+        typed_plan = None
+        validator_defects: List[Dict[str, Any]] = []
+        try:
+            if ch.slug == "nexus_cinema":
+                from agents.cinema_story_engine import CinemaShotValidator, generate_cinema_episode
+
+                typed_plan = generate_cinema_episode(self.settings, ep.episode_number, series_bible, previous_episode)
+                validator_defects = CinemaShotValidator.validate_shot_plan(typed_plan.shots)["defects"]
+                summary["creative_title"] = typed_plan.title
+            elif ch.slug == "wildheart_stories":
+                from agents.wildheart_story_engine import WildHeartShotValidator, generate_wildheart_episode
+
+                typed_plan = generate_wildheart_episode(self.settings, ep.episode_number, series_bible, previous_episode)
+                validator_defects = WildHeartShotValidator.validate_shot_plan(typed_plan.shots)["defects"]
+                summary["creative_title"] = typed_plan.title
+                # Canon invariant: Tiki must be the cinnamon-red squirrel; Leo the golden cub.
+                tiki = (typed_plan.characters or {}).get("tiki")
+                leo = (typed_plan.characters or {}).get("leo")
+                if not tiki or "squirrel" not in str(tiki.species).lower() or "emerald" not in str(tiki.distinguishing_marks).lower():
+                    summary["blocking_defects"].append({"type": "wildheart_canon_tiki", "severity": "critical"})
+                if not leo or "lion" not in str(leo.species).lower():
+                    summary["blocking_defects"].append({"type": "wildheart_canon_leo", "severity": "critical"})
+            elif ch.slug == "knowledgestream_ai":
+                from agents.knowledge_stream_engine import KSProfessionalValidator, generate_ks_episode
+
+                typed_plan = generate_ks_episode(self.settings, ep.episode_number, series_bible, previous_episode)
+                validator_defects = KSProfessionalValidator.validate_episode(typed_plan)["defects"]
+                summary["creative_title"] = typed_plan.title
+            elif ch.slug == "origins_uncovered":
+                from agents.origins_story_engine import OriginsShotValidator, generate_origins_episode
+
+                typed_plan = generate_origins_episode(self.settings, ep.episode_number, series_bible, previous_episode)
+                validator_defects = OriginsShotValidator.validate_shot_plan(typed_plan.shots)["defects"]
+                summary["creative_title"] = typed_plan.title
+            else:
+                summary["skipped_reason"] = f"No creative story engine for channel {ch.slug}"
+        except Exception as exc:
+            summary["error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
+            summary["blocking_defects"].append({"type": "creative_engine_error", "severity": "critical", "detail": summary["error"]})
+
+        if typed_plan is not None:
+            total_dur = round(float(sum(s.duration_seconds for s in typed_plan.shots)), 2)
+            summary["creative_duration_seconds"] = total_dur
+            summary["shot_count"] = len(typed_plan.shots)
+            summary["shot_types"] = [str(s.shot_type) for s in typed_plan.shots]
+            summary["validator_defects"] = validator_defects
+            if total_dur < 45:
+                summary["blocking_defects"].append(
+                    {"type": "duration_below_45s", "severity": "critical", "found": total_dur, "required": 45}
+                )
+            for d in validator_defects:
+                if d.get("severity") == "critical":
+                    summary["blocking_defects"].append({**d, "source": "channel_validator"})
+
+            # Dict plan for the shared pre-generation gates.
+            # Overlay REAL screenplay dialogue (normal path Stage 1b output) so the
+            # screenplay gate evaluates actual lines, not converter placeholders.
+            dict_plan = self._generate_episode_plan_for_channel(ch, ep, sr, series_bible, previous_episode)
+            if sp.get("dialogue_lines"):
+                dict_plan.setdefault("screenplay", {})["dialogue_lines"] = sp["dialogue_lines"]
+            try:
+                pre_gates = run_all_pre_generation_gates(dict_plan, ch.slug)
+            except Exception as exc:
+                pre_gates = {"all_passed": False, "ready_for_generation": False, "gates": [],
+                             "critical_defects_count": 0, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+            summary["pre_gates"] = pre_gates
+            summary["ready_for_generation"] = bool(pre_gates.get("ready_for_generation")) and not summary["blocking_defects"]
+            # Attach full creative payload to screenplay for Stage 3 enrichment + provenance
+            sp["creative_intelligence"] = {
+                **summary,
+                "logline": getattr(typed_plan, "logline", ""),
+                "hook": getattr(typed_plan, "hook", {}),
+                "cliffhanger": getattr(typed_plan, "cliffhanger", ""),
+                "shot_plan": dict_plan.get("shot_plan", []),
+            }
+        else:
+            summary.setdefault("ready_for_generation", False)
+            sp["creative_intelligence"] = summary
+
+        # Persist stage result artifact (survives restarts; inspectable by founder/dashboard)
+        try:
+            ep_dir = self.settings.storage_dir / "multi_channel" / ch.slug / f"ep_{ep.episode_number:02d}"
+            out_dir = ep_dir / "pipeline_output"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            self._atomic_write_json(out_dir / "creative_preflight.json", sp.get("creative_intelligence", summary))
+        except Exception:
+            pass
+        return summary
+
     def _generate_episode_plan_for_channel(
         self,
         ch: ChannelProfile,
@@ -1258,32 +1442,65 @@ class MultiChannelProductionScheduler:
                 "shot_plan": [],
             }
 
-        # Convert to dict
+        # Convert to dict (lossless enough for pre-generation gates: keep channel fields)
+        _beats = getattr(plan, "emotional_beats", None) or getattr(plan, "educational_objectives", None) or []
+        if not _beats:
+            _seen: List[str] = []
+            for _s in plan.shots:
+                for _v in (getattr(_s, "emotional_expressions", {}) or {}).values():
+                    if _v and _v not in _seen:
+                        _seen.append(str(_v))
+            _beats = _seen
+        _characters = {
+            cid: {
+                "name": c.name,
+                "appearance": c.appearance,
+                "personality": c.personality,
+                "voice_id": c.voice_id,
+                "arc_stage": getattr(c, "arc_stage", getattr(plan, "arc_stage", "")),
+                "distinguishing_marks": getattr(c, "distinguishing_marks", "") or getattr(c, "outfit", "") or str((getattr(c, "visual_consistency", {}) or {}).get("label", "")),
+            }
+            for cid, c in plan.characters.items()
+        }
         return {
             "concept": {
                 "logline": plan.logline,
                 "theme": plan.theme,
-                "emotional_beats": plan.emotional_beats,
+                "emotional_beats": _beats,
                 "target_duration": plan.total_duration,
                 "hook": plan.hook,
                 "cliffhanger": plan.cliffhanger,
+                # Channel-specific gate fields (read by realism_inspector pre-gates)
+                "character_arc": getattr(plan, "arc_stage", ""),
+                "learning_objectives": getattr(plan, "educational_objectives", []),
+                "key_takeaways": getattr(plan, "key_takeaways", None) or getattr(plan, "educational_takeaways", []),
+                "historical_period": getattr(plan, "historical_period", ""),
+                "key_question": getattr(plan, "key_question", ""),
+                "primary_sources": getattr(plan, "primary_sources", []),
+                "animal_protagonist": (
+                    "Tiki the cinnamon-red squirrel & Leo the golden lion cub"
+                    if ch.slug == "wildheart_stories"
+                    else ""
+                ),
+                "educational_moment": getattr(plan, "educational_moment", ""),
             },
             "hook": plan.hook,
             "screenplay": {
+                "cliffhanger": plan.cliffhanger,
                 "dialogue_lines": [
                     {
                         "scene_number": s.scene_number,
                         "shot_number": s.shot_number,
                         "speaker": s.dialogue_speaker,
-                        "text": "",  # Would be filled from dialogue engine
+                        "text": "",  # filled from real screenplay dialogue in preflight
                         "emotion": s.emotional_expressions.get(s.dialogue_speaker, "neutral") if s.dialogue_speaker else "neutral",
                         "voice_id": plan.characters.get(s.dialogue_speaker, {}).voice_id if s.dialogue_speaker else "narrator_warm",
                     }
                     for s in plan.shots if s.dialogue_speaker
                 ],
             },
-            "characters": {cid: {"name": c.name, "appearance": c.appearance, "personality": c.personality, "voice_id": c.voice_id, "arc_stage": c.arc_stage} for cid, c in plan.characters.items()},
-            "storyboard": [{"scene_number": s.scene_number, "shot_number": s.shot_number, "shot_type": s.shot_type, "camera_angle": s.camera_angle, "camera_movement": s.camera_movement} for s in plan.shots],
+            "characters": _characters,
+            "storyboard": [{"scene_number": s.scene_number, "shot_number": s.shot_number, "shot_type": s.shot_type, "camera_angle": s.camera_angle, "camera_movement": s.camera_movement, "character_actions": s.character_actions} for s in plan.shots],
             "shot_plan": [{"scene_number": s.scene_number, "shot_number": s.shot_number, "shot_type": s.shot_type, "camera_angle": s.camera_angle, "camera_movement": s.camera_movement, "character_positions": s.character_positions, "character_actions": s.character_actions, "environment": s.environment, "lighting": s.lighting, "visual_prompt": s.visual_prompt, "negative_prompt": s.negative_prompt, "duration_seconds": s.duration_seconds} for s in plan.shots],
         }
 

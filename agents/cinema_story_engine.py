@@ -30,6 +30,7 @@ class CinemaCharacter:
     current_goal: str = ""
     emotional_state: str = "neutral"
     outfit: str = "casual college wear"
+    distinguishing_marks: str = ""
 
 
 @dataclass
@@ -103,6 +104,7 @@ class CinemaStoryEngine:
             current_goal="navigate college life while understanding his feelings for Priya",
             emotional_state="hopeful",
             outfit="casual college wear - fitted tee, jeans, worn sneakers",
+            distinguishing_marks="messy dark hair across forehead, leather bracelet on left wrist, slight stubble",
         ),
         "priya": CinemaCharacter(
             id="priya",
@@ -124,6 +126,7 @@ class CinemaStoryEngine:
             current_goal="excel in studies while figuring out what she truly wants in love",
             emotional_state="contemplative",
             outfit="simple cotton kurta, leggings, canvas sneakers, canvas tote bag",
+            distinguishing_marks="low ponytail, silver stud earrings, gentle dimple smile, natural kohl",
         ),
         "rohit": CinemaCharacter(
             id="rohit",
@@ -142,6 +145,7 @@ class CinemaStoryEngine:
             current_goal="support Arjun while figuring out his own path",
             emotional_state="cheerful",
             outfit="graphic tee, bomber jacket, dark jeans, high-top sneakers",
+            distinguishing_marks="short styled hair, playful raised-eyebrow expression, bomber jacket silhouette",
         ),
         "kavya": CinemaCharacter(
             id="kavya",
@@ -161,6 +165,7 @@ class CinemaStoryEngine:
             current_goal="break her first big story while supporting Priya",
             emotional_state="energetic",
             outfit="oversized shirt, high-waisted jeans, colorful scarf, tote bag",
+            distinguishing_marks="curly hair in messy bun, colorful scarf, expressive hands",
         ),
     }
 
@@ -228,6 +233,7 @@ class CinemaStoryEngine:
                 current_goal=char.current_goal,
                 emotional_state=char.emotional_state,
                 outfit=char.outfit,
+                distinguishing_marks=char.distinguishing_marks,
             )
             # Update goals and emotional state based on arc stage
             char_copy.current_goal = self._get_character_goal(char_id, arc_stage)
@@ -388,7 +394,7 @@ class CinemaStoryEngine:
                 ),
                 CinemaShot(
                     scene_number=1, shot_number=2,
-                    shot_type="wide", camera_angle="eye_level", camera_movement="tracking_left",
+                    shot_type="full_body", camera_angle="eye_level", camera_movement="tracking_left",
                     character_positions={"arjun": "walking down corridor towards classroom",
                                         "priya": "standing near classroom door, checking schedule"},
                     character_actions={"arjun": "walking naturally, backpack on one shoulder, looking at paper"},
@@ -504,6 +510,140 @@ class CinemaStoryEngine:
                                   "establishing their bubble, cinematic 9:16"),
                     negative_prompt="dollhouse effect, toy-like, distorted perspective",
                     seed=1007,
+                ),
+                CinemaShot(
+                    scene_number=2, shot_number=1,
+                    shot_type="full_body", camera_angle="eye_level", camera_movement="tracking_right",
+                    character_positions={"arjun": "left foreground", "priya": "right foreground"},
+                    character_actions={"arjun": "walking beside Priya toward library door, holding her dropped notebook out to her",
+                                       "priya": "walking naturally, reaching to take the notebook, adjusting bag strap"},
+                    start_pose={"arjun": "mid-stride, notebook extended", "priya": "mid-stride left foot forward"},
+                    end_pose={"arjun": "stopping at library steps", "priya": "stopping, taking notebook with both hands"},
+                    environment="school corridor to library steps, morning bells in distance",
+                    lighting="natural_day",
+                    emotional_expressions={"arjun": "quiet_service", "priya": "surprised_gratitude"},
+                    dialogue_speaker="priya",
+                    listener_reactions={"arjun": "soft smile, eyes down"},
+                    duration_seconds=5.0,
+                    visual_prompt=("full body tracking shot, Arjun and Priya walking side by side down sunlit corridor, "
+                                   "natural independent gaits, Arjun holding out Priya's fallen notebook, "
+                                   "Priya reaching for it mid-stride, uniform fabric and bag strap movement realistic, "
+                                   "cinematic 9:16"),
+                    negative_prompt="synchronized robotic walk, sliding feet, distorted limbs, plastic skin",
+                    seed=1008,
+                ),
+                CinemaShot(
+                    scene_number=2, shot_number=2,
+                    shot_type="medium", camera_angle="eye_level", camera_movement="static",
+                    character_positions={"priya": "standing on library step", "arjun": "standing one step below facing her"},
+                    character_actions={"priya": "opening the notebook, finding a pressed flower bookmark Arjun placed, looking up stunned",
+                                       "arjun": "shrugging casually, trying to hide nervousness, weight shifting"},
+                    start_pose={"priya": "holding notebook closed", "arjun": "hands in pockets"},
+                    end_pose={"priya": "holding flower up, eyes bright", "arjun": "small embarrassed smile"},
+                    environment="library steps, stone railing, students passing blurred behind",
+                    lighting="natural_day",
+                    emotional_expressions={"priya": "delighted_touched", "arjun": "hopeful_vulnerability"},
+                    dialogue_speaker="priya",
+                    listener_reactions={"arjun": "relieved grin"},
+                    duration_seconds=5.0,
+                    visual_prompt=("medium two-shot on library steps, Priya discovering a pressed flower used as a bookmark "
+                                   "inside her notebook, genuine delight micro-expression, Arjun's shy shrug, "
+                                   "natural standing weight shifts, realistic hands on paper and flower, cinematic 9:16"),
+                    negative_prompt="stiff pose, frozen hands, mannequin expressions, plastic skin",
+                    seed=1009,
+                ),
+                CinemaShot(
+                    scene_number=2, shot_number=3,
+                    shot_type="two_shot", camera_angle="eye_level", camera_movement="static",
+                    character_positions={"arjun": "seated left on low courtyard wall", "priya": "seated right beside him"},
+                    character_actions={"arjun": "placing his steel tiffin between them and opening the lid",
+                                       "priya": "sitting down smoothly beside him, smoothing her salwar, watching the tiffin open"},
+                    start_pose={"arjun": "standing, tiffin in hand", "priya": "standing beside wall"},
+                    end_pose={"arjun": "seated, lid off, offering first bite", "priya": "seated, reaching hesitantly"},
+                    environment="school courtyard wall under neem tree shade, lunch bell just rung",
+                    lighting="dappled_forest",
+                    emotional_expressions={"arjun": "quiet_generosity", "priya": "overwhelmed_warmth"},
+                    dialogue_speaker="arjun",
+                    listener_reactions={"priya": "eyes shining, small nod"},
+                    duration_seconds=5.5,
+                    visual_prompt=("two-shot, Arjun sitting down opening a steel tiffin on a courtyard wall, Priya sitting "
+                                   "beside him naturally, dappled neem-tree shade moving across uniforms, realistic sit-down "
+                                   "motion and hand-object interaction with tiffin lid, cinematic 9:16"),
+                    negative_prompt="stiff sitting, floating, broken hands, cartoon, plastic",
+                    seed=1010,
+                ),
+                CinemaShot(
+                    scene_number=2, shot_number=4,
+                    shot_type="over_shoulder", camera_angle="eye_level", camera_movement="static",
+                    character_positions={"priya": "foreground profile eating", "arjun": "across from her in focus"},
+                    character_actions={"priya": "eating from the shared tiffin, pausing mid-bite to look at him",
+                                       "arjun": "watching her reaction, pretending he is not waiting for verdict, then smiling"},
+                    start_pose={"priya": "lifting food to mouth", "arjun": "leaning on wall, attentive"},
+                    end_pose={"priya": "smiling with mouth half full, nudging tiffin back to him", "arjun": "laughing quietly, shaking head"},
+                    environment="courtyard wall, blurred students behind",
+                    lighting="dappled_forest",
+                    emotional_expressions={"priya": "joyful_teasing", "arjun": "relieved_happy"},
+                    dialogue_speaker="priya",
+                    listener_reactions={"arjun": "laughter, reaches for tiffin too"},
+                    duration_seconds=4.5,
+                    visual_prompt=("over-shoulder shot, Priya in foreground profile eating shared lunch, Arjun in focus "
+                                   "across the tiffin watching her reaction, natural eating motion, genuine shared laughter, "
+                                   "realistic skin texture and hair movement, cinematic 9:16"),
+                    negative_prompt="stiff eating, frozen expression, plastic faces, cartoon",
+                    seed=1011,
+                ),
+                CinemaShot(
+                    scene_number=2, shot_number=5,
+                    shot_type="reaction", camera_angle="eye_level", camera_movement="static",
+                    character_positions={"rohit": "standing behind wall holding cricket bat"},
+                    character_actions={"rohit": "leaning on wall, raising eyebrows at the shared tiffin, grinning",
+                                       "arjun": "covering tiffin lid protectively, laughing off, glancing at Priya"},
+                    start_pose={"rohit": "grinning behind wall", "arjun": "hand on tiffin lid"},
+                    end_pose={"rohit": "winking, walking off with bat on shoulder", "arjun": "shaking head, smiling at Priya"},
+                    environment="courtyard, cricket ground visible behind",
+                    lighting="natural_day",
+                    emotional_expressions={"rohit": "playful_knowing", "arjun": "mock_protective_amusement"},
+                    dialogue_speaker="rohit",
+                    listener_reactions={"arjun": "embarrassed laugh", "priya": "amused hiding smile"},
+                    duration_seconds=4.0,
+                    visual_prompt=("reaction shot, Rohit leaning on courtyard wall with cricket bat grinning at the pair "
+                                   "sharing a tiffin, Arjun laughingly covering the tiffin, natural group chemistry, "
+                                   "cinematic 9:16"),
+                    negative_prompt="stiff group pose, forced grin, cartoon, plastic",
+                    seed=1012,
+                ),
+                CinemaShot(
+                    scene_number=2, shot_number=6,
+                    shot_type="close_up", camera_angle="eye_level", camera_movement="static",
+                    character_positions={"priya": "close, seated on courtyard wall"},
+                    character_actions={"priya": "holding the pressed-flower bookmark up to the light, smiling to herself, tucks it into her notebook"},
+                    start_pose={"priya": "looking at flower"}, end_pose={"priya": "tucking flower into notebook, soft smile"},
+                    environment="courtyard wall background blurred", lighting="golden_hour",
+                    emotional_expressions={"priya": "quiet_cherishing"},
+                    duration_seconds=3.5,
+                    visual_prompt=("close-up, Priya's face in warm afternoon light holding a pressed flower bookmark "
+                                   "up to the light, natural skin texture, genuine micro-expression of cherishing a small "
+                                   "kindness, tucking it safely into her notebook, cinematic shallow DOF, 9:16"),
+                    negative_prompt="plastic skin, frozen expression, dead eyes, morphing, cartoon",
+                    seed=1014,
+                ),
+                CinemaShot(
+                    scene_number=3, shot_number=1,
+                    shot_type="wide", camera_angle="eye_level", camera_movement="dolly_out",
+                    character_positions={"arjun": "left walking away toward gate", "priya": "right walking toward classroom block"},
+                    character_actions={"arjun": "walking away, glancing back once over shoulder",
+                                       "priya": "walking away, then stopping, turning back too, small wave"},
+                    start_pose={"arjun": "mid-stride leaving", "priya": "mid-stride leaving opposite"},
+                    end_pose={"arjun": "half-turned smiling, waving back", "priya": "waving, flower bookmark visible in hand"},
+                    environment="school courtyard wide, afternoon light, girls and boys streams parting",
+                    lighting="golden_hour",
+                    emotional_expressions={"arjun": "hopeful_resolute", "priya": "fond_determined"},
+                    duration_seconds=4.5,
+                    visual_prompt=("wide dolly-out closing shot, Arjun and Priya parting across the courtyard in opposite "
+                                   "directions, both stopping to look back and wave, Priya holding a pressed-flower bookmark, "
+                                   "golden afternoon light, first-day friendship established, cinematic 9:16"),
+                    negative_prompt="dollhouse effect, stiff walk, sliding feet, cartoon",
+                    seed=1013,
                 ),
             ]
         elif episode_number == 2:  # Shared Lunch
@@ -747,7 +887,11 @@ class CinemaShotValidator:
 
         # Check required shot types
         for shot_type, min_count in cls.REQUIRED_SHOT_TYPES_PER_EPISODE.items():
-            count = shot_types.count(shot_type)
+            if shot_type == "tracking_or_dolly":
+                count = sum(1 for s in shots if s.camera_movement in
+                            ("tracking_left", "tracking_right", "dolly_in", "dolly_out", "steadicam"))
+            else:
+                count = shot_types.count(shot_type)
             if count < min_count:
                 defects.append({
                     "type": "missing_shot_type",

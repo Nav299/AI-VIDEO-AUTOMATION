@@ -157,3 +157,33 @@
 ---
 
 *Creative Intelligence Upgrade completed: All 4 channels now have permanent, audience-ready story engines with cinematic quality gates. Ready for GPU validation and founder approval.*
+
+---
+
+## Creative Corrections v3 (founder directives, 2026-12-11)
+
+Prior pilot *plans* (27–37s) were rejected quality-wise and replaced. Superseding decisions:
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Durations: all Ep1 plans ≥45s, target 50–60s | ✅ COMPLETE | Cinema 59.0s/14 shots, WildHeart 52.0s/10, KnowledgeStream 50.5s/9, Origins 59.0s/10 — verified programmatically, all channel validators pass |
+| KnowledgeStream positioning (KnowledgeStream AI Private Limited; Codexa “Teach to Code. Not to Copy.”; Virtual Teacher; title “What Is KnowledgeStream AI?”) | ✅ COMPLETE | `agents/knowledge_stream_engine.py` rewritten: only synthetic AI presenter + product avatar (labelled, never employees), IMPLEMENTED/PLANNED claim labels, real `ui_captures/` UI. KS validator enforces no NEXUS branding |
+| WildHeart canon restored (Tiki = cinnamon-red squirrel, emerald neckerchief; Leo = golden lion cub) | ✅ COMPLETE | `agents/wildheart_story_engine.py` rewritten with new emotional story “The Lost Cub and the Squirrel Guide” |
+| Origins fact/hypothesis/reconstruction separation | ✅ COMPLETE | New Ep1 shots carry `[FACT]` / `[HYPOTHESIS]` / `[RECONSTRUCTION]` graphics overlays and accuracy notes |
+| Voice blends verified + samples generated | ✅ COMPLETE | All `KOKORO_CHARACTER_BLENDS` components ∈ Kokoro inventory (54 voices, 0 problems); 11 samples in `storage/upgrade_evidence/voice_samples_v3/` (9 `clear_human_grade`; narrator_timeless + dr_james_okafor flagged `needs_listening_review`, minor) |
+| Scheduler normal-path integration proof | ✅ COMPLETE | Stage 1c preflight in `_execute_cycle_locked` + Stage 3 prompt enrichment + Stage 5 blocking. Proof: `storage/upgrade_evidence/scheduler_preflight_proof.json` — all 4 channels `ready_for_generation=true`, zero blocking defects. Scheduler tests 4/4 pass with PILOT_READY preserved for passing Ep1 |
+| KS v3 pilot mastered locally (51.0s) | ✅ COMPLETE | `storage/multi_channel/knowledgestream_ai/ep_01/pilot_master_v3_1080x1920.mp4` — real UI captures + B-roll clips + labelled AI-presenter narration; DB pointer updated (previous master preserved), contact sheet + thumbnail + manifest in ep_01 |
+| Origins v3 pilot mastered locally (59.0s) | ✅ COMPLETE | `storage/multi_channel/origins_uncovered/ep_01/pilot_master_v3_1080x1920.mp4` — repaired clips re-edited with new narration + FACT/HYPOTHESIS/RECONSTRUCTION overlays; DB pointer updated (previous master preserved), contact sheet + thumbnail + manifest in ep_01 |
+| Cinema proof + Ep1 render (Kaggle) | ✅ COMPLETE | Kernels `naveen321nrom/nexus-cinema-ep01-v3` + `naveen321nrom/nexus-cinema-lipsync-v3` COMPLETE. 14 Wan2.2 clips (RealVisXL_V4.0 keyframes — FLUX.1-schnell is HF-gated and 401s in kernels), MuseTalk v1.5 SYNCED on scenes 3,4,6,9,10,12. Master `pilot_master_v3_1080x1920.mp4` = 59.0s, QA: no black frames, mean −18.9dB. Proof: A face=scene 4 close-up, B full-body walk=scenes 2/8, C sit/object=scene 10 (tiffin), D conversation=scenes 3/4/9/10/12 speaker-specific sync. DB pointer updated, previous master preserved |
+| WildHeart Ep1 render (Kaggle) | ✅ COMPLETE | Kernel `naveen321nrom/nexus-wildheart-ep01-v3` COMPLETE, 10/10 clips (81 frames each, strong motion). Master `pilot_master_v3_1080x1920.mp4` = 52.0s with Kokoro narration composed locally; QA: no black frames, mean −18.7dB. DB pointer updated, previous master preserved |
+| Cinema/WildHeart compose + frame inspection + DB/dashboard update | ✅ COMPLETE | Masters composed, contact sheets + thumbnails + `pilot_v3_manifest.json` per ep dir, DB Ep1 pointers updated for all 4 channels (backups in `storage/db/backups/`), review wall + video endpoints serve v3 (HTTP 200/206 verified live). **This session's model cannot view images** — visual QA was programmatic (motion/luma/blackdetect/loudness); final visual approval is founder's |
+| Frontend build | ✅ COMPLETE | Next.js production build passes; frontend served HTTP 200 |
+| Regression tests (final) | ✅ COMPLETE | 12 passed (cinematic pipeline, content brain, state machine/publishing, multi-channel scheduler incl. normal-path preflight) |
+| Live dashboard + OAuth check | ✅ COMPLETE (1 flag) | Backend + frontend live; 4 channel OAuth vaults configured/preserved, Beyond Reality still paused (`emergency_stopped`). Flag: KnowledgeStream token shows `reauth_required` (expiry 2026-12-10, pre-existing) — re-auth needed before any future publish; nothing published in this round |
+
+### Known defects / honesty notes (v3)
+- RealVisXL_V4.0 license: SDXL-based weights on HF; commercial content generation permitted under its license terms with attribution — **verify HF model card before monetisation** (legal-review item, recorded in kernel manifests).
+- Cinema shots 5 (OTS profile) and 8 (walking reach) and 11 (eating profile): speaker faces are profile/moving, so MuseTalk lipsync is applied only where faces are frontal (shots 3, 4, 6, 9, 10, 12); other dialogue lines are mixed over base clips. Recorded in compose manifest.
+- Story engines beyond Ep1 remain thinner (generic fallback shot builders for Ep2+ on WildHeart/KS; Cinema Ep2+ placeholders). Ep1 pilots are the deliverable of this correction round.
+- KS Codexa visuals use real studio UI captures + channel B-roll clips with narration explaining the hint ladder; no Codexa-specific screen capture existed in `ui_captures/` (only studio dashboards). Labelled IMPLEMENTED for the core tutoring loop demo, PLANNED for Virtual Teacher rollout.
+- View counts cannot be guaranteed; the work optimizes retention/quality signals honestly.

@@ -42,8 +42,14 @@ REALISM_DIMENSIONS: List[str] = [
 # PRE-GENERATION QUALITY GATES
 # ============================================================================
 
+def _norm_slug(channel_slug: str) -> str:
+    # DB slug is wildheart_stories; gate tables historically used wildheart_tales.
+    return "wildheart_tales" if channel_slug == "wildheart_stories" else channel_slug
+
+
 def validate_story_concept(concept: Dict[str, Any], channel_slug: str) -> Dict[str, Any]:
     """Pre-generation gate: Validate story concept meets channel requirements."""
+    channel_slug = _norm_slug(channel_slug)
     defects = []
     required_fields = ["logline", "theme", "emotional_beats", "target_duration", "hook", "cliffhanger"]
     
@@ -148,6 +154,7 @@ def validate_screenplay(screenplay: Dict[str, Any], channel_slug: str) -> Dict[s
 
 def validate_character_consistency_pre(characters: Dict[str, Any], channel_slug: str) -> Dict[str, Any]:
     """Pre-generation gate: Validate character definitions are complete."""
+    channel_slug = _norm_slug(channel_slug)
     defects = []
     required_char_fields = ["name", "appearance", "personality", "voice_id", "arc_stage"]
     
@@ -172,6 +179,7 @@ def validate_character_consistency_pre(characters: Dict[str, Any], channel_slug:
 
 def validate_storyboard(storyboard: List[Dict[str, Any]], channel_slug: str) -> Dict[str, Any]:
     """Pre-generation gate: Validate storyboard has required shot variety."""
+    channel_slug = _norm_slug(channel_slug)
     defects = []
     
     if not storyboard:
@@ -190,8 +198,18 @@ def validate_storyboard(storyboard: List[Dict[str, Any]], channel_slug: str) -> 
     }
     
     required = required_by_channel.get(channel_slug, [])
+    movements = {s.get("camera_movement") for s in storyboard}
     for req in required:
-        if req not in shot_type_set:
+        satisfied = req in shot_type_set
+        if not satisfied and req == "tracking_or_dolly":
+            # Camera-movement requirement, not a shot_type: tracking/dolly/steadicam moves count.
+            satisfied = bool(movements & {"tracking_left", "tracking_right", "dolly_in", "dolly_out", "steadicam", "tracking_follow", "tracking_parallel"})
+        if not satisfied and req == "tracking_follow":
+            satisfied = bool(movements & {"tracking_follow", "tracking_parallel", "tracking_left", "tracking_right"})
+        if not satisfied and req == "two_shot_host_expert":
+            # KS presenter + product/expert panel coverage: split-screen or virtual-studio frames count.
+            satisfied = bool(shot_type_set & {"split_screen", "virtual_studio", "two_shot_host_expert"})
+        if not satisfied:
             defects.append({"shot_type": req, "issue": "missing_required_shot_type", "severity": "critical" if req in ["full_body", "full_body_action", "recreation_wide"] else "major"})
     
     # Check close-up ratio

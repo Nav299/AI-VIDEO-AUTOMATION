@@ -69,11 +69,11 @@
     "5. Create thumbnail, copy deliverables to Desktop"
   ],
   "animal_pivot_prep": {
-    "date": "2026-12-20",
-    "status": "MONITORING_STOPPED - charrefs QUEUED & retained remotely (no GPU consumed); ep01-test-v1 DELETED; corrected chintu-anchored first-clip notebook PREPARED not pushed; zero-GPU prep complete; local monitoring & wakeups stopped",
-    "recovery_checkpoint": "2026-12-20T10:58 — local charrefs monitor stopped; charrefs-v1 retained QUEUED on Kaggle (kernelId 153535529); ep01-test-v1 deleted (kernelId 153536124); nexus-little-hero-ep01-chintu-v1 notebook built/syntax-checked NOT PUSHED",
-    "authorization": "fresh max 3.00 GPU hours incl setup/retries; Rs 0; no paid services/publishing/commits/duplicates",
-    "live_kaggle_quota": "19375.105s used / 21600s total (6h weekly); ~2225s (~37 min) remaining; refresh 2026-12-26. Kaggle account quota (6h) MORE restrictive than founder 3.00h internal authorization.",
+    "date": "2026-12-29",
+    "status": "CHARREFS_V3_DOWNLOADED_V4_QUEUED - charrefs v3 COMPLETE (24/24 images SHA-256 verified, ~745s GPU); visual consistency check flagged Amma sari color/blouse, Raja trousers, Sheru bipedal stance, and turnaround angle diversity -> charrefs v4 pushed & QUEUED; ep01-chintu-v1 UMT5 prompt_embeds bug fixed (NOT pushed until charrefs accepted); GitHub private repo pushed; 6 Kaggle backup datasets verified + 2 live restore tests passed; automation orchestrator & tests passing",
+    "recovery_checkpoint": "2026-12-29T13:00+05:30 — charrefs v3 COMPLETE & 24 files SHA-256 verified locally + Desktop NEXUS_LITTLE_HERO_CHARREFS/; charrefs v4 QUEUED (kernelId 153535529); ep01-chintu-v1 fixed (UMT5 embeddings) NOT pushed; private GitHub NaveenRoman/NEXUS-AI-STUDIO pushed; 6 private Kaggle backup datasets verified; 0 local files deleted (awaiting founder approval on EXACT_DELETION_LIST.md)",
+    "authorization": "max 3.00 GPU hours (10800s); ~745s (~0.21h) used on charrefs v3; ~2.79h remaining of founder cap; Rs 0; no paid services/public publishing/duplicates",
+    "live_kaggle_quota": "744.857s used / 21600s total (6.00h weekly); ~20855s (~5.79h) remaining; refresh 2027-01-02T00:00:00.000Z",
     "quota_discrepancy": "progress.json previously claimed 30.00h weekly (stale/wrong); live Kaggle quota_view() = 21,600s (6h). No separate accelerator-specific quota exposed (single GPU pool).",
     "local_disk_free_gb": 9.58,
     "existing_jobs": "all recent human kernels COMPLETE; charrefs-v1 QUEUED & retained remotely; ep01-test-v1 DELETED; no duplicates; local monitoring stopped",

@@ -23,6 +23,15 @@
     "facial": "character_packs/nexus_cinema/amma/facial.png"
   },
   "turnaround_sheet": "character_packs/nexus_cinema/amma/turnaround_4angle_sheet.png",
-  "pack_sha256": "pending_image_generation",
-  "status": "designed_pending_image_generation"
+  "pack_sha256": "ac2c2666c2a9c7d990a38d5020d00f9e29d50f5dad6ef5e4b0a7165f01f018d9",
+  "status": "generated_verified_pending_founder_visual_review",
+  "file_sha256": {
+    "front.png": "57cad65590aa89c1899b2fcda0bd766f55c3fe9ace18ea847bc41b1bcef99d33",
+    "three_quarter.png": "03346be44494f7b44e7232c600153b2c5cc130a3d9eda52cc47fe9d719ca34ea",
+    "side_profile.png": "d2315a1428f2c66f2e74122d73db574579a35727ef6fbb492e7917d4b7452ab1",
+    "full_body.png": "5c67a9de2fc5dbd92db11d0b8dd3f4a9b174142e5337ab4a2c2c4a0cf4d9d351",
+    "facial.png": "8ac04f9bdd992e8f9e59b63e214e983aafe20e6345c2fd34774ffbbff16a85a4",
+    "turnaround_4angle_sheet.png": "d4fc2bc116afa601187ae7dfe6c5caf44ef1853d8e6ff53fa6a121bc90a8e542"
+  },
+  "founder_approved": false
 }

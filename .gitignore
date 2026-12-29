@@ -58,6 +58,7 @@ models/weights/
 
 # Agent / IDE internal worktrees & local scratch
 .kilo/
+NEXUS_ANIMAL_CHANNEL/character_packs/nexus_cinema/_kaggle_raw/
 
 # Secrets & Credentials - NEVER COMMIT
 .env

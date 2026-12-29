@@ -23,6 +23,15 @@
     "facial": "character_packs/nexus_cinema/raja/facial.png"
   },
   "turnaround_sheet": "character_packs/nexus_cinema/raja/turnaround_4angle_sheet.png",
-  "pack_sha256": "pending_image_generation",
-  "status": "designed_pending_image_generation"
+  "pack_sha256": "b470216c93127397eab005807fb216d8f410be3bfc2e8c64b316c83ce39dfac1",
+  "status": "generated_verified_pending_founder_visual_review",
+  "file_sha256": {
+    "front.png": "66b644e510adf12096c1349a0b5379dffe4f1caedb66b67652cdc09ccc4f15d4",
+    "three_quarter.png": "40519bdd5986137afe36751c87074aa52b0d713bcae29acc0bd76ae8f07b8c21",
+    "side_profile.png": "4268149a4be5504b41add2e83fca2e9df41e50beb433392809e8aa2ccf9c81a7",
+    "full_body.png": "812bb8e6896ffd8fa0749047877fc40c8cd9528a4d0d414931f2b343f38d3527",
+    "facial.png": "bb0bd73439887f798a6383b52b253cf5b2366265eb5b0948fe529c9657857555",
+    "turnaround_4angle_sheet.png": "005294ffc4840ad609c5f489ab8fc40da632d4a53a21895fe1beed9fa0e76cc2"
+  },
+  "founder_approved": false
 }

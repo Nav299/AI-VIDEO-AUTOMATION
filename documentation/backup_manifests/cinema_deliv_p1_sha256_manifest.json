@@ -1,0 +1,1637 @@
+{
+  "bundle_name": "cinema_deliv_p1",
+  "created_at": "2026-12-29T12:36:43.455898+00:00",
+  "file_count": 271,
+  "total_source_bytes": 825145516,
+  "tar_file": "cinema_deliv_p1.tar",
+  "tar_bytes": 825630720,
+  "tar_sha256": "4e21403da1bc21dad4354dfe963cd61120e2bc48dc3ce05ade20e0e0a7a872e0",
+  "files": [
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/astra_contact_sheet_v1.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\astra_contact_sheet_v1.png",
+      "bytes": 2996467,
+      "sha256": "f8f0c153f5bffeb0d3a078ffb3b3f7050557172f92e06b87d44f5efc8a0815a0"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/astra_ep01_master_v1_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\astra_ep01_master_v1_1080x1920.mp4",
+      "bytes": 55124085,
+      "sha256": "86117e442ef5b7811e936f9f66387565e429375cec1abe06bae87f22214d1f1a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/astra_pilot_manifest.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\astra_pilot_manifest.json",
+      "bytes": 3825,
+      "sha256": "c16ec64abaf39acc9f487ebc173544c6e4aef70235d02834dd4ddd9898c987f3"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/audio/astra_score_v1.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\audio\\astra_score_v1.wav",
+      "bytes": 5088044,
+      "sha256": "8b83bc1d139a75959db4a9809315efa638ae5db1139ff7cfaf7fcdf554335d0b"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/audio/sfx_boom.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\audio\\sfx_boom.wav",
+      "bytes": 134444,
+      "sha256": "48da677f09d53e3b354b7d4a46a258fce7beba80f36df69f4cd2d4361fc77108"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/audio/sfx_shimmer.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\audio\\sfx_shimmer.wav",
+      "bytes": 105644,
+      "sha256": "0958d0a8453212c3699ea375cd52210ced1b7275d8f495900c802158c71999d7"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/audio/sfx_whoosh.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\audio\\sfx_whoosh.wav",
+      "bytes": 52844,
+      "sha256": "6b4d776e286fc708a65d3e8d14186e5c05bd1bfba0bbaa43c2729b0e51b4935c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/samples/sample_A_walk_run.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\samples\\sample_A_walk_run.mp4",
+      "bytes": 10507372,
+      "sha256": "dc930adef7acdde1033a0c2f00b61222cfb820b63f85a4728992d03d4c6197e6"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/samples/sample_B_face_acting.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\samples\\sample_B_face_acting.mp4",
+      "bytes": 6213094,
+      "sha256": "5dda1b119f4b777a1abaaf8268c9168975a322b1f5736560b9358c669bda8d33"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/samples/sample_C_hero_entrance.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\samples\\sample_C_hero_entrance.mp4",
+      "bytes": 3510589,
+      "sha256": "f3fcb4349d5c5970d4dbc68b29ea5915e64a8845517fcd9c54212b468f776946"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/samples/sample_D_power_activation.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\samples\\sample_D_power_activation.mp4",
+      "bytes": 9506497,
+      "sha256": "6b497ffd9ca3e7f2daa02e1924cb87f13861bd9294342fca4820342be5d5da5a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/samples/sample_E_action_editing.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\samples\\sample_E_action_editing.mp4",
+      "bytes": 13964689,
+      "sha256": "f1e2d6afc03de06010a6d0de1243b3ca1df864319237b704eb2c1e246362f08a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/astra_pilot/thumbnails/astra_thumbnail_v1.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\astra_pilot\\thumbnails\\astra_thumbnail_v1.png",
+      "bytes": 1966979,
+      "sha256": "7de5e0267cedd491c1d2fba594496daea266227d573d6496dcefb2e0e136c38e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_cut_twoshot_cafe.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_cut_twoshot_cafe.mp4",
+      "bytes": 331438,
+      "sha256": "d1cecab6064fff28d8dc76a30f91e441f7783e32fe087bf9736e65538798b14f"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_cut_twoshot_cafe_spaced.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_cut_twoshot_cafe_spaced.mp4",
+      "bytes": 305197,
+      "sha256": "47414115831b69b1a3cfd063c82c8b455df592708c21cd708732ea186f348eb6"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_01.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_01.png",
+      "bytes": 1625149,
+      "sha256": "329c4a70eedc3d51a193bdc3c960a84c05225de8df76f2a3bb1f846078c07c0a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_02.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_02.png",
+      "bytes": 1793158,
+      "sha256": "7eb5ddc8d7e6db595899f8956a19a4e7f57f24787b799de8f85a1d9be3889074"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_03.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_03.png",
+      "bytes": 1730714,
+      "sha256": "e342e1f5d68b031c203d1f30e225a91b8eee32eac873d175d99ba99f66763aea"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_04.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_04.png",
+      "bytes": 1702880,
+      "sha256": "a32dc1e277e304d0ed324ebae6ef970d3ccec61f9451f4c902ef04739d7f34a3"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_05.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_05.png",
+      "bytes": 1716438,
+      "sha256": "98044a28c97fdd6bcc1cf79ffd71cf414b40a967ea8d3b55727c7ff3c8e4865c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_06.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_06.png",
+      "bytes": 1794296,
+      "sha256": "bf8134d55c80fd030a3f5df5ec21871a210721f86540c5504b05cf67e5e0a135"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_07.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_07.png",
+      "bytes": 1790219,
+      "sha256": "3fa80540ccc436d2d0f6c2040ae90d582135f2f2be21ad5840d0ae7a62b9b054"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_08.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_08.png",
+      "bytes": 1734948,
+      "sha256": "2aeceb0b5ec18a1a118c3a3c796c5ff6f7f57b4398f41b8053242106d1cde4f7"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_09.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_09.png",
+      "bytes": 1699570,
+      "sha256": "b9afe17eea9ccf77ade490fd9646cd19d5ecc84e79387bdc5e1a582f7b088d16"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_10.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_10.png",
+      "bytes": 1839102,
+      "sha256": "8a00a229964a97f2d801831fc1e0ad1fcacdd0bbd2deb6c14b2596a39ae12451"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_11.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_11.png",
+      "bytes": 1730992,
+      "sha256": "de11c1b38f72a700f0c28a7728e3c484230b6d94fdfb9c941f6157974fa0d3e0"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/_inspect_frames/mid_scene_12.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\_inspect_frames\\mid_scene_12.png",
+      "bytes": 1697239,
+      "sha256": "c9529462d35f58bb1f761cc54005fb1c2ac38fd1d0205375f5212fb55633db95"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/a_concat.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\a_concat.txt",
+      "bytes": 889,
+      "sha256": "2e5ce0c884bf705ceca242af84f17f4de8cbd27cc40f59e3442a032e43417408"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/alt_frame.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\alt_frame.png",
+      "bytes": 1369537,
+      "sha256": "085dad7c752f36e5a2a2d30c8b9d0b941fdcc3d2aaa0b2df51eb9995f2597860"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/amb_01.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\amb_01.wav",
+      "bytes": 222396,
+      "sha256": "7a433548f8885baf885a20163ff3480896b95bc953144b5ca66e2a07500433cf"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/amb_02.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\amb_02.wav",
+      "bytes": 224204,
+      "sha256": "b83c6512446242297cb661ca3471829ccccc1dcca3953829a2a3d6cc385c1323"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/amb_03.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\amb_03.wav",
+      "bytes": 224204,
+      "sha256": "b83c6512446242297cb661ca3471829ccccc1dcca3953829a2a3d6cc385c1323"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/amb_04.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\amb_04.wav",
+      "bytes": 224204,
+      "sha256": "b83c6512446242297cb661ca3471829ccccc1dcca3953829a2a3d6cc385c1323"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/amb_05.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\amb_05.wav",
+      "bytes": 224204,
+      "sha256": "b83c6512446242297cb661ca3471829ccccc1dcca3953829a2a3d6cc385c1323"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/amb_06.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\amb_06.wav",
+      "bytes": 222396,
+      "sha256": "7a433548f8885baf885a20163ff3480896b95bc953144b5ca66e2a07500433cf"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/amb_07.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\amb_07.wav",
+      "bytes": 222396,
+      "sha256": "7a433548f8885baf885a20163ff3480896b95bc953144b5ca66e2a07500433cf"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/amb_08.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\amb_08.wav",
+      "bytes": 222396,
+      "sha256": "7a433548f8885baf885a20163ff3480896b95bc953144b5ca66e2a07500433cf"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/amb_09.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\amb_09.wav",
+      "bytes": 224204,
+      "sha256": "b83c6512446242297cb661ca3471829ccccc1dcca3953829a2a3d6cc385c1323"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/ambient_full.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\ambient_full.wav",
+      "bytes": 2010286,
+      "sha256": "84c827105fcd7f63ddb0a48f896cba004d5940b8a8b890ca31a9a94cc282cd7c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/baseline_dialogue_full.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\baseline_dialogue_full.wav",
+      "bytes": 2188062,
+      "sha256": "8a1452da81125f409f16d3fed094488ac862b5fbb7f71c7b124fb7a3eb4a3b09"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/baseline_mixed_master.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\baseline_mixed_master.wav",
+      "bytes": 4376046,
+      "sha256": "00b53a1d1fc7623464e3538956bcb2173fa76df77d44d082a12b372c1af5121b"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/baseline_original_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\baseline_original_1080x1920.mp4",
+      "bytes": 30944555,
+      "sha256": "47a23722288badbf1d4460b4291d46fe8e1705f4b9192cd859c05e10aa91803c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/captions_speaker.ass",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\captions_speaker.ass",
+      "bytes": 2713,
+      "sha256": "7873f4e8bd2ed579ff32a5ec0d24a2d561c4ff2200d876fe2784d58d055e0fee"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/captions_speaker.srt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\captions_speaker.srt",
+      "bytes": 1609,
+      "sha256": "32f8e560f9b63b97bcabe91e4797d180a807dc91a53cfe2461edacf47fbce248"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/clips/clip_scene_01.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\clips\\clip_scene_01.mp4",
+      "bytes": 2621210,
+      "sha256": "b4676263ab46c1130e0b75260f91e572ba71cdb15cbde0651284c9740ee94580"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/clips/clip_scene_02.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\clips\\clip_scene_02.mp4",
+      "bytes": 3262243,
+      "sha256": "b952eb3753cfc82d035ed56ab402c27b1988e3b8d7838dd9656d0ab64a6e5aac"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/clips/clip_scene_03.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\clips\\clip_scene_03.mp4",
+      "bytes": 1883946,
+      "sha256": "ed12237726a2da2f518503dd5717b12435e4d289b64374fd310c8b3af9a8a2a1"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/clips/clip_scene_04.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\clips\\clip_scene_04.mp4",
+      "bytes": 2106415,
+      "sha256": "b3ac575099f890ce5a8ce486cfaed5d87b775096243546895e1dd83fdd3531d6"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/clips/clip_scene_05.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\clips\\clip_scene_05.mp4",
+      "bytes": 2397228,
+      "sha256": "faa855c993f4126fea63858a493d88fc9b900b9acd7d08a6faca66e8863c7706"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/clips/clip_scene_06.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\clips\\clip_scene_06.mp4",
+      "bytes": 3295461,
+      "sha256": "f0dcfaffeb56054bb5a6cc094368288a5579d274dafeed32d2dae3f29a898625"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/clips/clip_scene_07.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\clips\\clip_scene_07.mp4",
+      "bytes": 2232295,
+      "sha256": "205e96ef83a5df9a21f20538f9e10d3028ff5ae79a26624bb03d3e7311b24df8"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/clips/clip_scene_08.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\clips\\clip_scene_08.mp4",
+      "bytes": 3204693,
+      "sha256": "4a208c37cce59686c627025af021ccaf2366eb1b5a60efc2d4f99d6b544eb90e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/clips/clip_scene_09.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\clips\\clip_scene_09.mp4",
+      "bytes": 2516313,
+      "sha256": "8ab0ed5a59ef255110a058bc183dda1726aeafe508f56379696f1cb91b8f374c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/commercial_rights_audit.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\commercial_rights_audit.json",
+      "bytes": 5474,
+      "sha256": "61370ea7f9c41078a4246ff0276684e45705ddee849be6d998c15b18afc007cc"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/d_concat.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\d_concat.txt",
+      "bytes": 898,
+      "sha256": "6dc9204b3ca1a33c59be87b8ef09da5a3922262b98ef94a75da2a5ac006427b0"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/d_concat_upgraded.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\d_concat_upgraded.txt",
+      "bytes": 1441,
+      "sha256": "5fe4907744e649274bba47a7dc43e7b2b1d05a623bb3f245fc985a1f231a5da8"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/dialogue_full.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\dialogue_full.wav",
+      "bytes": 2441358,
+      "sha256": "fd3a632f0873a09dbdb2bd2becdf979c3bfa237c9cd86e9c72cc2da517c7404e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/hero_frame.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\hero_frame.png",
+      "bytes": 1465253,
+      "sha256": "be895e1159668457200ffcc7c848f28f38700bef8540c0c7304ef7ce32e361cd"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/joined_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\joined_1080x1920.mp4",
+      "bytes": 39930090,
+      "sha256": "8694384a469de0a04bc8672a579760db1aab7b6cbfab3e9bf48532574bb87656"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/line_01.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\line_01.wav",
+      "bytes": 242060,
+      "sha256": "ab9b3eca9c0dc41e6447c7556a2fd298e21bb8eec64aa16dd14aa16a6fa9fd3f"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/line_02.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\line_02.wav",
+      "bytes": 244028,
+      "sha256": "6bab2f76bf6e9193071707ceb986bb15b30422d896ecdf12b413dcade6276919"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/line_03.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\line_03.wav",
+      "bytes": 244028,
+      "sha256": "12ac422d35d95595963b9685ec78f08d827adf4156c112799e0b9c6ef3ca675d"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/line_04.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\line_04.wav",
+      "bytes": 244028,
+      "sha256": "2ac75949c28004f152aa3a3df6e8c37c6b86be5538cc98bc15d11be34ae5cfce"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/line_05.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\line_05.wav",
+      "bytes": 244028,
+      "sha256": "a5028e3f0263bbbd8cf09f231af12ec7f505599d65f8d0c5dd085421c3d48a67"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/line_06.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\line_06.wav",
+      "bytes": 242060,
+      "sha256": "c91aad45572a19cf3e2629b0613466ff6ab3f5c493f8cd5e3f913fe86269d3ac"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/line_07.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\line_07.wav",
+      "bytes": 242060,
+      "sha256": "d416d2b916b6e629d430638a8c63cbc14447d0f1c31be43c4cf1793211f7dc73"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/line_08.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\line_08.wav",
+      "bytes": 242060,
+      "sha256": "c3668c8f1fa08055ce3b78f31fea01ce46e2fbc3d434cb772a31a40b481f7efb"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/line_09.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\line_09.wav",
+      "bytes": 244028,
+      "sha256": "0f31393ea1e116bc7cb40d73baab022ec67f99dc7d12c52b672208b0932e5baa"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_01_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_01_en.wav",
+      "bytes": 223400,
+      "sha256": "04880d9faf8f84f3444f1919c9b8b743ff691aa8e93715d9476563b23902ba65"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_02_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_02_en.wav",
+      "bytes": 223400,
+      "sha256": "04880d9faf8f84f3444f1919c9b8b743ff691aa8e93715d9476563b23902ba65"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_03_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_03_en.wav",
+      "bytes": 223400,
+      "sha256": "04880d9faf8f84f3444f1919c9b8b743ff691aa8e93715d9476563b23902ba65"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_04_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_04_en.wav",
+      "bytes": 223400,
+      "sha256": "04880d9faf8f84f3444f1919c9b8b743ff691aa8e93715d9476563b23902ba65"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_05_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_05_en.wav",
+      "bytes": 223400,
+      "sha256": "04880d9faf8f84f3444f1919c9b8b743ff691aa8e93715d9476563b23902ba65"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_06_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_06_en.wav",
+      "bytes": 223400,
+      "sha256": "04880d9faf8f84f3444f1919c9b8b743ff691aa8e93715d9476563b23902ba65"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_07_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_07_en.wav",
+      "bytes": 223400,
+      "sha256": "04880d9faf8f84f3444f1919c9b8b743ff691aa8e93715d9476563b23902ba65"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_08_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_08_en.wav",
+      "bytes": 223400,
+      "sha256": "04880d9faf8f84f3444f1919c9b8b743ff691aa8e93715d9476563b23902ba65"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_09_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_09_en.wav",
+      "bytes": 223410,
+      "sha256": "81317e04a37f3cf2a945e3af02a50b9c23bbece567ef884a40936a1f811b45af"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/amb_concat_en.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\amb_concat_en.txt",
+      "bytes": 1060,
+      "sha256": "52cb3334d5a7d799d40a020477617ee7e2194d5edc40bfe676a4c06c56b778cd"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/ambient_full_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\ambient_full_en.wav",
+      "bytes": 2010292,
+      "sha256": "caf735fc7e2715247ad9682df6e295d038856ee068a647773739a4fad5b96132"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/audio_track_en_48k.m4a",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\audio_track_en_48k.m4a",
+      "bytes": 1105296,
+      "sha256": "36d4e9979ce78487534842a35725004886dec9ac55b656cf8263044078dd5578"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/audio_track_en_48k.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\audio_track_en_48k.wav",
+      "bytes": 8752014,
+      "sha256": "a4fc34c4d301791cd6dfb89f26f4b15b657262134498975aa4846cb52a287d76"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/captions_speaker.ass",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\captions_speaker.ass",
+      "bytes": 2273,
+      "sha256": "ff2604a78b85fe295d30bb26bf249d3feaedec1f195a2630895362ae65eaab0e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/captions_speaker.srt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\captions_speaker.srt",
+      "bytes": 1229,
+      "sha256": "ed28cc07ecbad4e9dce8206e72aa94d0a5d889c27bcf6ca85ba805448b264011"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/concat_en.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\concat_en.txt",
+      "bytes": 1069,
+      "sha256": "6b9f89345ffb28a7fa3cdb38a69434db0bddbf43c1372c3ce51506361b5393e2"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/dialogue_full_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\dialogue_full_en.wav",
+      "bytes": 2188078,
+      "sha256": "1c6e87bd4bf43c213b54051b666ea52da4d938c2044ee517fbaa94065b6f24a5"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/line_01_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\line_01_en.wav",
+      "bytes": 243154,
+      "sha256": "30e48e501ba06f93369fff3c1a8e2b3404fb0afa97326e4c3c596e780828888a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/line_02_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\line_02_en.wav",
+      "bytes": 243154,
+      "sha256": "c42fb6e2f24c95d0892984f25d4896da43562003d5445107b6f66da8d1d89c4b"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/line_03_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\line_03_en.wav",
+      "bytes": 243154,
+      "sha256": "df888fa3089f41be2164a3bbb3627b8e7beaebeeed5b0aaba92f5d24312d8d02"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/line_04_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\line_04_en.wav",
+      "bytes": 243154,
+      "sha256": "3913c45184d109937b5e0b603371967bb5691cd70557284013d1e501f9bc4307"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/line_05_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\line_05_en.wav",
+      "bytes": 243154,
+      "sha256": "518636621d031627041ec1026d540a1db286ed19ad15bc246bc9c229adfd7dfe"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/line_06_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\line_06_en.wav",
+      "bytes": 243154,
+      "sha256": "e01af79d240b3596ec593f87b0e51932fd05581feab2ea8cecf93f8114c306a5"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/line_07_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\line_07_en.wav",
+      "bytes": 243154,
+      "sha256": "06c45efd47b632e7bc728889cd9d48728bae25a41abb5f2eee714259abf49d30"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/line_08_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\line_08_en.wav",
+      "bytes": 243154,
+      "sha256": "11c81d164afdb3e3913331fa40feea5e294b6402dff1b01a368366a5dde0b75e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/line_09_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\line_09_en.wav",
+      "bytes": 243164,
+      "sha256": "e3379093d7f52f7b2dc9b97c72c3cb33ffd7986662df81faddb207b5ad6d9d10"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/metadata_en.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\metadata_en.json",
+      "bytes": 3086,
+      "sha256": "200ec6f479921ca102cdae3bce1d0e62732c04877badce85adba97fefcb53845"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/music_bed_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\music_bed_en.wav",
+      "bytes": 2032304,
+      "sha256": "42f6f789f9e5cb1fde408af0f861dab2fac4be301e6c258c32d63a9b10318d06"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/sfx_01_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\sfx_01_en.wav",
+      "bytes": 24298,
+      "sha256": "742c5b7598c07fe05477022ffced6363140b6784dc2944caf89e09f6497a14b8"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/sfx_04_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\sfx_04_en.wav",
+      "bytes": 24298,
+      "sha256": "fda0bb5d7c377060bb96de19f5f700f224abf76c222bede8da7ba9c0866076c6"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/en/sfx_07_en.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\en\\sfx_07_en.wav",
+      "bytes": 24298,
+      "sha256": "fda0bb5d7c377060bb96de19f5f700f224abf76c222bede8da7ba9c0866076c6"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_01_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_01_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_02_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_02_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_03_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_03_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_04_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_04_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_05_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_05_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_06_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_06_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_07_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_07_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_08_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_08_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_09_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_09_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_10_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_10_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_11_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_11_te.wav",
+      "bytes": 167560,
+      "sha256": "e57343ed61e107924c4ab066bb49e49dd7e3dd8faf18e7a15f7b145278f7499e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_12_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_12_te.wav",
+      "bytes": 167578,
+      "sha256": "50b437781ca8b9011dff9a163c265bd296963722e721385a325f1bf389db50eb"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/amb_concat_te.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\amb_concat_te.txt",
+      "bytes": 1414,
+      "sha256": "bf6a69b82c54facc0eea66fa71427a2a9dd9913fd2f10c389f9a9bc438065a53"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/ambient_full_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\ambient_full_te.wav",
+      "bytes": 2010288,
+      "sha256": "f08cfe18f54d97e2ed85c36e8d11649faad9130e2eadf06f728791a2d6a15478"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/audio_track_te_48k.m4a",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\audio_track_te_48k.m4a",
+      "bytes": 1102924,
+      "sha256": "8a1ce331ef5a1b4ef0e5e5d3532dae36e293d406a0d445ae6abfb5ed5c5c6b14"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/audio_track_te_48k.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\audio_track_te_48k.wav",
+      "bytes": 8752014,
+      "sha256": "00dd3d1bfcde96c39728bafb73215a6d430a6d65ecc8455c3ff4bcc4ed19baaa"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/captions_speaker.ass",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\captions_speaker.ass",
+      "bytes": 4987,
+      "sha256": "421111bb3cf6a8ca397b37d522e9c8729624f86b2fad9ddbaea5a704190b2d7b"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/captions_speaker.srt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\captions_speaker.srt",
+      "bytes": 3783,
+      "sha256": "bc3acf3eda011b790cb82232ae138fb23e426e626836c6fa3c3c8a8961f50c08"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/concat_te.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\concat_te.txt",
+      "bytes": 1426,
+      "sha256": "7c48e2e4de16153a5d1c453ac6d6d5462c7cb707e0aa324b09be4d4a54668370"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/dialogue_full_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\dialogue_full_te.wav",
+      "bytes": 2010312,
+      "sha256": "36010a1dfcd3e0c02432eb1f488ad0601c2f5ba7c37c095cdd77fc0df0999769"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_01_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_01_te.wav",
+      "bytes": 167562,
+      "sha256": "659892a2cfc76da6fb7f02f35890b01bfddbdf8792a647117bc81f84546811e7"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_02_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_02_te.wav",
+      "bytes": 167562,
+      "sha256": "54e29e81beb4764659d3b94b9f685a443db8073ba600e7c526257a4b8bd2ed58"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_03_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_03_te.wav",
+      "bytes": 167562,
+      "sha256": "3b9dad89fc494bec007c6ec081f5884044cc759f7074d60451ca1a7580251096"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_04_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_04_te.wav",
+      "bytes": 167562,
+      "sha256": "6a91914dd17f76dfecedfb39a4a7a26f5c21becff2731d4fb19bab3581e2c996"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_05_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_05_te.wav",
+      "bytes": 167562,
+      "sha256": "0fa141746cd970037a1e54fc530b026931c136ee1f164cb1d0d097e31da0db8a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_06_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_06_te.wav",
+      "bytes": 167562,
+      "sha256": "8c961e4745b3562e869cb268985806fd54a83735d0bd05c77e4ada86906682b2"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_07_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_07_te.wav",
+      "bytes": 167562,
+      "sha256": "79071dba259e46c0a00f771d7528276d2c5edb0a6b9743d16b5dd1b376b1ec5a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_08_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_08_te.wav",
+      "bytes": 167562,
+      "sha256": "978c24788962593504fc0dbc39c6d1b44f856f8d2583d185ff00bb89ded6ef33"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_09_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_09_te.wav",
+      "bytes": 167562,
+      "sha256": "49813632c91b1ba94411fbc49aed974c08d45b6cc4c13b25e2acb9f2dc58f975"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_10_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_10_te.wav",
+      "bytes": 167562,
+      "sha256": "0aaac0b779d4f4d759d52d1d45b6ca18a476619b7cd56aaf3cfbda60bee07126"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_11_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_11_te.wav",
+      "bytes": 167562,
+      "sha256": "4011b070435f0bf88e6ba4d74563cc85b69083f4e85702f4a25c8dbee427bc98"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/line_12_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\line_12_te.wav",
+      "bytes": 167580,
+      "sha256": "7a223ce963a4b6ac5a2ee0cfcc4981a499e706d2f43d5f5a8f8fd24e5484bbe8"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/metadata_te.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\metadata_te.json",
+      "bytes": 3885,
+      "sha256": "f5537f90282fa8dd7b9f2ccc9d3d112af92a12452ae4d4ec74a5cbd7db98b900"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/music_bed_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\music_bed_te.wav",
+      "bytes": 2032304,
+      "sha256": "42f6f789f9e5cb1fde408af0f861dab2fac4be301e6c258c32d63a9b10318d06"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/sfx_01_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\sfx_01_te.wav",
+      "bytes": 24298,
+      "sha256": "742c5b7598c07fe05477022ffced6363140b6784dc2944caf89e09f6497a14b8"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/sfx_04_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\sfx_04_te.wav",
+      "bytes": 24298,
+      "sha256": "fda0bb5d7c377060bb96de19f5f700f224abf76c222bede8da7ba9c0866076c6"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/sfx_07_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\sfx_07_te.wav",
+      "bytes": 24298,
+      "sha256": "fda0bb5d7c377060bb96de19f5f700f224abf76c222bede8da7ba9c0866076c6"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/localization/te/sfx_10_te.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\localization\\te\\sfx_10_te.wav",
+      "bytes": 24298,
+      "sha256": "fda0bb5d7c377060bb96de19f5f700f224abf76c222bede8da7ba9c0866076c6"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/mixed_master.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\mixed_master.wav",
+      "bytes": 9765198,
+      "sha256": "3cf0d45f95b9bf9894c2cec53691c77e85fa6b42f9a9f3371845c88bcc7859cf"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/music_bed.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\music_bed.wav",
+      "bytes": 2032304,
+      "sha256": "42f6f789f9e5cb1fde408af0f861dab2fac4be301e6c258c32d63a9b10318d06"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/music_bed_upgraded.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\music_bed_upgraded.wav",
+      "bytes": 2441324,
+      "sha256": "d3440d38584568a6f548bc4c4f358dfa373f15b8e115c923987bd258c6c151b5"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_01_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_01_1080x1920.mp4",
+      "bytes": 1749990,
+      "sha256": "83aeaf1e1b3be624f92f9f05a305eea34939cec8dc0cce839a51ae334601c71d"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_02_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_02_1080x1920.mp4",
+      "bytes": 2684777,
+      "sha256": "5cf592bcf184cfe7d88ea090251432e211c2b379b69dc22974d5044b9994474f"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_03_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_03_1080x1920.mp4",
+      "bytes": 2743531,
+      "sha256": "a7fd04240e8fc5dc885c2482f7383f1d9a84799b5df03ee3a82f45e121778511"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_04_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_04_1080x1920.mp4",
+      "bytes": 2536055,
+      "sha256": "4580a7ecef476905cdcedaa0c419ac417ed4016042b2a949d08d53da7037dd76"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_05_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_05_1080x1920.mp4",
+      "bytes": 2726262,
+      "sha256": "93d4242ade9231283c7555b1e43b9d7e76cd8b554fa40059bcf193f6373b22c8"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_06_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_06_1080x1920.mp4",
+      "bytes": 1832394,
+      "sha256": "60bfb7a43ac6f9f690b38b9a400aafc30f3e89c90f49134a6583071dd4b08087"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_07_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_07_1080x1920.mp4",
+      "bytes": 3080185,
+      "sha256": "b7936a35ba39d6a26cc385235fc09506ce20afa31abfb31e9247864b2a04184b"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_08_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_08_1080x1920.mp4",
+      "bytes": 4045585,
+      "sha256": "3b74076aff4d125feee29f1821bb53f3ba10b93d312c5e73bf5ccce9ec5be0a3"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_09_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_09_1080x1920.mp4",
+      "bytes": 3235158,
+      "sha256": "e7bb3a6c8b2bb3387e87a0d0af75cd3c40961ec2bba0e10fecee49878f181934"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_10_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_10_1080x1920.mp4",
+      "bytes": 1824401,
+      "sha256": "5d210dafc749a8f634b6353c96e462aa473a6b25557ebcb4a57deb1a2e43bb74"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_11_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_11_1080x1920.mp4",
+      "bytes": 3293123,
+      "sha256": "82c26c0faa0b3ce83a89ceeeeb748342bed9febefe1698161e062df0af6aac9c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_12_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_12_1080x1920.mp4",
+      "bytes": 2988862,
+      "sha256": "95029b103b457ea0d9e596254551feb6ebb618b946f5cdd1af023feb206df9b3"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/norm_13_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\norm_13_1080x1920.mp4",
+      "bytes": 1638816,
+      "sha256": "31ed6d96e6a4b1b847e9f457c4a4c70f9d71c122d2c4f1ba288f0faae057e10c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/pilot_companion_1920x1080.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\pilot_companion_1920x1080.mp4",
+      "bytes": 20223362,
+      "sha256": "50a14c5ca6718fd76305bf42dcf8a53daa3213e0b9e9c9984d2a0c00c8833556"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/pilot_contact_sheet.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\pilot_contact_sheet.png",
+      "bytes": 5577986,
+      "sha256": "9668fca26d887a08f5325ccb12218e445603da305824d8b320c55bc9caf0bd14"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/pilot_contact_sheet_v3.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\pilot_contact_sheet_v3.png",
+      "bytes": 3933533,
+      "sha256": "c75c47ec5f86df30da7287ea08ab283c68a928e235f08825da3af012255f3b39"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/pilot_master_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\pilot_master_1080x1920.mp4",
+      "bytes": 37863161,
+      "sha256": "c96ca0645d13511acfc886122fee96137ea42dcd8920cd9cb4f761caeca6e6b7"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/pilot_master_original_rollback_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\pilot_master_original_rollback_1080x1920.mp4",
+      "bytes": 30944555,
+      "sha256": "47a23722288badbf1d4460b4291d46fe8e1705f4b9192cd859c05e10aa91803c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/pilot_master_v3_1080x1920.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\pilot_master_v3_1080x1920.mp4",
+      "bytes": 44936719,
+      "sha256": "88ce3b7531c848893ab127ad0e0dae5e5fd9cc9d24350e5cd9e369eb848a631c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/pilot_v3_manifest.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\pilot_v3_manifest.json",
+      "bytes": 5341,
+      "sha256": "21cfe005cbcbf6f90955a70c0d7cc483f9bf1917662babd39c333d65fd448aa3"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/pipeline_output/creative_preflight.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\pipeline_output\\creative_preflight.json",
+      "bytes": 17310,
+      "sha256": "2bc072f5506640401c194b2853ab84b4e7cf5ffe61f4a19d41ef2ad1d6876aca"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/provenance_and_benchmarks.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\provenance_and_benchmarks.json",
+      "bytes": 2453,
+      "sha256": "de45d1fe14f4a0cbd14b3535e504ffb9b0f647fa56b8dad45bf860e45c6100e8"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/publish_preparation.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\publish_preparation.json",
+      "bytes": 1977,
+      "sha256": "c1bae4b2a6b3ac085cb4b339eab4fee5e8d1ebdcc6a7575822b90cdbfc84721a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/realism_report.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\realism_report.json",
+      "bytes": 12908,
+      "sha256": "35c3f422f708508472bf611f17543fb1a7d5e7a0357f9fa9c4fb519044a926a1"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/s_concat_upgraded.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\s_concat_upgraded.txt",
+      "bytes": 1337,
+      "sha256": "f76fc62da664c94d3778fe21dc92ff593b7bffc98156d9e9eefaf2e25650f3c4"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_full.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_full.wav",
+      "bytes": 2441358,
+      "sha256": "be2916178e803b67cbe99fb6a9801659c8712fadf058ae256a1eee8cb9033ad6"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_01.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_01.wav",
+      "bytes": 124878,
+      "sha256": "0cfd4bdcdda528b5571a2d999a68f4ac98de496dd5791a81b24cc89c48ca403c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_02.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_02.wav",
+      "bytes": 181518,
+      "sha256": "da63ce4079db2159af40ce8d35186cbcb6907fcd9c315630d42086ac074adf6e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_03.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_03.wav",
+      "bytes": 193038,
+      "sha256": "30f293405262af003c4ef3d3f8394683c927935ccdda17aa1c8795d009b3a8f8"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_04.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_04.wav",
+      "bytes": 189198,
+      "sha256": "a9a31362d70f15204ce14b8daa59b3fcde502fd8119c206d45444e4e7b7966ac"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_05.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_05.wav",
+      "bytes": 208398,
+      "sha256": "e0a86e9725b1ec330c483e4296247860df2af7990689af8fcb398e5b9e59cc21"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_06.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_06.wav",
+      "bytes": 120078,
+      "sha256": "3abfe85daf1c996b57aef390586e0b174a6f0412d41cc962c420c3069323a19c"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_07.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_07.wav",
+      "bytes": 208398,
+      "sha256": "0449dafeb6454f39cb35a21d9cdad8417dcf14f82da2b8efb2ef5ef7dfc13103"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_08.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_08.wav",
+      "bytes": 279438,
+      "sha256": "d744a6593eaa68998f65fb347e0554f661d44068db21db2aa4fd9856e8cbce3f"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_09.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_09.wav",
+      "bytes": 241038,
+      "sha256": "79a9fa5c09d9109666f8e3b3c2e6950db8bf4469abf4ff72c2b978aa7829be3a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_10.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_10.wav",
+      "bytes": 120078,
+      "sha256": "374b38f90219eec15aacadcbf6db870fc446e1e5b715d86f08e601b4237fafe7"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_11.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_11.wav",
+      "bytes": 229518,
+      "sha256": "bd71d39c40d0ec0bf4cca22d13c918635223f471b36414aff9204b07dd866131"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_12.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_12.wav",
+      "bytes": 221838,
+      "sha256": "57de1e57cbb2f9bf79b9b961045f166adcae2b01381eedc8200e626cc6397580"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_pad_13.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_pad_13.wav",
+      "bytes": 124878,
+      "sha256": "575109141ee8178466a6361bdd571bf812d5ebde1750e56b6a59731a45f6f18a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_01.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_01.wav",
+      "bytes": 86444,
+      "sha256": "aac9db87a119887514247ae7edf3ef05e3d028b78a34685a8c53f80389bbb74f"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_02.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_02.wav",
+      "bytes": 86444,
+      "sha256": "ec2791cb5798968c450ff18658e06d0e7344141e3f8661ccfa7cba20c883e3b4"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_03.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_03.wav",
+      "bytes": 86444,
+      "sha256": "a82ee8ba471ddb66e2c9379a3e1d19c197389281d5c358be5e419e0bd54c606d"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_04.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_04.wav",
+      "bytes": 86444,
+      "sha256": "aac9db87a119887514247ae7edf3ef05e3d028b78a34685a8c53f80389bbb74f"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_05.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_05.wav",
+      "bytes": 86444,
+      "sha256": "a82ee8ba471ddb66e2c9379a3e1d19c197389281d5c358be5e419e0bd54c606d"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_06.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_06.wav",
+      "bytes": 86444,
+      "sha256": "aac9db87a119887514247ae7edf3ef05e3d028b78a34685a8c53f80389bbb74f"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_07.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_07.wav",
+      "bytes": 86444,
+      "sha256": "a1350f8f40769d9024840fcc3e206966462b20a0f55b0c4397bdd026eeca2ead"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_08.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_08.wav",
+      "bytes": 86444,
+      "sha256": "aac9db87a119887514247ae7edf3ef05e3d028b78a34685a8c53f80389bbb74f"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_09.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_09.wav",
+      "bytes": 86444,
+      "sha256": "a82ee8ba471ddb66e2c9379a3e1d19c197389281d5c358be5e419e0bd54c606d"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_10.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_10.wav",
+      "bytes": 86444,
+      "sha256": "ec2791cb5798968c450ff18658e06d0e7344141e3f8661ccfa7cba20c883e3b4"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_11.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_11.wav",
+      "bytes": 86444,
+      "sha256": "aac9db87a119887514247ae7edf3ef05e3d028b78a34685a8c53f80389bbb74f"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_12.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_12.wav",
+      "bytes": 86444,
+      "sha256": "ec2791cb5798968c450ff18658e06d0e7344141e3f8661ccfa7cba20c883e3b4"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/sfx_raw_13.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\sfx_raw_13.wav",
+      "bytes": 86444,
+      "sha256": "a1350f8f40769d9024840fcc3e206966462b20a0f55b0c4397bdd026eeca2ead"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/thumbnails/thumb_A_cinematic_clean.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\thumbnails\\thumb_A_cinematic_clean.png",
+      "bytes": 1409805,
+      "sha256": "b2c7347fd8ee3c281b0cf5bcf51e36c849362d0daf29d4493a1e601c4b2f9553"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/thumbnails/thumb_B_high_contrast_hook.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\thumbnails\\thumb_B_high_contrast_hook.png",
+      "bytes": 1275546,
+      "sha256": "873d134b0021dc5df5c30c48d0e38452b93c1c71917478a87b53b3ccb8854cee"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/thumbnails/thumb_C_warm_golden_badge.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\thumbnails\\thumb_C_warm_golden_badge.png",
+      "bytes": 1391322,
+      "sha256": "f342a9db9ccdba03063af7b9ed3defd30a9754273f13b924a159a220bda7de94"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/thumbnails/thumbnail_comparison.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\thumbnails\\thumbnail_comparison.png",
+      "bytes": 769340,
+      "sha256": "c4ce24bc803d6284aede4e8e59c83718570329893938be39678a0f147b80ab55"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/thumbnails/v3_thumbnail.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\thumbnails\\v3_thumbnail.png",
+      "bytes": 1222763,
+      "sha256": "c097577ae1fcf930916327a676ce02920e9f2d074073facac93c0a9dc51c9f3b"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_01.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_01.wav",
+      "bytes": 124878,
+      "sha256": "0817f39a5324b2089540997e37a9c366096b1f2a9b90131677928ec4f7507c48"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_02.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_02.wav",
+      "bytes": 151758,
+      "sha256": "a4fad26b94582e2fcc9c1041d9f8f5a3e879eb974db27573e8c588f19ce6dd16"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_03.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_03.wav",
+      "bytes": 163278,
+      "sha256": "46ca0cfefe6432699d9e9a37558f80bc2267f25fe26275ad67505f366a2c56f2"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_04.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_04.wav",
+      "bytes": 159438,
+      "sha256": "99a43bfcf026d8145345664e8c6a3dc44ff0bddb55256d5f09bbddae920d8e44"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_05.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_05.wav",
+      "bytes": 178638,
+      "sha256": "8aa9b5ab8f02c863bda42b33df3aeab2e2c2f707dcefa13c97c901fd83379ebe"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_06.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_06.wav",
+      "bytes": 120078,
+      "sha256": "81f9ab68d1ed79087acb760b53e089f1c154c16f64eee20e17520df271e18f72"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_07.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_07.wav",
+      "bytes": 178638,
+      "sha256": "25d8e509505c6817f993bcb81cc9d594a589d1c327ef804c78a817939e548199"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_08.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_08.wav",
+      "bytes": 249678,
+      "sha256": "acd5ee89d48350596554209d427e6eb906b1e4253e88df50951f0ee52fb9b56d"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_09.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_09.wav",
+      "bytes": 211278,
+      "sha256": "f76a6adf9d01e15a9f47213cb700278177827a2c7a9981d9635e212bf96aef1a"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_10.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_10.wav",
+      "bytes": 120078,
+      "sha256": "2a97ab944cc190dc403a4ab94f8dd95e34d7db97f8728c759354cee09aadc4a9"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_11.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_11.wav",
+      "bytes": 199758,
+      "sha256": "31b1339110808055146d0044b6f6566829718751856d0cee9e43ac52de3a9836"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_12.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_12.wav",
+      "bytes": 192078,
+      "sha256": "a7ea869a927675615d2731647d02cccfa3cc05d233a2c63d82fe9f579827ccc4"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_line_13.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_line_13.wav",
+      "bytes": 124878,
+      "sha256": "9e04713a080b7c5e6bfc0b783c477ccbe3ac328333389585f6dd03e417c5f189"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_01.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_01.wav",
+      "bytes": 124878,
+      "sha256": "0817f39a5324b2089540997e37a9c366096b1f2a9b90131677928ec4f7507c48"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_02.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_02.wav",
+      "bytes": 181518,
+      "sha256": "5f5dedd81271469538f1b9ab4480f016dc4731582e39b881d1ccf421798ae77b"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_03.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_03.wav",
+      "bytes": 193038,
+      "sha256": "0b614e08046e94bc5135f6d1446b21509c9a4e61f91239bc397f2b1175f7a97e"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_04.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_04.wav",
+      "bytes": 189198,
+      "sha256": "b3a5024bd6404a8ab08554e5a5f1fe813de14241b77f8c5b8689083f008ef98d"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_05.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_05.wav",
+      "bytes": 208398,
+      "sha256": "987aa80d8961de625a4eaa3028c684ff3c93573b033fb83c5c8707928fed8141"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_06.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_06.wav",
+      "bytes": 120078,
+      "sha256": "81f9ab68d1ed79087acb760b53e089f1c154c16f64eee20e17520df271e18f72"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_07.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_07.wav",
+      "bytes": 208398,
+      "sha256": "4fa0366c31c219958c4b79079cbbdd14be44484d481b780bdb1c7cbcf6edee0b"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_08.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_08.wav",
+      "bytes": 279438,
+      "sha256": "c0f4dabc4b8a4c113969c762954deed54653e9a9169e0d892887d5a9d7aa5429"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_09.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_09.wav",
+      "bytes": 241038,
+      "sha256": "c7c504b9cee41231b0e7830b6896eefacb26441ba93b60fc032cf94553f22ccd"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_10.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_10.wav",
+      "bytes": 120078,
+      "sha256": "2a97ab944cc190dc403a4ab94f8dd95e34d7db97f8728c759354cee09aadc4a9"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_11.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_11.wav",
+      "bytes": 229518,
+      "sha256": "ca4f9dbbbb802574bce3421b13308b46ae979c1aa1a75b38bc99855623b66bc2"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_12.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_12.wav",
+      "bytes": 221838,
+      "sha256": "91d6c6e2a6e06142d0db5e07e5f3580c0736863de1fd84601b03eba0eca9a356"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/upgraded_padded_13.wav",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\upgraded_padded_13.wav",
+      "bytes": 124878,
+      "sha256": "9e04713a080b7c5e6bfc0b783c477ccbe3ac328333389585f6dd03e417c5f189"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/v_concat.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\v_concat.txt",
+      "bytes": 988,
+      "sha256": "e8f2850653552aeb05afa61e5f1f70a477b78cfa189b966ce1506f45a82dd333"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_01/v_concat_upgraded.txt",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_01\\v_concat_upgraded.txt",
+      "bytes": 1428,
+      "sha256": "dc796861ece27908ecff4388c4d960dab3f07f1c7997b124ac44d03d9730c00b"
+    },
+    {
+      "archive_path": "multi_channel/nexus_cinema/ep_02/episode_02_plan.json",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\storage\\multi_channel\\nexus_cinema\\ep_02\\episode_02_plan.json",
+      "bytes": 63135,
+      "sha256": "2f934d0d70c7630e7db3921d255a118995ae4048fe8f2cf73ed1fbbaf6cf7a72"
+    },
+    {
+      "archive_path": "desktop/NEXUS_CINEMA_EP01_FINAL.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS_CINEMA_EP01_FINAL.mp4",
+      "bytes": 100545267,
+      "sha256": "ba91cccfaaecf42a3131504a10c7ec78274cc7d443ac8e33375f283c3bf741df"
+    },
+    {
+      "archive_path": "desktop/NEXUS_CINEMA_EP01_35s_INTERMEDIATE.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS_CINEMA_EP01_35s_INTERMEDIATE.mp4",
+      "bytes": 65349871,
+      "sha256": "42bee883eeee38eecff49ed0110c1261d21f489d1ea342621b65a130666ae365"
+    },
+    {
+      "archive_path": "desktop/NEXUS_CINEMA_EP01_THUMBNAIL.jpg",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS_CINEMA_EP01_THUMBNAIL.jpg",
+      "bytes": 71240,
+      "sha256": "1c13bf07e83518bcdbfb72abf4541fdb4e4bd1bb8ba69be92ffdf37b33ff0113"
+    },
+    {
+      "archive_path": "desktop/NEXUS-EPISODE-1-assembly.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS-EPISODE-1-assembly.mp4",
+      "bytes": 11428483,
+      "sha256": "1fe8a473612f3c633e1b6a8a62f81bcd702690182f219f7a4bc0d9b0782b5d7e"
+    },
+    {
+      "archive_path": "desktop/NEXUS_EPISODE_SCREENPLAY.md",
+      "source_path": "C:\\Users\\navee\\Desktop\\NEXUS_EPISODE_SCREENPLAY.md",
+      "bytes": 5313,
+      "sha256": "254be4248d4a701106460b571c7bb2e95f80f3b11c993f316dbf892eac65b305"
+    },
+    {
+      "archive_path": "desktop/QUALITY_REPORT.md",
+      "source_path": "C:\\Users\\navee\\Desktop\\QUALITY_REPORT.md",
+      "bytes": 3537,
+      "sha256": "00d20719c5be8546b0afda6a93b9d44cc42bf6eb0991a9b37adbb469d86fef9a"
+    },
+    {
+      "archive_path": "desktop/GPU_USAGE_REPORT.md",
+      "source_path": "C:\\Users\\navee\\Desktop\\GPU_USAGE_REPORT.md",
+      "bytes": 1868,
+      "sha256": "c3f522d43465660ebaa443136f812a3f8edf52369a5adcb2c02ffabfc60d1d01"
+    },
+    {
+      "archive_path": "desktop/TEST_RESULTS.md",
+      "source_path": "C:\\Users\\navee\\Desktop\\TEST_RESULTS.md",
+      "bytes": 2776,
+      "sha256": "186e4d4568f6f48c3331ce9515630a85c6f1f879cda54e478b74f177701a8cff"
+    },
+    {
+      "archive_path": "desktop/scene1_audio.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene1_audio.mp4",
+      "bytes": 2595010,
+      "sha256": "1fb784385c77d284ef5196027b6f8542777731729075ac4c0c678f1f7dd0bc24"
+    },
+    {
+      "archive_path": "desktop/scene1_encounter.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene1_encounter.mp4",
+      "bytes": 3524199,
+      "sha256": "b6d0b7453fb3aa0982d3fe71e9e993598a9242bf42b6f0abb83afbecebe8b028"
+    },
+    {
+      "archive_path": "desktop/scene1_enh.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene1_enh.mp4",
+      "bytes": 3330990,
+      "sha256": "2c6aee24dd0ae81fc6164b769961f24a76e2295c7acf56109682ac7f48c59078"
+    },
+    {
+      "archive_path": "desktop/scene1_silent.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene1_silent.mp4",
+      "bytes": 1601,
+      "sha256": "f52738a8b4ccaa3e62620fe29a3d2c331eaff104af65b382e07e5ebd8dc07f62"
+    },
+    {
+      "archive_path": "desktop/scene1_trim.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene1_trim.mp4",
+      "bytes": 2733617,
+      "sha256": "e2d7e68edb46d7c68ab4b8785b53e24e7178fe4a89bbfaccef8f2549e2328406"
+    },
+    {
+      "archive_path": "desktop/scene2_conversation_start_fixed.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2_conversation_start_fixed.png",
+      "bytes": 1587638,
+      "sha256": "d4fe8d7e27536121339f53ff1396c4fda3fe64221fc390a544ab07be590d95b8"
+    },
+    {
+      "archive_path": "desktop/scene2a_dialogue.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_dialogue.mp4",
+      "bytes": 3470784,
+      "sha256": "e8e42032a0a9f7184bf727ef46f8cf82cf562320898d7baef048f55768de7c30"
+    },
+    {
+      "archive_path": "desktop/scene2a_enh.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_enh.mp4",
+      "bytes": 4467844,
+      "sha256": "c53632e1006e7bd56916290646f48111417b46786c7ec3a1dd9e73359b12219b"
+    },
+    {
+      "archive_path": "desktop/scene2a_frame0.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_frame0.png",
+      "bytes": 592745,
+      "sha256": "864f4df265c013216ed1b6ba5dd7e3fc1986140bed6ae5ec1d59f127018f691e"
+    },
+    {
+      "archive_path": "desktop/scene2a_frame_mid.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_frame_mid.png",
+      "bytes": 640123,
+      "sha256": "9d03e0de1e03fd75ad89da3b942d3abea2c82070cb2b574d2217138831033101"
+    },
+    {
+      "archive_path": "desktop/scene2a_meera.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_meera.mp4",
+      "bytes": 4860566,
+      "sha256": "170b93ed71e68aeb897d64158642e3f8133b70530f580736e36bfbba228d12d3"
+    },
+    {
+      "archive_path": "desktop/scene2a_meera_genuine.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_meera_genuine.mp4",
+      "bytes": 4256667,
+      "sha256": "af905ab9a5aaef8aece06868dbd71d860c95c69b85500ec727d36e324cb4d5fb"
+    },
+    {
+      "archive_path": "desktop/scene2a_meera_start.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_meera_start.png",
+      "bytes": 1539126,
+      "sha256": "9b8fd7167a2a35cfec17e9a6a54e2fb4dcedabb4d9f40d19421899a1e5bcd970"
+    },
+    {
+      "archive_path": "desktop/scene2a_meera_synced.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_meera_synced.mp4",
+      "bytes": 4601565,
+      "sha256": "74722973cffc78e83be0d0d823a5a7bafa4d2d4673fc80216f962bdfde9015c1"
+    },
+    {
+      "archive_path": "desktop/scene2a_meera_synced_audio.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_meera_synced_audio.mp4",
+      "bytes": 4625218,
+      "sha256": "2056585f1f7d0678671a02c9eec532b46a8a45a7c92e3afa8239054677e8f73e"
+    },
+    {
+      "archive_path": "desktop/scene2a_start_576.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_start_576.png",
+      "bytes": 780428,
+      "sha256": "5605b1e42563464abc59605d28238d73d97a2204db2826930dffd844323e61f1"
+    },
+    {
+      "archive_path": "desktop/scene2a_trim.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2a_trim.mp4",
+      "bytes": 3447135,
+      "sha256": "e9e42498236a7a9e020d1bbc43c1c93a163fd42d776530c1c75077c26985a080"
+    },
+    {
+      "archive_path": "desktop/scene2b_adi.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_adi.mp4",
+      "bytes": 4797021,
+      "sha256": "a299c3eb296ca2241f21063c385f13c31edbbc872d81d12705dfd337cd8f56c7"
+    },
+    {
+      "archive_path": "desktop/scene2b_adi_genuine.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_adi_genuine.mp4",
+      "bytes": 3718310,
+      "sha256": "8f64112b1b1a43f5444dcaea39a8189662e4db5894902af88a08b4c93e6ad0c1"
+    },
+    {
+      "archive_path": "desktop/scene2b_adi_start.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_adi_start.png",
+      "bytes": 1361539,
+      "sha256": "49541cac631524ae17a7f9a5c7afcff0fd3a6a8898cf176fb609356979ebef35"
+    },
+    {
+      "archive_path": "desktop/scene2b_adi_synced.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_adi_synced.mp4",
+      "bytes": 4497781,
+      "sha256": "f3f3c8f410db8952a82de45781a11e6cf655ca1b6e487d8dcc924d11050a66a6"
+    },
+    {
+      "archive_path": "desktop/scene2b_adi_synced_audio.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_adi_synced_audio.mp4",
+      "bytes": 4537415,
+      "sha256": "f3720eb8314cc19828a52c8886b89ed0b31a59e92d4d535755b73938c9e0e191"
+    },
+    {
+      "archive_path": "desktop/scene2b_dialogue.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_dialogue.mp4",
+      "bytes": 3854983,
+      "sha256": "3efbd81cf8dd37757a7f91a4e0b3a56d4dcd0b4f9ba012f29af749c29e802266"
+    },
+    {
+      "archive_path": "desktop/scene2b_enh.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_enh.mp4",
+      "bytes": 5017981,
+      "sha256": "feec8f67a4a9f85d58b2acaf202a82f4e7587cad37d32e88d39c9a133a48a3e1"
+    },
+    {
+      "archive_path": "desktop/scene2b_frame0.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_frame0.png",
+      "bytes": 528451,
+      "sha256": "8d077c24f5f070d96025722dbd86e183cd0a9175ff614bbbba8a42c3f6b0d074"
+    },
+    {
+      "archive_path": "desktop/scene2b_frame_mid.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_frame_mid.png",
+      "bytes": 561513,
+      "sha256": "ba40ad1d5ae8f7de14103cbf34ce43f4c27b3c06c3f33fb7580ed012cf947ec0"
+    },
+    {
+      "archive_path": "desktop/scene2b_start_576.png",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_start_576.png",
+      "bytes": 698758,
+      "sha256": "852bdfe530f7f34b2b69e8ecffb23456d9a4fbee2c21b4c855ae9bf553087259"
+    },
+    {
+      "archive_path": "desktop/scene2b_trim.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene2b_trim.mp4",
+      "bytes": 3815337,
+      "sha256": "9a2b52f6a50765a90130544eb3c17b3e9b2355c38e6160346cba82f9a8bf2c3c"
+    },
+    {
+      "archive_path": "desktop/scene3_cliffhanger.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene3_cliffhanger.mp4",
+      "bytes": 4629076,
+      "sha256": "d1f26525828621ca284c44fdb45700037dc533cafe974af53675b34da1c4a156"
+    },
+    {
+      "archive_path": "desktop/scene3_enh.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene3_enh.mp4",
+      "bytes": 4235664,
+      "sha256": "d9674f763d96864e352ba18d73e8ed28f5d8a092dfd1e73ffa49222641582a5f"
+    },
+    {
+      "archive_path": "desktop/scene3_sting.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene3_sting.mp4",
+      "bytes": 3340254,
+      "sha256": "a9c249f50d76272cc8cd16264544bf4e37697b41194d39af8ba226ab61e10282"
+    },
+    {
+      "archive_path": "desktop/scene3_trim.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\scene3_trim.mp4",
+      "bytes": 3328648,
+      "sha256": "2addb687d4807c7c9956405e80864df1f0fcb27bf1cfe70a808aae915812bada"
+    },
+    {
+      "archive_path": "desktop/nexus_concat.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\nexus_concat.mp4",
+      "bytes": 12369725,
+      "sha256": "93075be0253222f046b4ef01f253fb249a09c5fe77f93adf4e2b53714b93e52b"
+    },
+    {
+      "archive_path": "desktop/nexus_concat_video.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\nexus_concat_video.mp4",
+      "bytes": 6739681,
+      "sha256": "5d6cf10766026fc19ea2d06250be1119b8086c78cd4439d7b626e07454a78475"
+    },
+    {
+      "archive_path": "desktop/nexus_drama_corrected.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\nexus_drama_corrected.mp4",
+      "bytes": 16707740,
+      "sha256": "02e67ba3b13b7a0a9ec82cc175e4ad27252bd5a997b35e8bb103f56553251cbb"
+    },
+    {
+      "archive_path": "desktop/nexus_drama_final.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\nexus_drama_final.mp4",
+      "bytes": 11583471,
+      "sha256": "e4193320b9b85487ce9160d1aa0e399771ff7f7ad7af1dfbbbc5528f2d39d0aa"
+    },
+    {
+      "archive_path": "desktop/nexus_drama_nofade.mp4",
+      "source_path": "C:\\Users\\navee\\Desktop\\nexus_drama_nofade.mp4",
+      "bytes": 11927909,
+      "sha256": "5ef70fbd7cdf846da4f208cb5c82ed34c89766b87207eb389345619e967d5b4b"
+    }
+  ]
+}

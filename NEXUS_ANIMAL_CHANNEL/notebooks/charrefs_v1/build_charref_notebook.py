@@ -30,100 +30,67 @@ NEG = (
     "cartoon, anime, cgi, doll-like, plastic skin, humanoid human face, animal-human hybrid, "
     "distorted anatomy, extra limbs, missing limbs, malformed paws, extra fingers, deformed hands, "
     "furless, patchy fur, blurry, low resolution, text, watermark, logo, clothing drift, "
-    "inconsistent costume, deformed face, distorted eyes, crossed eyes"
+    "inconsistent costume, deformed face, distorted eyes, crossed eyes, "
+    "cropped feet, cropped legs, knees-up, half body, naked, nude, shirtless, bare chest, exposed lower body"
 )
 
 BASE = {
     "chintu": {
         "name": "Chintu",
         "seed": 9101,
-        "front": (
-            "cinematic full-body photograph of a young anthropomorphic brown macaque boy, "
-            "realistic chocolate-brown fur with a cream muzzle and chest, amber-brown eyes, "
-            "dark crown tuft, long arms, human-like bipedal body, bare feet, faded blue shirt "
-            "with rolled sleeves and a small fabric knot at the left cuff, worn brown trousers, "
-            "earnest expression, standing facing camera, head to feet, warm natural morning light, "
-            "detailed fur strands, realistic fur texture, shallow depth of field, blurred village "
-            "courtyard background, photorealistic film still"
+        "char_block": (
+            "young anthropomorphic brown macaque boy, realistic chocolate-brown fur with a cream muzzle and chest, "
+            "amber-brown eyes, dark crown tuft, long arms, human-like bipedal standing body, "
+            "faded light-blue collared shirt with rolled sleeves and a small fabric knot at the left cuff, "
+            "worn khaki-brown trousers, bare monkey feet"
         ),
-        "facial": (
-            "cinematic close-up portrait of the same young anthropomorphic brown macaque boy, "
-            "realistic chocolate-brown fur, cream muzzle, expressive amber-brown eyes, "
-            "dark crown tuft, gentle earnest expression, head and shoulders, facing camera, "
-            "soft natural window light, detailed fur and face texture, shallow depth of field, "
-            "blurred background, photorealistic film still"
-        ),
+        "scene": "warm natural morning light, Indian village courtyard ground visible under feet, detailed fur strands, shallow depth of field, photorealistic film still",
+        "extra_neg": "",
     },
     "amma": {
         "name": "Amma",
         "seed": 9202,
-        "front": (
-            "cinematic full-body photograph of an adult female anthropomorphic brown macaque, "
-            "warm brown fur with grey flecks at the muzzle and temples, cream muzzle, "
-            "gentle dark eyes, neat bun, sturdier build, human-like bipedal body, bare feet, "
-            "green sari with a mustard border and pallu over the right shoulder, "
-            "patient graceful expression, standing facing camera, head to feet, soft natural light, "
-            "detailed fur, realistic fur texture, shallow depth of field, blurred village home "
-            "background, photorealistic film still"
+        "char_block": (
+            "adult female anthropomorphic brown macaque, warm brown fur with grey flecks at the muzzle and temples, "
+            "cream muzzle, gentle dark eyes, neat hair bun, sturdier human-like bipedal body, "
+            "modest dark emerald-green cotton sari with a matching emerald-green fitted sari blouse fully covering her chest and shoulders, "
+            "thin mustard-yellow woven border, pallu draped cleanly over her right shoulder, full-length sari skirt down to bare feet"
         ),
-        "facial": (
-            "cinematic close-up portrait of the same adult female anthropomorphic brown macaque, "
-            "warm brown fur with grey flecks, cream muzzle, gentle dark eyes, neat bun, "
-            "serene expressive face, head and shoulders, facing camera, soft natural light, "
-            "detailed fur and face texture, shallow depth of field, blurred background, "
-            "photorealistic film still"
-        ),
+        "scene": "soft natural daylight, village courtyard floor visible under bare feet, detailed fur, photorealistic film still",
+        "extra_neg": "bare chest, shirtless, nudity, exposed skin, yellow sari, golden sari",
     },
     "raja": {
         "name": "Raja",
         "seed": 9303,
-        "front": (
-            "cinematic full-body photograph of an adult male anthropomorphic macaque, "
-            "larger and upright, sleek dark-grey fur with a brown sheen, sharp eyes, "
-            "well-groomed, human-like bipedal body, bare feet, indigo velvet waistcoat, "
-            "silk scarf, gold armband, gold ear cuff, arrogant confident expression, "
-            "standing facing camera, head to feet, warm elegant light, detailed fur, "
-            "realistic fur texture, shallow depth of field, blurred market background, "
-            "photorealistic film still"
+        "char_block": (
+            "adult male anthropomorphic macaque, larger upright human-like bipedal body, sleek dark-grey fur with a brown sheen, "
+            "sharp eyes, well-groomed, crisp white collared shirt under an indigo velvet waistcoat, gold silk cravat scarf, "
+            "tailored dark charcoal trousers covering legs down to bare feet, gold armband, gold ear cuff"
         ),
-        "facial": (
-            "cinematic close-up portrait of the same adult male anthropomorphic macaque, "
-            "sleek dark-grey fur with a brown sheen, sharp eyes, gold ear cuff, "
-            "cool confident expression, head and shoulders, facing camera, "
-            "soft elegant light, detailed fur and face texture, shallow depth of field, "
-            "blurred background, photorealistic film still"
-        ),
+        "scene": "warm elegant daylight, dusty village market road visible under feet, detailed fur, photorealistic film still",
+        "extra_neg": "naked legs, no trousers, exposed groin, bare lower body",
     },
     "sheru": {
         "name": "Sheru",
         "seed": 9404,
-        "front": (
-            "cinematic full-body photograph of an anthropomorphic dog, medium sturdy build, "
-            "golden-fawn fur, floppy ears with the left ear slightly droopy, warm brown eyes, "
-            "bushy expressive tail, human-like bipedal body, dexterous front paws, bare paws, "
-            "cream cotton shirt, brown leather belt, brass collar tag, loyal alert expression, "
-            "standing facing camera, head to feet, warm natural light, detailed fur, "
-            "realistic fur texture, shallow depth of field, blurred village street background, "
-            "photorealistic film still"
+        "char_block": (
+            "anthropomorphic dog standing upright on two hind legs like a human, bipedal human posture, "
+            "golden-fawn fur, floppy ears with the left ear slightly droopy, warm brown eyes, bushy tail, "
+            "cream cotton button-up shirt tucked into dark brown trousers with a brown leather belt and brass collar tag, "
+            "standing tall on two hind feet, arms at sides with dexterous front paws"
         ),
-        "facial": (
-            "cinematic close-up portrait of the same anthropomorphic dog, golden-fawn fur, "
-            "floppy ears with the left ear slightly droopy, warm brown eyes, "
-            "friendly alert expression, head and shoulders, facing camera, "
-            "soft natural light, detailed fur and face texture, shallow depth of field, "
-            "blurred background, photorealistic film still"
-        ),
+        "scene": "warm natural daylight, village lane ground visible under feet, detailed fur, photorealistic film still",
+        "extra_neg": "sitting, crouching, quadrupedal, four legs on ground, dog sitting",
     },
 }
 
-VIEW_APPEND = {
-    "three_quarter": "three-quarter view, body turned slightly to one side, face visible, full body head to feet",
-    "side_profile": "perfect side profile facing right, full body head to feet, clear profile and costume silhouette",
-    "full_body": "full body standing with arms relaxed at sides, slightly wider framing, full body head to feet",
-    "facial": "same character, close-up head and shoulders, expressive eyes, detailed fur and face",
-}
-
-VIEW_SEED_OFFSETS = {"three_quarter": 1, "side_profile": 2, "full_body": 3, "facial": 4}
+VIEW_SPECS = [
+    ("front", 768, 1152, 0, "wide full-body front photograph, standing straight facing camera, entire body visible from top of head to bare feet on the ground, clear headroom and ground below feet"),
+    ("three_quarter", 768, 1152, 0, "wide full-body three-quarter view photograph, body turned 45 degrees toward the right, entire body visible from head to bare feet on the ground"),
+    ("side_profile", 768, 1152, 0, "wide full-body strict side profile photograph facing right, 90-degree profile view of face and costume silhouette, entire body visible from head to bare feet"),
+    ("full_body", 768, 1152, 3, "wide full-body walking mid-stride photograph, upright bipedal gait on two legs, entire body visible from head to bare feet with space around character"),
+    ("facial", 832, 1216, 4, "extreme close-up portrait of head and shoulders only, facing camera, expressive eyes, detailed fur strands and realistic animal face texture"),
+]
 
 
 def sha256(path):
@@ -159,37 +126,20 @@ def prepare_pipe(pipe):
         pipe.scheduler.config, algorithm_type="dpmsolver++", use_karras_sigmas=True
     )
     pipe.enable_model_cpu_offload()
-    pipe.enable_vae_slicing()
+    if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_slicing"):
+        pipe.vae.enable_slicing()
+    elif hasattr(pipe, "enable_vae_slicing"):
+        pipe.enable_vae_slicing()
     return pipe
 
 
-def run_txt2img(pipe, prompt, width, height, seed, tag, manifest):
+def run_txt2img(pipe, prompt, neg_prompt, width, height, seed):
     g = torch.Generator("cpu").manual_seed(int(seed))
     torch.cuda.reset_peak_memory_stats()
     t0 = time.time()
     img = pipe(
         prompt=prompt,
-        negative_prompt=NEG,
-        width=width,
-        height=height,
-        num_inference_steps=STEPS,
-        guidance_scale=CFG,
-        generator=g,
-    ).images[0]
-    dt = round(time.time() - t0, 2)
-    vram = round(torch.cuda.max_memory_allocated() / 1e9, 2)
-    return img, dt, vram
-
-
-def run_img2img(pipe, init_img, prompt, width, height, seed, strength, tag, manifest):
-    g = torch.Generator("cpu").manual_seed(int(seed))
-    torch.cuda.reset_peak_memory_stats()
-    t0 = time.time()
-    img = pipe(
-        prompt=prompt,
-        negative_prompt=NEG,
-        image=init_img,
-        strength=float(strength),
+        negative_prompt=neg_prompt,
         width=width,
         height=height,
         num_inference_steps=STEPS,
@@ -233,53 +183,30 @@ def make_turnaround(char_dir, character):
 
 manifest = {"model": CKPT, "steps": STEPS, "cfg": CFG, "negative_prompt": NEG, "characters": {}}
 
-# Phase 1: hero front full-body images (text-to-image)
+# Fresh txt2img per view using identical character_block + locked seed (matches proven nexus-cinema-charrefs-v1)
 txt_pipe = prepare_pipe(load_txt2img())
 for cid, meta in BASE.items():
     char_dir = OUT / cid
     char_dir.mkdir(parents=True, exist_ok=True)
-    img, dt, vram = run_txt2img(
-        txt_pipe, meta["front"], 768, 1152, meta["seed"], "front", manifest
-    )
-    rec = save_img(img, char_dir / "front.png")
-    rec.update({"character": cid, "view": "front", "seed": meta["seed"], "strength": None,
-                "seconds": dt, "peak_vram_gb": vram, "size": "768x1152"})
-    manifest["characters"].setdefault(cid, {"name": meta["name"], "runs": []})["runs"].append(rec)
-    print("OK", cid, "front", dt, "s", vram, "GB", flush=True)
-    gc.collect()
-    torch.cuda.empty_cache()
+    entry = manifest["characters"].setdefault(cid, {"name": meta["name"], "runs": []})
+    neg_p = NEG + (", " + meta["extra_neg"] if meta["extra_neg"] else "")
+    for view, w, h, seed_off, view_desc in VIEW_SPECS:
+        prompt = f"{view_desc} of {meta['char_block']}, {meta['scene']}"
+        seed = meta["seed"] + seed_off
+        img, dt, vram = run_txt2img(txt_pipe, prompt, neg_p, w, h, seed)
+        rec = save_img(img, char_dir / f"{view}.png")
+        rec.update({
+            "character": cid, "view": view, "seed": seed, "strength": None,
+            "seconds": dt, "peak_vram_gb": vram, "size": f"{w}x{h}", "method": "fresh_txt2img",
+        })
+        entry["runs"].append(rec)
+        print("OK", cid, view, dt, "s", vram, "GB", flush=True)
+        gc.collect()
+        torch.cuda.empty_cache()
 
 del txt_pipe
 gc.collect()
 torch.cuda.empty_cache()
-
-# Phase 2: variant views (img2img from cached RealVisXL weights — zero hook conflict)
-pipe = prepare_pipe(load_img2img())
-for cid, meta in BASE.items():
-    char_dir = OUT / cid
-    front_path = char_dir / "front.png"
-    front_img = Image.open(front_path).convert("RGB")
-    entry = manifest["characters"].setdefault(cid, {"name": meta["name"], "runs": []})
-    for view, strength in [
-        ("three_quarter", 0.55),
-        ("side_profile", 0.65),
-        ("full_body", 0.50),
-        ("facial", 0.45),
-    ]:
-        w, h = (832, 1216) if view == "facial" else (768, 1152)
-        init = front_img.resize((w, h), Image.Resampling.LANCZOS)
-        prompt = meta["front"] + "; " + VIEW_APPEND[view]
-        if view == "facial":
-            prompt = meta["facial"] + "; " + VIEW_APPEND[view]
-        img, dt, vram = run_img2img(
-            pipe, init, prompt, w, h, meta["seed"] + VIEW_SEED_OFFSETS[view], strength, view, manifest
-        )
-        rec = save_img(img, char_dir / f"{view}.png")
-        rec.update({"character": cid, "view": view, "seed": meta["seed"] + VIEW_SEED_OFFSETS[view],
-                    "strength": strength, "seconds": dt, "peak_vram_gb": vram,
-                    "size": f"{w}x{h}", "source": "front.png"})
-        entry["runs"].append(rec)
-        print("OK", cid, view, dt, "s", vram, "GB", flush=True)
 
 # Assemble turnaround sheets and finalize manifests
 for cid, meta in BASE.items():

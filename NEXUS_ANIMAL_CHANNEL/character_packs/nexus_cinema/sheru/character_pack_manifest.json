@@ -23,6 +23,15 @@
     "facial": "character_packs/nexus_cinema/sheru/facial.png"
   },
   "turnaround_sheet": "character_packs/nexus_cinema/sheru/turnaround_4angle_sheet.png",
-  "pack_sha256": "pending_image_generation",
-  "status": "designed_pending_image_generation"
+  "pack_sha256": "3804ce9e33c5ce76a9d540cdb8889084fac64a12bd979003381b8c7d67ef3635",
+  "status": "generated_verified_pending_founder_visual_review",
+  "file_sha256": {
+    "front.png": "dc8254c25a37e402ebebb37dddf0fd84ca86c1fc60408ea378b0ff53699cc77f",
+    "three_quarter.png": "639989cf48721dc0836829dc37ddab26349922099854e3050e607be588ad7f71",
+    "side_profile.png": "a355dc08932ba54776f12d17381a83d1ab9f3840412596d0cd5ff8f4fd928027",
+    "full_body.png": "a3140f8edcc585d4ce650123a4683869965bd8d3f15a74ab7537ff1a7ad489e1",
+    "facial.png": "c1b6115dc6fd8ff4f0fcdcdd5934697d3b22416945384df09a76e307064c9005",
+    "turnaround_4angle_sheet.png": "0ecd179db81a3119a2a1f723720fcee15ec697c6d532569d9e7a30fd8aa36858"
+  },
+  "founder_approved": false
 }

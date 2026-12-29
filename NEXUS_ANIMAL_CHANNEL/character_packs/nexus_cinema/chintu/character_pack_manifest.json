@@ -23,6 +23,15 @@
     "facial": "character_packs/nexus_cinema/chintu/facial.png"
   },
   "turnaround_sheet": "character_packs/nexus_cinema/chintu/turnaround_4angle_sheet.png",
-  "pack_sha256": "pending_image_generation",
-  "status": "designed_pending_image_generation"
+  "pack_sha256": "1b113bd3c1dca85fcf1dc8fd8b6ce4aa98c905aebd19e387bf9570428c94fa89",
+  "status": "generated_verified_pending_founder_visual_review",
+  "file_sha256": {
+    "front.png": "a0a26a9a419a0db0924ad17308b05aa5a224befc8a4717f0abdbeda3502d37c0",
+    "three_quarter.png": "5c4b0c1d81315bd485d090bd4a72578568aadfb1bd0ecec70e456a093b9270c3",
+    "side_profile.png": "e8b7f5abc14a9ec6f662265906876b51c195c7e758a3c7c49e79f33e4c1564e7",
+    "full_body.png": "3cfdf463bbe3641adf6a1dbc3315b49ab764b582875db29bc0e065611e293629",
+    "facial.png": "78e0c893c81644239607065691816ccda6c8243dd2d074686b79b0da9742c299",
+    "turnaround_4angle_sheet.png": "bccf3925829e3f99c93d43c88440ebbedb4418381e11c6726f7fce5c90a95736"
+  },
+  "founder_approved": false
 }

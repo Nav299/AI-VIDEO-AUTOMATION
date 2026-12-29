@@ -954,71 +954,70 @@ def get_four_channel_pilot_review_wall(request: Request) -> HTMLResponse:
             ch = db.query(ChannelProfile).filter(ChannelProfile.slug == slug).first()
             if not ch:
                 continue
-            ep = (
+            eps = (
                 db.query(SeriesEpisode)
-                .filter(SeriesEpisode.channel_id == ch.id, SeriesEpisode.episode_number == 1)
-                .first()
+                .filter(SeriesEpisode.channel_id == ch.id, SeriesEpisode.episode_number == 1, SeriesEpisode.status == "PILOT_READY")
+                .all()
             )
-            if not ep:
-                continue
-            kit = svc.generate_channel_branding_kit(db, ch)
-            st = svc.channel_credentials_status(ch)
-            qr = json.loads(ep.quality_report_json or "{}")
-            lic = (qr.get("checks") or {}).get("licensing") or {}
-            dur = ((qr.get("checks") or {}).get("duration") or {}).get("actual_seconds") or 45
-            uc_id = ch.youtube_channel_ref
-            studio_img_url = f"https://studio.youtube.com/channel/{uc_id}/editing/images"
-            studio_info_url = f"https://studio.youtube.com/channel/{uc_id}/editing/details"
-            desc_text = kit.get("editable_description_template") or ""
-            kw_text = ", ".join(kit.get("keywords") or [])
-            pl_text = " | ".join(kit.get("playlists") or [])
-            logo_file = Path(kit["logo_png"])
-            banner_file = Path(kit["banner_png"])
-            attr_footer = lic.get("attribution_footer") or "None required (Apache-2.0 / CC0 / MIT)"
-            kids_flag = "Yes — Made for Kids" if ch.made_for_kids_default else "No — General Audience"
-            cards.append(
-                f"""
-                <section class="card" data-ep-id="{_html.escape(ep.id)}" data-sha="{_html.escape(ep.pilot_video_sha256 or '')}">
-                  <div class="hdr">
-                    <div>
-                      <h2>{_html.escape(ch.name)} <span class="hdl">{_html.escape(st.get('verified_channel_handle') or kit.get('youtube_handle') or '')}</span></h2>
-                      <div class="sub">Channel ID: <code>{_html.escape(uc_id)}</code> • Audience: <strong>{_html.escape(kids_flag)}</strong></div>
-                    </div>
-                    <span class="badge {'ok' if ep.approval_status == 'approved' else 'warn'}" id="app-{_html.escape(ep.id)}">{_html.escape(ep.approval_status.upper())}</span>
-                  </div>
-                  <h3>Ep 1: {_html.escape(ep.title)} ({dur}s)</h3>
-                  <div class="media-grid">
-                    <video controls preload="none" poster="/api/episodes/{_html.escape(ep.id)}/pilot/thumbnail_a">
-                      <source src="/api/episodes/{_html.escape(ep.id)}/pilot/video" type="video/mp4" />
-                    </video>
-                    <div class="thumbs">
-                      <img src="/api/episodes/{_html.escape(ep.id)}/pilot/thumbnail_a" alt="Thumb A" />
-                      <img src="/api/channels/branding-assets/{_html.escape(ch.slug)}/logo" alt="Logo 1024x1024" />
-                      <img src="/api/channels/branding-assets/{_html.escape(ch.slug)}/banner" alt="Banner 2560x1440" />
-                    </div>
-                  </div>
-                  <div class="meta">
-                    <div><strong>Video SHA-256:</strong> <code>{_html.escape((ep.pilot_video_sha256 or '')[:24])}...</code> • <strong>Rights:</strong> Commercial Cleared • <strong>Attribution:</strong> {_html.escape(attr_footer)}</div>
-                    <div><strong>Playlists:</strong> {_html.escape(pl_text)}</div>
-                    <div><strong>Logo File:</strong> <code>{_html.escape(str(logo_file))}</code></div>
-                    <div><strong>Banner File:</strong> <code>{_html.escape(str(banner_file))}</code></div>
-                  </div>
-                  <div class="copy-box">
-                    <label>Channel Description (YouTube Studio -&gt; Customization -&gt; Basic info)</label>
-                    <textarea readonly id="desc-{_html.escape(ch.slug)}">{_html.escape(desc_text)}</textarea>
-                    <label>Channel Keywords (YouTube Studio -&gt; Settings -&gt; Channel -&gt; Basic info)</label>
-                    <input readonly id="kw-{_html.escape(ch.slug)}" value="{_html.escape(kw_text)}" />
-                  </div>
-                  <div class="actions">
-                    <a class="btn" href="{_html.escape(studio_img_url)}" target="_blank" rel="noopener">Open Studio Branding (Logo/Banner)</a>
-                    <a class="btn" href="{_html.escape(studio_info_url)}" target="_blank" rel="noopener">Open Studio Basic Info (Description)</a>
-                    <button type="button" onclick="copyEl('desc-{_html.escape(ch.slug)}')">Copy Description</button>
-                    <button type="button" onclick="copyEl('kw-{_html.escape(ch.slug)}')">Copy Keywords</button>
-                    <button type="button" class="approve" onclick="approveEp('{_html.escape(ep.id)}', '{_html.escape(ep.pilot_video_sha256 or '')}')">Approve Ep 1</button>
-                  </div>
-                </section>
-                """
-            )
+            for ep in eps:
+                kit = svc.generate_channel_branding_kit(db, ch)
+                st = svc.channel_credentials_status(ch)
+                qr = json.loads(ep.quality_report_json or "{}")
+                lic = (qr.get("checks") or {}).get("licensing") or {}
+                dur = ((qr.get("checks") or {}).get("duration") or {}).get("actual_seconds") or qr.get("duration_seconds") or ep.target_duration_seconds or 45
+                uc_id = ch.youtube_channel_ref
+                studio_img_url = f"https://studio.youtube.com/channel/{uc_id}/editing/images"
+                studio_info_url = f"https://studio.youtube.com/channel/{uc_id}/editing/details"
+                desc_text = kit.get("editable_description_template") or ""
+                kw_text = ", ".join(kit.get("keywords") or [])
+                pl_text = " | ".join(kit.get("playlists") or [])
+                logo_file = Path(kit["logo_png"])
+                banner_file = Path(kit["banner_png"])
+                attr_footer = lic.get("attribution_footer") or "None required (Apache-2.0 / CC0 / MIT)"
+                kids_flag = "Yes — Made for Kids" if ch.made_for_kids_default else "No — General Audience"
+                cards.append(
+                    f"""
+                    <section class="card" data-ep-id="{_html.escape(ep.id)}" data-sha="{_html.escape(ep.pilot_video_sha256 or '')}">
+                      <div class="hdr">
+                        <div>
+                          <h2>{_html.escape(ch.name)} <span class="hdl">{_html.escape(st.get('verified_channel_handle') or kit.get('youtube_handle') or '')}</span></h2>
+                          <div class="sub">Channel ID: <code>{_html.escape(uc_id)}</code> • Audience: <strong>{_html.escape(kids_flag)}</strong></div>
+                        </div>
+                        <span class="badge {'ok' if ep.approval_status == 'approved' else 'warn'}" id="app-{_html.escape(ep.id)}">{_html.escape(ep.approval_status.upper())}</span>
+                      </div>
+                      <h3>Ep 1: {_html.escape(ep.title)} ({dur}s)</h3>
+                      <div class="media-grid">
+                        <video controls preload="none" poster="/api/episodes/{_html.escape(ep.id)}/pilot/thumbnail_a">
+                          <source src="/api/episodes/{_html.escape(ep.id)}/pilot/video" type="video/mp4" />
+                        </video>
+                        <div class="thumbs">
+                          <img src="/api/episodes/{_html.escape(ep.id)}/pilot/thumbnail_a" alt="Thumb A" />
+                          <img src="/api/channels/branding-assets/{_html.escape(ch.slug)}/logo" alt="Logo 1024x1024" />
+                          <img src="/api/channels/branding-assets/{_html.escape(ch.slug)}/banner" alt="Banner 2560x1440" />
+                        </div>
+                      </div>
+                      <div class="meta">
+                        <div><strong>Video SHA-256:</strong> <code>{_html.escape((ep.pilot_video_sha256 or '')[:24])}...</code> • <strong>Rights:</strong> Commercial Cleared • <strong>Attribution:</strong> {_html.escape(attr_footer)}</div>
+                        <div><strong>Playlists:</strong> {_html.escape(pl_text)}</div>
+                        <div><strong>Logo File:</strong> <code>{_html.escape(str(logo_file))}</code></div>
+                        <div><strong>Banner File:</strong> <code>{_html.escape(str(banner_file))}</code></div>
+                      </div>
+                      <div class="copy-box">
+                        <label>Channel Description (YouTube Studio -&gt; Customization -&gt; Basic info)</label>
+                        <textarea readonly id="desc-{_html.escape(ch.slug)}">{_html.escape(desc_text)}</textarea>
+                        <label>Channel Keywords (YouTube Studio -&gt; Settings -&gt; Channel -&gt; Basic info)</label>
+                        <input readonly id="kw-{_html.escape(ch.slug)}" value="{_html.escape(kw_text)}" />
+                      </div>
+                      <div class="actions">
+                        <a class="btn" href="{_html.escape(studio_img_url)}" target="_blank" rel="noopener">Open Studio Branding (Logo/Banner)</a>
+                        <a class="btn" href="{_html.escape(studio_info_url)}" target="_blank" rel="noopener">Open Studio Basic Info (Description)</a>
+                        <button type="button" onclick="copyEl('desc-{_html.escape(ch.slug)}')">Copy Description</button>
+                        <button type="button" onclick="copyEl('kw-{_html.escape(ch.slug)}')">Copy Keywords</button>
+                        <button type="button" class="approve" onclick="approveEp('{_html.escape(ep.id)}', '{_html.escape(ep.pilot_video_sha256 or '')}')">Approve Ep 1</button>
+                      </div>
+                    </section>
+                    """
+                )
     body_html = f"""<!doctype html>
 <html lang="en">
 <head>

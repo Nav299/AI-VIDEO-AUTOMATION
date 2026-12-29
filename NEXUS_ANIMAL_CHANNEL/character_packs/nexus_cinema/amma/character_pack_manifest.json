@@ -1,0 +1,28 @@
+{
+  "channel_slug": "nexus_cinema",
+  "series": "the_little_hero",
+  "character_id": "amma",
+  "name": "Amma",
+  "species": "Macaque (brown-furred), adult female",
+  "appearance_invariants": "adult female macaque, sturdier build, warm brown fur with grey flecks at muzzle/temples, cream muzzle, gentle dark eyes, neat bun",
+  "costume_invariants": "green sari with mustard border, pallu over right shoulder, simple bun pin, bare feet",
+  "voice_id": "nexus_amma_soft_measured",
+  "recommended_commercial_conditioning": {
+    "base_model": "SG161222/RealVisXL_V4.0",
+    "base_license": "CreativeML Open RAIL++-M",
+    "reference_adapter": "h94/IP-Adapter (ip-adapter-plus_sdxl_vit-h)",
+    "adapter_license": "Apache-2.0",
+    "blocked_noncommercial_adapter": "h94/IP-Adapter-FaceID (InsightFace dependency)",
+    "note": "Anchor conditioning locks face structure, fur palette and sari drape beyond seed/prompt matching."
+  },
+  "views": {
+    "front": "character_packs/nexus_cinema/amma/front.png",
+    "three_quarter": "character_packs/nexus_cinema/amma/three_quarter.png",
+    "side_profile": "character_packs/nexus_cinema/amma/side_profile.png",
+    "full_body": "character_packs/nexus_cinema/amma/full_body.png",
+    "facial": "character_packs/nexus_cinema/amma/facial.png"
+  },
+  "turnaround_sheet": "character_packs/nexus_cinema/amma/turnaround_4angle_sheet.png",
+  "pack_sha256": "pending_image_generation",
+  "status": "designed_pending_image_generation"
+}

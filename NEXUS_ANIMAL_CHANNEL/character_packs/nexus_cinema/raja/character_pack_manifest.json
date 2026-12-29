@@ -1,0 +1,28 @@
+{
+  "channel_slug": "nexus_cinema",
+  "series": "the_little_hero",
+  "character_id": "raja",
+  "name": "Raja",
+  "species": "Macaque (dark-grey/brown sheen), adult male",
+  "appearance_invariants": "adult male macaque, larger and upright, sleek dark-grey fur with brown sheen, sharp eyes, well-groomed clean fur",
+  "costume_invariants": "indigo velvet waistcoat, silk scarf, gold armband, gold ear cuff; pristine never-torn clothing",
+  "voice_id": "nexus_raja_smooth_condescending",
+  "recommended_commercial_conditioning": {
+    "base_model": "SG161222/RealVisXL_V4.0",
+    "base_license": "CreativeML Open RAIL++-M",
+    "reference_adapter": "h94/IP-Adapter (ip-adapter-plus_sdxl_vit-h)",
+    "adapter_license": "Apache-2.0",
+    "blocked_noncommercial_adapter": "h94/IP-Adapter-FaceID (InsightFace dependency)",
+    "note": "Anchor conditioning locks face structure, fur sheen and expensive costume beyond seed/prompt matching."
+  },
+  "views": {
+    "front": "character_packs/nexus_cinema/raja/front.png",
+    "three_quarter": "character_packs/nexus_cinema/raja/three_quarter.png",
+    "side_profile": "character_packs/nexus_cinema/raja/side_profile.png",
+    "full_body": "character_packs/nexus_cinema/raja/full_body.png",
+    "facial": "character_packs/nexus_cinema/raja/facial.png"
+  },
+  "turnaround_sheet": "character_packs/nexus_cinema/raja/turnaround_4angle_sheet.png",
+  "pack_sha256": "pending_image_generation",
+  "status": "designed_pending_image_generation"
+}

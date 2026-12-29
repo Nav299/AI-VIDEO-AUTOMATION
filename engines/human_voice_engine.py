@@ -290,6 +290,13 @@ KOKORO_CHARACTER_BLENDS: Dict[str, List[Tuple[str, float]]] = {
     "ks_presenter": [("am_adam", 0.65), ("bm_george", 0.35)],
     "virtual_teacher": [("af_bella", 0.60), ("af_sarah", 0.40)],
     "codexa_student": [("am_liam", 0.60), ("am_puck", 0.40)],
+
+    # ASTRA - The Awakening (original superhero fantasy pilot, NEXUS Cinema)
+    "aarav": [("am_liam", 0.60), ("am_adam", 0.40)],
+    "kaelith": [("bf_isabella", 0.60), ("ef_dora", 0.40)],
+    # Benchmark drama leads (realistic human drama, samples A-E)
+    "adi": [("am_puck", 0.60), ("am_liam", 0.40)],
+    "meera": [("af_sarah", 0.55), ("af_bella", 0.45)],
 }
 
 

@@ -1,0 +1,28 @@
+{
+  "channel_slug": "nexus_cinema",
+  "series": "the_little_hero",
+  "character_id": "chintu",
+  "name": "Chintu",
+  "species": "Macaque (brown-furred), young",
+  "appearance_invariants": "young slim macaque, rich chocolate-brown fur with cream chest/muzzle, amber-brown eyes, dark crown tuft, long arms, human-like bipedal build, bare feet",
+  "costume_invariants": "faded blue shirt (rolled left sleeve, small left-cuff knot), worn brown trousers, bare feet; scripted tear at hem/shoulder persists after Episode 1 Scene 3",
+  "voice_id": "nexus_chintu_young_warm",
+  "recommended_commercial_conditioning": {
+    "base_model": "SG161222/RealVisXL_V4.0",
+    "base_license": "CreativeML Open RAIL++-M",
+    "reference_adapter": "h94/IP-Adapter (ip-adapter-plus_sdxl_vit-h)",
+    "adapter_license": "Apache-2.0",
+    "blocked_noncommercial_adapter": "h94/IP-Adapter-FaceID (InsightFace dependency)",
+    "note": "Anchor conditioning locks face structure, fur palette and costume beyond seed/prompt matching."
+  },
+  "views": {
+    "front": "character_packs/nexus_cinema/chintu/front.png",
+    "three_quarter": "character_packs/nexus_cinema/chintu/three_quarter.png",
+    "side_profile": "character_packs/nexus_cinema/chintu/side_profile.png",
+    "full_body": "character_packs/nexus_cinema/chintu/full_body.png",
+    "facial": "character_packs/nexus_cinema/chintu/facial.png"
+  },
+  "turnaround_sheet": "character_packs/nexus_cinema/chintu/turnaround_4angle_sheet.png",
+  "pack_sha256": "pending_image_generation",
+  "status": "designed_pending_image_generation"
+}

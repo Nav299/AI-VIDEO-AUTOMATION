@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import MultiChannelMasterHub from "../components/MultiChannelMasterHub";
+import BenchmarkSamplesV2 from "../components/BenchmarkSamplesV2";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8000";
 
@@ -883,6 +884,8 @@ export default function StudioDashboard() {
       )}
 
       <MultiChannelMasterHub />
+
+      <BenchmarkSamplesV2 />
 
       <section className="card" style={{ marginBottom: 20, borderColor: "var(--accent-2)" }}>
         <h2>Cinematic Generative AI Video Studio (Primary Target)</h2>

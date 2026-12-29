@@ -1,0 +1,15 @@
+{
+  "id": "naveen321nrom/nexus-little-hero-charrefs-v1",
+  "title": "nexus-little-hero-charrefs-v1",
+  "code_file": "nexus-little-hero-charrefs-v1.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_tpu": "false",
+  "enable_internet": "true",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

@@ -187,3 +187,45 @@ Prior pilot *plans* (27–37s) were rejected quality-wise and replaced. Supersed
 - Story engines beyond Ep1 remain thinner (generic fallback shot builders for Ep2+ on WildHeart/KS; Cinema Ep2+ placeholders). Ep1 pilots are the deliverable of this correction round.
 - KS Codexa visuals use real studio UI captures + channel B-roll clips with narration explaining the hint ladder; no Codexa-specific screen capture existed in `ui_captures/` (only studio dashboards). Labelled IMPLEMENTED for the core tutoring loop demo, PLANNED for Virtual Teacher rollout.
 - View counts cannot be guaranteed; the work optimizes retention/quality signals honestly.
+
+---
+
+## ASTRA - The Awakening (original superhero-fantasy pilot, NEXUS Cinema second series)
+
+Founder-directed new original series on the existing `nexus_cinema` channel. Destiny Love Story ("Crossroad Letters") preserved untouched. No copyrighted characters, costumes, music or footage; zero spend.
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Design + dialogue | COMPLETE | Original characters Aarav (late-teens, rust-orange hoodie, backpack) and Kaelith (warrior guardian, dark-bronze armour, teal sash, energy spear). Kokoro blends `aarav` (am_liam 0.60 + am_adam 0.40) and `kaelith` (bf_isabella 0.60 + ef_dora 0.40) added to `engines/human_voice_engine.py` (verified in Kokoro inventory). 6 dialogue WAVs in `storage/kaggle_packages/astra_ep01_v3/inputs/` |
+| Render (Samples A-E sources) | COMPLETE | Kernel `naveen321nrom/nexus-astra-ep01-v3` COMPLETE: 10/10 clips, 480x832, 81 frames @16fps, RealVisXL_V4.0 keyframes -> Wan2.2-TI2V-5B. Motion verified programmatically (mean abs frame diff 10.6-69.9; no frozen/slideshow clips). Full sha256 manifest in kernel output |
+| Lipsync stage | COMPLETE | Kernel `naveen321nrom/nexus-astra-lipsync-v3` (`storage/kaggle_packages/astra_lipsync_v3/`): MuseTalk v1.5 SYNCED on scenes 4 (Aarav), 5 (Kaelith landing), 6 (Kaelith confrontation), report `succeeded=true`. Scenes 7/8/10 are full-body/profile/wide by design, so dialogue is mixed as voice-over (recorded in manifest) |
+| Master pilot | COMPLETE | `storage/multi_channel/nexus_cinema/astra_pilot/astra_ep01_master_v1_1080x1920.mp4` = 50.0s, sha256 `86117e442ef5b781...`, 1080x1920@24fps (native 480x832 upscaled). Original synthesized score (53.0s, D-minor heroic) + SFX (boom/whoosh/shimmer) + Kokoro dialogue; QA: blackdetect NONE, mean -19.9dB / max -0.6dB, dialogue-window RMS 0.11-0.15 vs score-only 0.044, all segment luminances healthy (78-131) |
+| Technical samples A-E | COMPLETE | `storage/multi_channel/nexus_cinema/astra_pilot/samples/`: A walk+run 10.0s, B face acting 10.0s, C hero entrance 5.0s, D power activation 5.0s, E action editing 10.0s. Plus `astra_contact_sheet_v1.png`, `thumbnails/astra_thumbnail_v1.png`, `astra_pilot_manifest.json` (models/licenses/defects) |
+| Registry + dashboard | COMPLETE | New `channel_series` "ASTRA - The Awakening" + Ep1 "The Awakening" `PILOT_READY`/`pending_review` (DB backup `storage/db/backups/nexus_studio_pre_astra_20261214T145645Z.db`; Destiny Ep1 verified unchanged). Review-wall handler patched to render one card per PILOT_READY Ep1 (now 5 cards incl. ASTRA with correct sha); `/api/episodes/{id}/pilot/video` serves the exact 55,124,085-byte master (HTTP 200 verified live) |
+| Tests + build | COMPLETE | Core suites 7 passed (cinematic pipeline, content brain, state machine/publishing); `backend.main` imports OK; Next.js production build passes, frontend restarted |
+
+### Known defects / honesty notes (ASTRA v1)
+- Engine plan was 53.0s; delivered 50.0s because native Wan clips are 5.06s and segments were capped at 5.0s to avoid loop jumps (still inside the 50-60s pilot requirement).
+- Synced scenes 4 and 5 freeze-pad their final ~1.5s (synced clip = dialogue + 0.35s inside a 5.0s segment); scene 6 needs no pad. Dialogue on scenes 7, 8, 10 is voice-over over power/profile/wide shots.
+- RealVisXL_V4.0 license to be verified on the HF card before monetisation (recorded in manifest). Final visual approval is the founder's - session model cannot view images; QA was programmatic.
+
+---
+
+## ASTRA Quality Rejection + Reference Benchmark (founder directive 2026-12-14)
+
+Founder rejected ASTRA v1 visual quality vs 5 reference AI short films ("disconnected AI-generated clips"). Full episode generation paused; benchmark-first workflow mandated. Investigation: `documentation/ASTRA_QUALITY_INVESTIGATION.md`, evidence `storage/upgrade_evidence/astra_quality_v2/investigation_report.json`.
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Reference videos located | COMPLETE (confirmation pending) | Downloads: 4.mp4 (114.5s), 5.mp4 (85.3s), 2.mp4/3.mp4/WhatsApp-8.52PM (10s each), all 480x864. `video.mp4` there is byte-identical to our ASTRA master (sha prefix `86117e442ef5`). Session model cannot view video; programmatic profiles only (motion/cuts/luma), no visual claims |
+| Root-cause investigation | COMPLETE | FaceMesh found faces in only 4/10 keyframes (walk/run/entrance/power/action = 0 faces at 480x832); sharpness lottery 129-1088 (acting shot softest); settings audit: independent txt2img keyframes seeds 5001-5010, NO identity conditioning, 12-step first-frame-only i2v, uniform 5s segments. Ranked causes in investigation doc |
+| Model benchmark (Wan2.2 tuned / Wan2.1-FLF2V-14B / LTX) | COMPLETE | Licenses verified via HF cards: Wan2.2-TI2V-5B + Wan2.1-FLF2V/I2V-14B = Apache-2.0; LTX-Video-0.9.8 = Lightricks Open Weights (commercial OK under $10M revenue); Wan2.1-VACE-1.3B = Apache-2.0. **13-14B class NOT viable on free Kaggle T4 (16GB VRAM/33.7GB RAM): 3 attempts all OOM-killed at load** (FLF2V-14B naive ~11min - also no FLF pipeline class in diffusers 0.42; LTX-13B naive ~6.5min; I2V-14B memopt w/ pre-encoded prompts ~14min). No further 14B attempts. Kernels COMPLETE: `nexus-bench-ti2v-v2` (A@720p 4077s drift 0.0288; B/D@480p ~1900s; VRAM 9.26GB), `nexus-bench-ti2v-wave2-v2` (C/E1/E4 @480p ~1900s each), `nexus-bench-vace-v2` v4 (D pose-control COMPLETE after ftfy-missing root-cause fix; 4647s anomaly, VRAM 4.15GB) |
+| Character reference library | COMPLETE | Original leads Adi (RealVisXL-V5.0 anchor s7102) + Meera (Juggernaut-XL-v9 anchor s7102). 18 library views + 10 scene frames via img2img identity chain. Gates (`libscenes_gates.json`): 28/28 faces detectable (ASTRA v1: 4/10), drift vs anchor 0.006-0.028 RMS (ASTRA v1 pairs: 0.137-0.177). Founder visual pick still pending via samples contact sheets |
+| Benchmark samples A-E | COMPLETE | 7 samples in `storage/upgrade_evidence/charlib_v2/samples_v2/` (A/B/C/D-TI2V/D-VACE/E1/E4, native res, dialogue muxed on C/E4, loudnorm verified). Dashboard section "ASTRA v2 Benchmark Samples A-E" live at :3000 via new `backend/benchmark_samples_router.py` (`/api/benchmark/samples`, range-streamed video verified HTTP 206/200). Founder package: `documentation/BENCHMARK_V2_FOUNDER_REVIEW.md`. Honest negatives: no measurable blink in any clip despite explicit prompts; E4 mouth near-static (aperture std 0.011); C drift proxy 0.4623 inconclusive (face-switch in two-shot) |
+| Pilot + scheduler integration | GATED | Only after founder visual approval of samples (decision checklist in BENCHMARK_V2_FOUNDER_REVIEW.md) |
+
+### Benchmark v2 completion (2026-12-15)
+- Kernels `nexus-bench-ti2v-v2`, `nexus-bench-ti2v-wave2-v2`, `nexus-bench-vace-v2` v4 all COMPLETE; outputs downloaded (`bench_ti2v_raw/`, `bench_ti2v_wave2_raw/`, `bench_vace_raw/`) with sha256 manifests preserved.
+- VACE v3 failure root-caused: diffusers 0.42 `WanVACEPipeline.prompt_clean` requires `ftfy`, absent on Kaggle → in-kernel pip install + module patch in v4.
+- Recommendation: Wan2.2-TI2V-5B tuned primary @480x832; 720p CU only on founder approval (2.1x cost); VACE-1.3B specialist pending D-pair visual verdict + wall-time retest (4647s anomaly vs TI2V 1886s).
+- Backend (:8000) + frontend (:3000, production build) restarted and verified live; zero spend maintained; all prior assets preserved (ASTRA v1, Destiny, v3 pilots untouched).

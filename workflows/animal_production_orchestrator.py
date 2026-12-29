@@ -37,6 +37,98 @@ CHANNEL_PATHS = {
     "nexus_cinema_human_archive": "storage/upgrade_evidence/nexus_cinema",
 }
 
+SHARED_ANIMAL_NEGATIVE_PROMPT = (
+    "blurry, deformed hands, extra limbs, missing limbs, malformed paws, distorted face, "
+    "flicker, watermark, text, logo, cartoon, anime, humanoid human face, animal-human hybrid, "
+    "distorted anatomy, furless, patchy fur, clothing drift, inconsistent costume"
+)
+
+CINEMATIC_TECHNIQUES: Dict[str, str] = {
+    # Character realism
+    "fur_anatomy": "detailed strand-level natural fur and believable animal facial anatomy",
+    "subsurface_ear_glow": "subtle warm subsurface light glow along thin ear edges",
+    "blinking_micro_expressions": "natural blinking, focused eye gaze, and subtle facial micro-expressions",
+    "fur_hair_dynamics": "natural fur and hair movement responding softly to motion and breeze",
+    "secondary_motion": "subtle chest breathing, natural head turns, and body weight shifts",
+    # Body and action
+    "grounded_foot_contact": "firm bare-foot ground contact and balanced bipedal stride",
+    "joint_muscle_deformation": "natural limb joint articulation and muscle movement",
+    "cloth_dynamics": "natural cloth folds and dynamic fabric movement in shirt, trousers, or sari",
+    "object_physics": "realistic two-handed grip, weight transfer, and natural object sway",
+    "upright_locomotion": "natural upright bipedal posture and expressive human-like gesture",
+    # Cinematography
+    "gi_ambient_occlusion": "soft global illumination bounce light and natural contact shadows",
+    "dof_bokeh": "natural shallow depth of field with soft background bokeh",
+    "natural_reflections": "subtle realistic reflections in eyes and smooth surfaces",
+    "volumetric_light": "soft atmospheric light shafts in air",
+    "controlled_tracking_camera": "smooth controlled tracking camera motion with natural framing",
+    "slow_motion_emphasis": "subtle dramatic slow-motion beat for emotional emphasis",
+}
+
+SHOT_TECHNIQUE_PRESETS: Dict[str, Tuple[str, ...]] = {
+    "S1-01": ("fur_anatomy", "secondary_motion", "object_physics", "gi_ambient_occlusion"),
+    "S1-02": ("blinking_micro_expressions", "cloth_dynamics", "object_physics", "dof_bokeh"),
+    "S2-01": ("grounded_foot_contact", "cloth_dynamics", "object_physics", "controlled_tracking_camera", "dof_bokeh"),
+    "S2-02": ("blinking_micro_expressions", "secondary_motion", "subsurface_ear_glow", "dof_bokeh"),
+    "S3-01": ("blinking_micro_expressions", "cloth_dynamics", "upright_locomotion", "gi_ambient_occlusion"),
+    "S3-02": ("joint_muscle_deformation", "object_physics", "cloth_dynamics", "controlled_tracking_camera"),
+    "S4-01": ("grounded_foot_contact", "object_physics", "fur_anatomy", "gi_ambient_occlusion"),
+    "S5-01": ("secondary_motion", "cloth_dynamics", "blinking_micro_expressions", "volumetric_light"),
+    "S6-01": ("blinking_micro_expressions", "subsurface_ear_glow", "secondary_motion", "dof_bokeh"),
+    "S6-02": ("blinking_micro_expressions", "fur_hair_dynamics", "slow_motion_emphasis", "dof_bokeh"),
+    "S7-01": ("object_physics", "natural_reflections", "volumetric_light", "slow_motion_emphasis"),
+}
+
+GRADE_FILTERS: Dict[str, str] = {
+    "warm_daylight": "eq=contrast=1.04:saturation=1.06,noise=alls=3:allf=t",
+    "interior_soft": "eq=contrast=1.02:saturation=0.96,colorbalance=bs=0.03:rs=-0.02,noise=alls=3:allf=t",
+    "dusk_cool": "eq=contrast=1.05:saturation=0.94,colorbalance=bs=0.06:rs=-0.04,noise=alls=3:allf=t",
+}
+
+
+def select_shot_techniques(
+    shot_id: str,
+    custom_techniques: Optional[Sequence[str]] = None,
+    min_techniques: int = 3,
+    max_techniques: int = 5,
+) -> List[str]:
+    """Select 3-5 cohesive cinematic techniques for a shot without stacking unrelated effects."""
+    chosen = list(custom_techniques) if custom_techniques is not None else list(
+        SHOT_TECHNIQUE_PRESETS.get(
+            shot_id,
+            ("fur_anatomy", "secondary_motion", "cloth_dynamics", "dof_bokeh"),
+        )
+    )
+    if not (min_techniques <= len(chosen) <= max_techniques):
+        raise ValueError(
+            f"Shot {shot_id} must use {min_techniques}-{max_techniques} techniques; got {len(chosen)}: {chosen}"
+        )
+    unknown = [t for t in chosen if t not in CINEMATIC_TECHNIQUES]
+    if unknown:
+        raise ValueError(f"Unknown cinematic technique(s) for {shot_id}: {unknown}")
+    return chosen
+
+
+def compose_cinematic_shot_prompt(
+    shot_id: str,
+    base_prompt: str,
+    tear_active: bool = False,
+    custom_techniques: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Build a focused shot prompt applying 3-5 relevant cinematic realism techniques and continuity invariants."""
+    techniques = select_shot_techniques(shot_id, custom_techniques=custom_techniques)
+    clauses = [base_prompt.strip().rstrip(".")]
+    if tear_active and "torn" not in base_prompt.lower():
+        clauses.append("Chintu wearing his torn faded blue shirt (shoulder tear visible)")
+    clauses.extend(CINEMATIC_TECHNIQUES[t] for t in techniques)
+    clauses.append("photorealistic 9:16 cinema film still")
+    return {
+        "shot_id": shot_id,
+        "techniques_applied": techniques,
+        "prompt": ", ".join(clauses),
+        "negative_prompt": SHARED_ANIMAL_NEGATIVE_PROMPT,
+    }
+
 
 class PipelineBlockedError(RuntimeError):
     """Raised cleanly when quota, dependency, duplicate-job, or QA gates block execution."""
@@ -538,20 +630,50 @@ def run_audio_quality_gate(
         }
 
 
-def load_episode_shot_plan(editing_manifest_path: Path, dialogue_md_path: Path) -> Dict[str, Any]:
-    """Parse Episode 1 editing manifest & dialogue table into structured shot & cue plans."""
+def load_episode_shot_plan(
+    editing_manifest_path: Path,
+    dialogue_md_path: Path,
+    screenplay_md_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Parse Episode 1 editing manifest, screenplay prompts, and dialogue table into structured shot & cue plans."""
+    screenplay_prompts: Dict[str, str] = {}
+    if screenplay_md_path is not None and screenplay_md_path.exists():
+        cur_shot: Optional[str] = None
+        for ln in screenplay_md_path.read_text(encoding="utf-8").splitlines():
+            sm = re.match(r"^-\s+\*\*(S\d-\d+)\s*\(", ln)
+            if sm:
+                cur_shot = sm.group(1).strip()
+                continue
+            if cur_shot:
+                pm = re.search(r'(?:Image prompt|Prompt):\s*"([^"]+)"', ln)
+                if pm:
+                    screenplay_prompts[cur_shot] = pm.group(1).strip()
+                    cur_shot = None
+
     shots: List[Dict[str, Any]] = []
     for line in editing_manifest_path.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^\|\s*(S\d-\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*(\d+(?:\.\d+)?)\s*s\s*\|\s*([^|]+)\|\s*([^|]+)\|", line)
         if m:
+            sid = m.group(1).strip()
+            tear_active = sid >= "S3-02"
+            base_desc = screenplay_prompts.get(sid) or f"{m.group(2).strip()}, {m.group(5).strip()}"
+            prompt_spec = compose_cinematic_shot_prompt(sid, base_desc, tear_active=tear_active)
+            grade_profile = (
+                "dusk_cool" if sid.startswith("S7")
+                else ("interior_soft" if sid.startswith(("S5", "S6")) else "warm_daylight")
+            )
             shots.append({
-                "shot_id": m.group(1).strip(),
+                "shot_id": sid,
                 "scene_desc": m.group(2).strip(),
                 "timecode": m.group(3).strip(),
                 "duration_s": float(m.group(4)),
                 "beat": m.group(5).strip(),
                 "characters": [c.strip().lower() for c in m.group(6).split(",") if c.strip()],
-                "tear_active": m.group(1).strip() >= "S3-02",
+                "tear_active": tear_active,
+                "grade_profile": grade_profile,
+                "techniques_applied": prompt_spec["techniques_applied"],
+                "cinematic_prompt": prompt_spec["prompt"],
+                "negative_prompt": prompt_spec["negative_prompt"],
             })
 
     cues: List[Dict[str, Any]] = []
@@ -637,18 +759,26 @@ def assemble_clean_episode(
     width: int = 1080,
     height: int = 1920,
     fps: int = 16,
+    cinematic_grade: bool = True,
+    shot_grades: Optional[Sequence[str]] = None,
 ) -> Path:
-    """Scale, trim/normalize, concatenate shots without burned subtitles, and mux mixed audio."""
+    """Scale, trim/normalize, apply optional subtle FFmpeg film grade/grain, concatenate without burned subs, and mux audio."""
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tdir = Path(tmp)
         norm_clips: List[Path] = []
         for idx, (clip_p, dur_s) in enumerate(clip_specs):
             out_seg = tdir / f"seg_{idx:02d}.mp4"
-            vf = (
-                f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-                f"crop={width}:{height},fps={fps},format=yuv420p"
-            )
+            vf_parts = [
+                f"scale={width}:{height}:force_original_aspect_ratio=increase",
+                f"crop={width}:{height}",
+                f"fps={fps}",
+            ]
+            if cinematic_grade:
+                g_key = shot_grades[idx] if shot_grades and idx < len(shot_grades) else "warm_daylight"
+                vf_parts.append(GRADE_FILTERS.get(g_key, GRADE_FILTERS["warm_daylight"]))
+            vf_parts.append("format=yuv420p")
+            vf = ",".join(vf_parts)
             proc = subprocess.run(
                 [
                     "ffmpeg", "-y", "-i", str(clip_p), "-t", f"{dur_s:.3f}",

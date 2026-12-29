@@ -21,6 +21,7 @@ from workflows.animal_production_orchestrator import (
     assemble_clean_episode,
     build_zero_gpu_audio_bed,
     check_gpu_quota_preflight,
+    compose_cinematic_shot_prompt,
     create_clean_thumbnail,
     generate_soft_srt,
     load_episode_shot_plan,
@@ -28,6 +29,7 @@ from workflows.animal_production_orchestrator import (
     poll_and_handle_job,
     run_audio_quality_gate,
     run_visual_quality_gate,
+    select_shot_techniques,
     sha256_file,
     submit_or_recover_kaggle_job,
     verify_charrefs_ready,
@@ -175,11 +177,43 @@ class TestAnimalAutomationPipeline(unittest.TestCase):
             self.assertFalse(res_retry_blk["submitted"])
             self.assertEqual(res_retry_blk["status"], "BLOCKED_RETRY_LIMIT")
 
+    def test_cinematic_prompt_3_to_5_rule_and_continuity(self) -> None:
+        studio_root = Path(r"C:\Users\navee\Desktop\NEXUS-AI-STUDIO")
+        plan = load_episode_shot_plan(
+            studio_root / "NEXUS_ANIMAL_CHANNEL" / "EDITING_MANIFEST.md",
+            studio_root / "NEXUS_ANIMAL_CHANNEL" / "EPISODE_DIALOGUE_NARRATION.md",
+            studio_root / "NEXUS_ANIMAL_CHANNEL" / "EPISODE_01_SCREENPLAY.md",
+        )
+        for shot in plan["shots"]:
+            techs = shot["techniques_applied"]
+            self.assertGreaterEqual(len(techs), 3, shot["shot_id"])
+            self.assertLessEqual(len(techs), 5, shot["shot_id"])
+            if shot["tear_active"]:
+                self.assertIn("torn", shot["cinematic_prompt"].lower(), shot["shot_id"])
+            if shot["shot_id"] == "S2-01":
+                self.assertNotIn("slow_motion_emphasis", techs)
+                self.assertNotIn("volumetric_light", techs)
+
+        with self.assertRaises(ValueError):
+            select_shot_techniques("S2-01", custom_techniques=["fur_anatomy", "cloth_dynamics"])
+        with self.assertRaises(ValueError):
+            select_shot_techniques(
+                "S2-01",
+                custom_techniques=[
+                    "fur_anatomy", "cloth_dynamics", "object_physics",
+                    "dof_bokeh", "volumetric_light", "slow_motion_emphasis",
+                ],
+            )
+        spec = compose_cinematic_shot_prompt("S6-01", "Over-shoulder courtyard conversation", tear_active=True)
+        self.assertIn("torn", spec["prompt"].lower())
+        self.assertIn("humanoid human face", spec["negative_prompt"])
+
     def test_download_integrity_and_zero_gpu_assembly_and_qa_gates(self) -> None:
         studio_root = Path(r"C:\Users\navee\Desktop\NEXUS-AI-STUDIO")
         plan = load_episode_shot_plan(
             studio_root / "NEXUS_ANIMAL_CHANNEL" / "EDITING_MANIFEST.md",
             studio_root / "NEXUS_ANIMAL_CHANNEL" / "EPISODE_DIALOGUE_NARRATION.md",
+            studio_root / "NEXUS_ANIMAL_CHANNEL" / "EPISODE_01_SCREENPLAY.md",
         )
         self.assertEqual(len(plan["shots"]), 11)
         self.assertEqual(plan["total_duration_s"], 57.0)
@@ -225,7 +259,13 @@ class TestAnimalAutomationPipeline(unittest.TestCase):
             self.assertTrue(run_audio_quality_gate(audio_mix)["passed"])
 
             master_mp4 = root / "THE_LITTLE_HERO_TEST_MASTER.mp4"
-            assemble_clean_episode([(clip_a, 3.0), (clip_b, 3.0)], audio_mix, master_mp4)
+            assemble_clean_episode(
+                [(clip_a, 3.0), (clip_b, 3.0)],
+                audio_mix,
+                master_mp4,
+                cinematic_grade=True,
+                shot_grades=["warm_daylight", "dusk_cool"],
+            )
             vis_qa = run_visual_quality_gate(master_mp4, min_width=1080, min_height=1920, min_duration_s=5.5)
             aud_qa = run_audio_quality_gate(master_mp4, min_duration_s=5.5)
             self.assertTrue(vis_qa["passed"], vis_qa)

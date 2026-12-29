@@ -1,8 +1,25 @@
 import json
+import sys
 from pathlib import Path
 
-pkg = Path(r"C:\Users\navee\Desktop\NEXUS-AI-STUDIO\storage\kaggle_packages\nexus_little_hero_ep01_chintu_v1")
+ROOT = Path(r"C:\Users\navee\Desktop\NEXUS-AI-STUDIO")
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from workflows.animal_production_orchestrator import compose_cinematic_shot_prompt
+
+pkg = ROOT / "storage" / "kaggle_packages" / "nexus_little_hero_ep01_chintu_v1"
 pkg.mkdir(parents=True, exist_ok=True)
+
+_BASE_S2_01 = (
+    "Cinematic 9:16 full-body side tracking shot, a young anthropomorphic brown macaque boy walking "
+    "naturally upright on two legs through a realistic Indian village market road, carrying a woven "
+    "fruit basket with both hands in front of him, faded blue shirt with rolled sleeves and a small "
+    "fabric knot at the left cuff, brown trousers, bare feet, detailed chocolate-brown fur with cream "
+    "muzzle and chest, expressive eyes, warm morning sunlight, market stalls and villagers softly "
+    "blurred in the background"
+)
+_SPEC = compose_cinematic_shot_prompt("S2-01", _BASE_S2_01, tear_active=False)
 
 script = r'''
 import gc, hashlib, html, json, os, re, time
@@ -25,22 +42,10 @@ print("cuda:", torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch
 
 WAN_ID = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 SEED = 9101
-NEG = (
-    "blurry, deformed hands, extra limbs, distorted face, flicker, watermark, text, cartoon, "
-    "anime, humanoid human face, animal-human hybrid, distorted anatomy, malformed paws, "
-    "furless, patchy fur, clothing drift, inconsistent costume"
-)
+TECHNIQUES_APPLIED = __TECHNIQUES_JSON__
+NEG = __NEG_JSON__
 # Shot S2-01: market walk — Chintu carries a fruit basket upright through a village market.
-PROMPT = (
-    "Cinematic 9:16 full-body side tracking shot, a young anthropomorphic brown macaque boy walking "
-    "naturally upright on two legs through a realistic Indian village market road, carrying a woven "
-    "fruit basket with both hands in front of him, faded blue shirt with rolled sleeves and a small "
-    "fabric knot at the left cuff, brown trousers, bare feet, natural walking pose with one foot "
-    "planted and the other swinging, arms swinging naturally, basket swinging slightly, detailed "
-    "chocolate-brown fur with cream muzzle and chest, expressive face, warm morning sunlight, "
-    "market stalls and villagers softly blurred in the background, realistic fur and fabric texture, "
-    "shallow depth of field, photorealistic film still"
-)
+PROMPT = __PROMPT_JSON__
 
 
 def sha256(path):
@@ -191,6 +196,7 @@ manifest["runs"].append({
     "phase": "i2v_clip_chintu_anchored",
     "file": clip_path.name,
     "start_image": ref_path,
+    "techniques_applied": TECHNIQUES_APPLIED,
     "prompt": PROMPT,
     "negative": NEG,
     "seed": SEED,
@@ -211,6 +217,12 @@ print(f"CLIP_DONE {clip_dt}s peak_vram {manifest['runs'][-1]['peak_vram_gb']}GB"
 (OUT / "clip_scene_01_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 print("EP01_CHINTU_FIRST_CLIP_DONE", flush=True)
 '''
+
+script = (
+    script.replace("__TECHNIQUES_JSON__", json.dumps(_SPEC["techniques_applied"]))
+    .replace("__NEG_JSON__", json.dumps(_SPEC["negative_prompt"]))
+    .replace("__PROMPT_JSON__", json.dumps(_SPEC["prompt"]))
+)
 
 nb = {
     "cells": [

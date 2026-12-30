@@ -28,6 +28,7 @@ YOUTUBE_OAUTH_SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",
     "https://www.googleapis.com/auth/yt-analytics.readonly",
+    "https://www.googleapis.com/auth/youtube.force-ssl",
 ]
 
 
@@ -643,7 +644,8 @@ class YouTubeOAuthWizard:
                 tok = token_post_fn("https://oauth2.googleapis.com/token", payload)
             else:
                 r = httpx.post("https://oauth2.googleapis.com/token", data=payload, timeout=20.0)
-                r.raise_for_status()
+                if r.status_code >= 400:
+                    raise RuntimeError(f"OAuth token refresh failed ({r.status_code}): {r.text[:220]}")
                 tok = r.json()
             expires_in = int(tok.get("expires_in") or 3600)
             vault.update(

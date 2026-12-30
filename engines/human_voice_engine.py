@@ -523,7 +523,25 @@ def synthesize_expressive_kokoro_turn(
     """Synthesize a human-paced turn via Kokoro-82M vector blend + breathing/pauses + studio acoustics."""
     t0 = time.perf_counter()
     prof = EMOTION_PROSODY_PROFILES.get((emotion or "warm").lower(), EMOTION_PROSODY_PROFILES["warm"])
-    kokoro_lang = "hi" if language == "hi" else ("en-gb" if voice_key == "elder_wise" else "en-us")
+    lang_low = (language or "en").strip().lower()
+    kokoro_lang_map = {
+        "hi": "hi",
+        "es": "es",
+        "fr": "fr-fr",
+        "fr-fr": "fr-fr",
+        "it": "it",
+        "pt": "pt-br",
+        "pt-br": "pt-br",
+        "ja": "ja",
+        "zh": "cmn",
+        "cmn": "cmn",
+    }
+    if lang_low in kokoro_lang_map:
+        kokoro_lang = kokoro_lang_map[lang_low]
+    elif voice_key == "elder_wise":
+        kokoro_lang = "en-gb"
+    else:
+        kokoro_lang = "en-us"
     voice_style = resolve_kokoro_blended_voice(kokoro_obj, voice_key)
 
     segments = split_acting_clauses(text, language=language)
@@ -537,11 +555,18 @@ def synthesize_expressive_kokoro_turn(
     chunks.append(np.zeros(int(sr_out * 0.06), dtype=np.float64))
 
     for idx, seg in enumerate(segments):
+        seg_txt = str(seg.get("text") or "").strip()
+        if not re.search(r"[A-Za-z0-9\u0900-\u097F\u0C00-\u0C7F\u0400-\u04FF\u0600-\u06FF\u3040-\u30FF\u4E00-\u9FFF]", seg_txt):
+            chunks.append(np.zeros(int(sr_out * 0.35), dtype=np.float64))
+            continue
         if seg.get("pre_breath"):
             chunks.append(_organic_breath_sample(sr_out, 0.20, breath_amp * 1.15, seed=23 + idx))
         seg_speed = base_speed * (0.90 if seg.get("cue") == "whisper" else 1.0)
-        audio_np, sr_out = kokoro_obj.create(seg["text"], voice=voice_style, speed=seg_speed, lang=kokoro_lang)
-        chunks.append(np.asarray(audio_np, dtype=np.float64).flatten())
+        try:
+            audio_np, sr_out = kokoro_obj.create(seg_txt, voice=voice_style, speed=seg_speed, lang=kokoro_lang)
+            chunks.append(np.asarray(audio_np, dtype=np.float64).flatten())
+        except ValueError:
+            chunks.append(np.zeros(int(sr_out * 0.35), dtype=np.float64))
         gap_s = max(0.06, float(seg.get("pause_after_s", 0.12)) * pause_scale)
         chunks.append(np.zeros(int(sr_out * gap_s), dtype=np.float64))
 

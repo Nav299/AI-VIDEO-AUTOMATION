@@ -39,7 +39,11 @@ def _try_llm_dialogue(
     lang_hint = (
         "Write all dialogue, hook, climax, and next-episode bridge in natural spoken Telugu script (తెలుగు) suitable for TTS."
         if language == "te"
-        else "Write all dialogue in crisp, natural spoken English (<=14 words/line)."
+        else (
+            "Write all dialogue, hook, climax, and next-episode bridge in natural conversational Hindi script (हिन्दी / देवनागरी) suitable for TTS."
+            if language == "hi"
+            else "Write all dialogue in crisp, natural spoken English (<=14 words/line)."
+        )
     )
     char_names = ", ".join(f"{c['name']} (id={c['id']}, voice={c.get('voice_id', 'narrator_warm')})" for c in characters)
     schema = {
@@ -265,6 +269,92 @@ def _compose_channel_episode_beats(
                 "text": txt,
             })
         return selected_te, []
+
+    if language == "hi":
+        hi_pools = [
+            [
+                f"अध्याय {ep}: {topic} के पीछे असली सच्चाई क्या है, आइए देखते हैं?",
+                f"एपिसोड {ep} में {topic} ने सबको हैरान क्यों कर दिया?",
+                f"{loc0_short} में {topic} से जुड़ा एक अनोखा सवाल सामने आया!",
+                f"{c0['name']}, क्या आपने {topic} में यह नया मोड़ देखा?",
+                f"अभी {topic} से जुड़ा सबसे बड़ा रहस्य खुलने वाला है!",
+            ],
+            [
+                f"{c0['name']}, {prev_hint} के बाद {loc0_short} में नया सुराग मिला है!",
+                f"[pause] {prev_hint} के सवाल का जवाब {a0} के पास छुपा लगता है।",
+                f"लेकिन {c1['name']}, {a0} के आसपास हालात तेज़ी से बदल रहे हैं!",
+                f"एपिसोड {ep} में {a0} इतना ज़रूरी क्यों हो गया, देखिए।",
+                f"सच कहूँ तो {loc0_short} में {a0} के निशान अभी भी ताज़ा हैं!",
+            ],
+            [
+                f"[sigh] रुकिए... {a0} के विवरण हमारी पुरानी सोच से बिल्कुल अलग हैं।",
+                f"{c1['name']} की बात सुनकर {a1} पर नया संदेह जागा।",
+                f"[pause] {a1} की एक छोटी सी चूक ने पूरी योजना बदल दी।",
+                f"ज़रा {a0} को ध्यान से देखिए, असली फ़र्क साफ़ दिखेगा।",
+                f"हमारे सामने दिख रहा {a1} का दृश्य कोई आम बात नहीं है।",
+            ],
+            [
+                f"धैर्य के साथ {loc0_short} के हर संकेत को ध्यान से परखते हैं।",
+                f"बिना घबराए {a0} और {a1} के बीच का रिश्ता समझते हैं।",
+                f"{c1['name']} के साथ से एपिसोड {ep} की चुनौती आसान हुई।",
+                f"सही समय पर {c0['name']} के विचार ने सबको हौसला दिया।",
+                f"दोनों ने मिलकर {loc0_short} में अगला कदम बढ़ाया।",
+            ],
+            [
+                f"{a1} के सबूत से {topic} का साफ़ जवाब मिल गया!",
+                f"यही असली मोड़ है—{a2} की गुत्थी अब सुलझ गई।",
+                f"आखिरकार {a0} के पीछे की असली वजह सामने आ ही गई।",
+                f"एपिसोड {ep} का लक्ष्य {a1} की मदद से पूरा हुआ!",
+                f"जिस {a2} की तलाश थी, वह यहीं सुरक्षित मिला।",
+            ],
+            [
+                f"देखिए! {topic} में सबसे बड़ा बदलाव अभी शुरू हुआ है।",
+                f"इस पल {c1['name']} के फ़ैसले ने कहानी का रुख मोड़ दिया!",
+                f"{a2} का नतीजा देखकर {c0['name']} की आँखों में चमक आ गई।",
+                f"उम्मीद से बढ़कर {loc0_short} में नई रोशनी दिखाई दी।",
+                f"अध्याय {ep} की असली कीमत यहीं साफ़ नज़र आई।",
+            ],
+            [
+                f"ईमानदार मेहनत से {a0} जैसी मुश्किलें भी रास्ता दिखाती हैं।",
+                f"{c2['name']} की बातों ने {topic} को नया मतलब दे दिया।",
+                f"आपसी भरोसे से {a1} की चुनौती आसानी से पार हो गई।",
+                f"शांत {loc0_short} में अब सुकून और भरोसा लौट आया है।",
+                f"हर छोटी कोशिश बड़ा बदलाव लाती है, यह साबित हो गया।",
+            ],
+            [
+                f"{prev_hint} से एपिसोड {ep} तक का सफ़र बहुत कुछ सिखा गया।",
+                f"{topic} के अनुभव ने आगे के रास्ते की मज़बूत नींव रखी।",
+                f"[pause] कल का संदेह आज साफ़ भरोसे में बदल चुका है।",
+                f"{c0['name']} और {c1['name']} नई ज़िम्मेदारी के लिए तैयार हैं।",
+                f"पुरानी गलतियाँ सुधारकर आगे बढ़ना ही असली जीत है।",
+            ],
+            [
+                f"अगले भाग में {loc1_short} पर कौन-सा नया राज़ इंतज़ार कर रहा है?",
+                f"आखिर एपिसोड {ep + 1} में {a2} का दरवाज़ा कौन खोलेगा?",
+                f"सूरज ढलने के बाद {loc1_short} से आई वह आवाज़ किसकी थी?",
+                f"अगले एपिसोड में {topic} की कहानी कौन-सा नया मोड़ लेगी!",
+                f"{loc1_short} में छुपे अगले सुराग के लिए जुड़े रहिए!",
+            ],
+        ]
+        hi_emos = ["curious", "tense", "concerned", "empathetic_soft", "determined", "excited", "warm_honest", "reflective_regret", "curious"]
+        hi_shots = ["establishing_wide", "medium_3q", "close_up_3q", "over_the_shoulder", "detail_insert", "reverse_close_up", "medium_two_shot", "close_up_reaction", "pull_back_horizon"]
+        hi_sfx = ["room_tone", "footsteps", "paper_turn", "wind_breeze", "sparkle", "chime", "room_tone", "wind_breeze", "sparkle"]
+        hi_chars = [c0, c1, c0, c1, c0, c1, c2, c0, c1]
+        selected_hi = []
+        for i in range(scene_count):
+            b_idx = i % 9
+            pool = hi_pools[b_idx]
+            txt = pool[_pick_variant(i, len(pool))]
+            if i >= 9:
+                txt = f"दृश्य {i + 1}: {loc0_short} में {a1} के बारे में {hi_chars[b_idx]['name']} ने गहराई से परखा।"
+            selected_hi.append({
+                "char": hi_chars[b_idx],
+                "emo": hi_emos[b_idx],
+                "shot": hi_shots[b_idx],
+                "sfx": hi_sfx[b_idx],
+                "text": txt,
+            })
+        return selected_hi, []
 
     if channel_slug == "knowledgestream_ai":
         product_focus = (
@@ -777,7 +867,7 @@ def build_dialogue_screenplay(
         camera_angle = shot_type
         is_reaction = bool(idx % 5 == 3 or "reaction" in shot_type)
         silence_hold_s = 0.45 if is_reaction else 0.0
-        eff_voice_id = "telugu_narrator" if language == "te" else spk_char.get("voice_id", "narrator_warm")
+        eff_voice_id = spk_char.get("voice_id", "narrator_warm")
 
         dialogue_lines.append({
             "line_id": f"line_{idx + 1:02d}",

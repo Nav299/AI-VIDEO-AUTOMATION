@@ -346,11 +346,14 @@ def compose_upgraded_realistic_episode(
             shutil.copy2(override, turn_wav)
             normalize_wav_ffmpeg_loudnorm(turn_wav, target_lufs=-16.0, target_sr=24000)
             backend_used = str(line.get("voice_backend") or "chatterbox_mit")
-        elif kokoro_obj is not None and language in {"en", "hi"} and voice_id != "telugu_narrator":
+        elif kokoro_obj is not None and language in {"en", "hi", "es", "fr", "it", "pt", "ja", "zh"} and voice_id != "telugu_narrator":
+            from engines.multi_voice_audio import resolve_character_voice_for_language
+
+            resolved_vk, _, _ = resolve_character_voice_for_language(voice_id, language=language)
             meta = synthesize_expressive_kokoro_turn(
                 kokoro_obj=kokoro_obj,
                 text=text,
-                voice_key=voice_id,
+                voice_key=resolved_vk,
                 emotion=emotion,
                 output_wav=turn_wav,
                 language=language,
@@ -580,7 +583,8 @@ def compose_upgraded_realistic_episode(
     hero_png = out_dir / "hero_frame.png"
     alt_png = out_dir / "alt_frame.png"
     third_png = out_dir / "third_frame.png"
-    subprocess.run(["ffmpeg", "-y", "-i", str(norm_clips[0]), "-frames:v", "1", str(hero_png)], capture_output=True, check=True, timeout=30)
+    # Seek past the 0.28s intro fade-in on norm_clips[0] so hero_frame/thumb_A is never pure black
+    subprocess.run(["ffmpeg", "-y", "-ss", "0.50", "-i", str(norm_clips[0]), "-frames:v", "1", str(hero_png)], capture_output=True, check=True, timeout=30)
     alt_src = norm_clips[min(len(norm_clips) - 1, max(0, len(norm_clips) // 2 - 1))]
     third_src = norm_clips[-1]
     subprocess.run(["ffmpeg", "-y", "-i", str(alt_src), "-frames:v", "1", str(alt_png)], capture_output=True, check=True, timeout=30)

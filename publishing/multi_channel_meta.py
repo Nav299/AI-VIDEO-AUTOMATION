@@ -30,6 +30,19 @@ class MultiChannelMetaService:
         self.oauth_wizard = MetaOAuthWizard(settings)
         self.graph_version = os.getenv("META_GRAPH_API_VERSION", "v22.0").strip() or "v22.0"
 
+    @staticmethod
+    def inspect_meta_multilingual_capabilities() -> Dict[str, Any]:
+        """Report exact Facebook/Instagram Graph API multilingual audio & caption capabilities honestly."""
+        return {
+            "meta_graph_api_multilingual_audio_tracks": False,
+            "meta_graph_api_ig_reels_srt_upload": False,
+            "in_app_meta_ai_voice_translation_available": True,
+            "recommended_no_duplicate_workflow": (
+                "Publish one clean watermark-free 9:16 Reel per channel/episode (no duplicate identical Reel spam); "
+                "use localized Reel captions/burned-in primary subtitles or enable Meta AI voice translation natively inside Instagram/Facebook Studio."
+            ),
+        }
+
     def stage_or_publish_reel(
         self,
         db: Session,

@@ -115,9 +115,57 @@ COMMERCIAL_VOICE_CATALOG: Dict[str, Dict[str, Any]] = {
         "commercial_ok": True,
         "attribution_required": True,
     },
+    "telugu_male": {
+        "backend": "piper",
+        "label": "Telugu Male Character (IndicVoices-R, TE)",
+        "language": "te",
+        "model_file": "te_IN-venkatesh-medium.onnx",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": -0.8,
+        "license": "CC BY 4.0 (AI4Bharat IndicVoices-R)",
+        "commercial_ok": True,
+        "attribution_required": True,
+    },
+    "telugu_female": {
+        "backend": "piper",
+        "label": "Telugu Female Character (IndicVoices-R, TE)",
+        "language": "te",
+        "model_file": "te_IN-venkatesh-medium.onnx",
+        "speaker_id": None,
+        "length_scale": 0.98,
+        "pitch_semitones": 1.6,
+        "license": "CC BY 4.0 (AI4Bharat IndicVoices-R)",
+        "commercial_ok": True,
+        "attribution_required": True,
+    },
+    "telugu_elder": {
+        "backend": "piper",
+        "label": "Telugu Elder Mentor (IndicVoices-R, TE)",
+        "language": "te",
+        "model_file": "te_IN-venkatesh-medium.onnx",
+        "speaker_id": None,
+        "length_scale": 1.08,
+        "pitch_semitones": -2.0,
+        "license": "CC BY 4.0 (AI4Bharat IndicVoices-R)",
+        "commercial_ok": True,
+        "attribution_required": True,
+    },
+    "telugu_youth": {
+        "backend": "piper",
+        "label": "Telugu Youth Character (IndicVoices-R, TE)",
+        "language": "te",
+        "model_file": "te_IN-venkatesh-medium.onnx",
+        "speaker_id": None,
+        "length_scale": 0.95,
+        "pitch_semitones": 2.2,
+        "license": "CC BY 4.0 (AI4Bharat IndicVoices-R)",
+        "commercial_ok": True,
+        "attribution_required": True,
+    },
     "hindi_female": {
         "backend": "kokoro",
-        "label": "Hindi Conversational Female (Kokoro hf_alpha, HI)",
+        "label": "Hindi Conversational Female (Kokoro hf_alpha/hf_beta, HI)",
         "language": "hi",
         "model_file": "kokoro-v1.0.int8.onnx",
         "kokoro_voice": "hf_alpha",
@@ -130,10 +178,101 @@ COMMERCIAL_VOICE_CATALOG: Dict[str, Dict[str, Any]] = {
     },
     "hindi_male": {
         "backend": "kokoro",
-        "label": "Hindi Conversational Male (Kokoro hm_omega, HI)",
+        "label": "Hindi Conversational Male (Kokoro hm_omega/hm_psi, HI)",
         "language": "hi",
         "model_file": "kokoro-v1.0.int8.onnx",
         "kokoro_voice": "hm_omega",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "spanish_female": {
+        "backend": "kokoro",
+        "label": "Spanish Conversational Female (Kokoro ef_dora, ES)",
+        "language": "es",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "ef_dora",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "spanish_male": {
+        "backend": "kokoro",
+        "label": "Spanish Conversational Male (Kokoro em_alex, ES)",
+        "language": "es",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "em_alex",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "french_female": {
+        "backend": "kokoro",
+        "label": "French Conversational Female (Kokoro ff_siwis, FR)",
+        "language": "fr",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "ff_siwis",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "italian_female": {
+        "backend": "kokoro",
+        "label": "Italian Conversational Female (Kokoro if_sara, IT)",
+        "language": "it",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "if_sara",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "portuguese_female": {
+        "backend": "kokoro",
+        "label": "Portuguese Conversational Female (Kokoro pf_dora, PT)",
+        "language": "pt",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "pf_dora",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "japanese_female": {
+        "backend": "kokoro",
+        "label": "Japanese Conversational Female (Kokoro jf_alpha, JA)",
+        "language": "ja",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "jf_alpha",
+        "speaker_id": None,
+        "length_scale": 1.00,
+        "pitch_semitones": 0.0,
+        "license": "Apache-2.0 (hexgrad/Kokoro-82M + kokoro-onnx)",
+        "commercial_ok": True,
+        "attribution_required": False,
+    },
+    "mandarin_female": {
+        "backend": "kokoro",
+        "label": "Mandarin Conversational Female (Kokoro zf_xiaoxiao, ZH)",
+        "language": "zh",
+        "model_file": "kokoro-v1.0.int8.onnx",
+        "kokoro_voice": "zf_xiaoxiao",
         "speaker_id": None,
         "length_scale": 1.00,
         "pitch_semitones": 0.0,
@@ -457,6 +596,80 @@ LIPSYNC_ENGINE_AUDIT: List[Dict[str, Any]] = [
 ]
 
 
+EXTENSIBLE_LANGUAGE_CATALOG: Dict[str, Dict[str, Any]] = {
+    "en": {"name": "English", "mandatory": True, "engine": "kokoro-v1.0.int8.onnx / piper", "license": "Apache-2.0 / CC0 / CC BY 4.0"},
+    "te": {"name": "Telugu", "mandatory": True, "engine": "te_IN-venkatesh-medium.onnx (Piper IndicVoices-R)", "license": "CC BY 4.0"},
+    "hi": {"name": "Hindi", "mandatory": True, "engine": "kokoro-v1.0.int8.onnx (hf_alpha, hf_beta, hm_omega, hm_psi)", "license": "Apache-2.0"},
+    "es": {"name": "Spanish", "mandatory": False, "engine": "kokoro-v1.0.int8.onnx (ef_dora, em_alex, em_santa)", "license": "Apache-2.0"},
+    "fr": {"name": "French", "mandatory": False, "engine": "kokoro-v1.0.int8.onnx (ff_siwis)", "license": "Apache-2.0"},
+    "it": {"name": "Italian", "mandatory": False, "engine": "kokoro-v1.0.int8.onnx (if_sara, im_nicola)", "license": "Apache-2.0"},
+    "pt": {"name": "Portuguese", "mandatory": False, "engine": "kokoro-v1.0.int8.onnx (pf_dora, pm_alex)", "license": "Apache-2.0"},
+    "ja": {"name": "Japanese", "mandatory": False, "engine": "kokoro-v1.0.int8.onnx (jf_alpha, jm_kumo)", "license": "Apache-2.0"},
+    "zh": {"name": "Mandarin", "mandatory": False, "engine": "kokoro-v1.0.int8.onnx (zf_xiaoxiao, zm_yunxi)", "license": "Apache-2.0"},
+    "ta": {"name": "Tamil", "mandatory": False, "engine": "extensible_adapter (ai4bharat/indic-parler-tts or Piper ta_IN ONNX)", "license": "Apache-2.0 (pending model install)"},
+    "kn": {"name": "Kannada", "mandatory": False, "engine": "extensible_adapter (ai4bharat/indic-parler-tts or Piper kn_IN ONNX)", "license": "Apache-2.0 (pending model install)"},
+    "ml": {"name": "Malayalam", "mandatory": False, "engine": "extensible_adapter (ai4bharat/indic-parler-tts or Piper ml_IN ONNX)", "license": "Apache-2.0 (pending model install)"},
+    "ar": {"name": "Arabic", "mandatory": False, "engine": "extensible_adapter (Piper ar_JO ONNX)", "license": "MIT (pending model install)"},
+}
+
+_FEMALE_VOICE_IDS = {
+    "narrator_warm", "companion_bright", "hero_female", "scientist_female", "hindi_female",
+    "kokoro_drama_female", "priya", "kavya", "ananya", "zuri", "mara", "tiki",
+    "maya_patel", "dr_sarah_chen", "dr_sarah_mitchell", "dr_elena_vasquez",
+    "expert_female_field", "expert_female_authoritative", "expert_female", "expert_female_warm",
+    "companion_female", "virtual_teacher", "kaelith", "meera", "telugu_female", "spanish_female", "french_female",
+}
+_ELDER_VOICE_IDS = {"elder_wise", "rajan", "rafiki", "mentor_elder", "narrator_timeless", "telugu_elder"}
+_YOUTH_VOICE_IDS = {"companion_bright", "tiki", "leo", "codexa_student", "rohit", "telugu_youth"}
+
+
+def resolve_character_voice_for_language(voice_id: str, language: str = "en") -> tuple[str, Dict[str, Any], float]:
+    """Map a character voice_id into a language-native commercial voice while preserving gender/age identity."""
+    vid = str(voice_id or "narrator_warm").strip()
+    lang = (language or "en").strip().lower().split("-")[0]
+    is_female = (vid in _FEMALE_VOICE_IDS) or ("female" in vid.lower())
+    is_elder = vid in _ELDER_VOICE_IDS
+    is_youth = vid in _YOUTH_VOICE_IDS
+
+    if lang == "te":
+        if is_elder:
+            key = "telugu_elder"
+        elif is_youth:
+            key = "telugu_youth"
+        elif is_female:
+            key = "telugu_female"
+        elif vid == "telugu_narrator":
+            key = "telugu_narrator"
+        else:
+            key = "telugu_male"
+        meta = COMMERCIAL_VOICE_CATALOG[key]
+        return key, meta, float(meta.get("pitch_semitones", 0.0))
+
+    if lang == "hi":
+        key = "hindi_female" if is_female else "hindi_male"
+        meta = COMMERCIAL_VOICE_CATALOG[key]
+        pitch_offset = -1.2 if is_elder else (0.8 if is_youth else 0.0)
+        return key, meta, pitch_offset
+
+    if lang in {"es", "fr", "it", "pt", "ja", "zh"}:
+        lang_defaults = {
+            "es": ("spanish_female", "spanish_male"),
+            "fr": ("french_female", "french_female"),
+            "it": ("italian_female", "italian_female"),
+            "pt": ("portuguese_female", "portuguese_female"),
+            "ja": ("japanese_female", "japanese_female"),
+            "zh": ("mandarin_female", "mandarin_female"),
+        }
+        f_key, m_key = lang_defaults[lang]
+        key = f_key if is_female else m_key
+        meta = COMMERCIAL_VOICE_CATALOG[key]
+        pitch_offset = -1.2 if is_elder else (0.8 if is_youth else 0.0)
+        return key, meta, pitch_offset
+
+    meta = COMMERCIAL_VOICE_CATALOG.get(vid, COMMERCIAL_VOICE_CATALOG["narrator_warm"])
+    return vid, meta, float(meta.get("pitch_semitones", 0.0))
+
+
 def voice_inventory_status() -> Dict[str, Any]:
     """Inspect installed commercial-safe Piper + Kokoro ONNX voices and honest multi-language readiness."""
     installed = []
@@ -492,8 +705,15 @@ def voice_inventory_status() -> Dict[str, Any]:
             missing.append(row)
 
     langs = sorted({r["language"] for r in installed})
+    extensible_languages = {
+        code: {
+            **spec,
+            "installed": code in langs,
+        }
+        for code, spec in EXTENSIBLE_LANGUAGE_CATALOG.items()
+    }
     hindi_note = (
-        "Commercial Apache-2.0 Kokoro-82M Hindi & English ONNX weights installed locally (hf_alpha, hm_omega; CC-BY-NC-SA Piper Hindi models excluded)."
+        "Commercial Apache-2.0 Kokoro-82M Hindi & English ONNX weights installed locally (hf_alpha, hf_beta, hm_omega, hm_psi; CC-BY-NC-SA Piper Hindi models excluded)."
         if kokoro_ready
         else "Commercial Hindi neural ONNX weights not installed yet (CC-BY-NC-SA Piper Hindi excluded; download Apache-2.0 kokoro-v1.0.int8.onnx + voices-v1.0.bin)."
     )
@@ -501,6 +721,7 @@ def voice_inventory_status() -> Dict[str, Any]:
         "installed_commercial_voices": installed,
         "missing_voices": missing,
         "supported_languages": langs,
+        "extensible_languages": extensible_languages,
         "hindi_note": hindi_note,
         "lipsync_audit": LIPSYNC_ENGINE_AUDIT,
         "upgraded_voice_benchmark_catalog": _get_voice_catalog_eval(),
@@ -591,17 +812,7 @@ class MultiSpeakerAudioEngine:
     ) -> Dict[str, Any]:
         """Synthesize one dialogue turn with speaker-distinct voice + emotion cadence & tempo fit."""
         output_wav.parent.mkdir(parents=True, exist_ok=True)
-        if language == "te" and voice_id != "telugu_narrator":
-            meta = COMMERCIAL_VOICE_CATALOG["telugu_narrator"]
-        elif language == "hi":
-            if voice_id in {"hindi_female", "hindi_male"}:
-                meta = COMMERCIAL_VOICE_CATALOG[voice_id]
-            elif any(tok in voice_id for tok in ("male", "host", "elder")) and "female" not in voice_id:
-                meta = COMMERCIAL_VOICE_CATALOG["hindi_male"]
-            else:
-                meta = COMMERCIAL_VOICE_CATALOG["hindi_female"]
-        else:
-            meta = COMMERCIAL_VOICE_CATALOG.get(voice_id, COMMERCIAL_VOICE_CATALOG["narrator_warm"])
+        resolved_voice_key, meta, semitones = resolve_character_voice_for_language(voice_id, language=language)
 
         backend = meta.get("backend", "piper")
         model_file = meta["model_file"]
@@ -614,7 +825,7 @@ class MultiSpeakerAudioEngine:
             synth_meta = synthesize_expressive_kokoro_turn(
                 kokoro_obj=kokoro,
                 text=text,
-                voice_key=str(meta.get("kokoro_voice") if voice_id not in {"host_male", "scientist_female", "elder_wise", "narrator_warm", "companion_bright", "hero_male", "hindi_male", "hindi_female"} else voice_id),
+                voice_key=resolved_voice_key,
                 emotion=emotion,
                 output_wav=raw_wav,
                 language=str(meta.get("language") or language),
@@ -634,7 +845,9 @@ class MultiSpeakerAudioEngine:
                 "tense": 0.96,
                 "sad": 1.12,
                 "empathetic": 1.08,
+                "empathetic_soft": 1.08,
                 "reflective": 1.10,
+                "reflective_regret": 1.10,
                 "whisper": 1.15,
             }.get(emotion.lower(), 1.0)
             length_scale = round(float(meta["length_scale"]) * emo_rate, 3)
@@ -652,7 +865,6 @@ class MultiSpeakerAudioEngine:
                 voice.synthesize_wav(spoken_piper, wf, syn_config=SynthesisConfig(**syn_kwargs))
 
         # Apply subtle character pitch shift when configured cleanly via FFmpeg
-        semitones = float(meta["pitch_semitones"])
         if abs(semitones) > 0.05:
             with wave.open(str(raw_wav), "rb") as wf:
                 sr = wf.getframerate()

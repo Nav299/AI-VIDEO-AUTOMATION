@@ -256,6 +256,8 @@ class MultiChannelYouTubeService:
         licensing_cleared: bool = False,
         human_approved: bool = False,
         attribution_footer: str = "",
+        localizations: Optional[Dict[str, Dict[str, str]]] = None,
+        caption_tracks: Optional[Dict[str, str]] = None,
     ) -> ChannelPublishJob:
         """Create a channel-isolated YouTube publish job with cross-channel & kill-switch guards."""
         full_description = description.strip()
@@ -395,12 +397,15 @@ class MultiChannelYouTubeService:
                     ],
                 )
                 youtube = build("youtube", "v3", credentials=creds)
+                default_lang = str(channel.default_language or "en").strip() or "en"
                 body = {
                     "snippet": {
                         "title": title[:98],
                         "description": full_description[:4800],
                         "tags": json.loads(channel.metadata_defaults_json or "{}").get("tags", []),
                         "categoryId": json.loads(channel.metadata_defaults_json or "{}").get("category_id", "22"),
+                        "defaultLanguage": default_lang,
+                        "defaultAudioLanguage": default_lang,
                     },
                     "status": {
                         "privacyStatus": "private",
@@ -408,13 +413,34 @@ class MultiChannelYouTubeService:
                         "containsSyntheticMedia": True,
                     },
                 }
+                clean_locs = self._sanitize_localizations(localizations)
+                insert_part = "snippet,status"
+                if clean_locs:
+                    body["localizations"] = clean_locs
+                    insert_part = "snippet,status,localizations"
                 media = MediaFileUpload(str(video_path), chunksize=-1, resumable=True)
-                res = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
+                res = youtube.videos().insert(part=insert_part, body=body, media_body=media).execute()
                 external_id = str(res["id"])
                 status = "UPLOADED_PRIVATE"
                 audit.append(
                     f"[{_now_iso()}] Verified channel {ident.get('actual_channel_id')} & uploaded privately: video_id={external_id}"
                 )
+                if clean_locs:
+                    audit.append(f"[{_now_iso()}] Attached YouTube localized metadata for languages={sorted(clean_locs.keys())}.")
+                if caption_tracks:
+                    for cap_lang, srt_file in caption_tracks.items():
+                        srt_p = Path(srt_file)
+                        if srt_p.exists():
+                            try:
+                                cap_media = MediaFileUpload(str(srt_p), mimetype="application/x-subrip", resumable=False)
+                                youtube.captions().insert(
+                                    part="snippet",
+                                    body={"snippet": {"videoId": external_id, "language": cap_lang, "name": f"{cap_lang.upper()} Subtitles", "isDraft": False}},
+                                    media_body=cap_media,
+                                ).execute()
+                                audit.append(f"[{_now_iso()}] Uploaded YouTube caption track ({cap_lang}) for video_id={external_id}.")
+                            except Exception as cap_exc:
+                                audit.append(f"[{_now_iso()}] Caption upload warning ({cap_lang}): {str(cap_exc)[:160]}")
                 try:
                     v_check = youtube.videos().list(part="status,processingDetails", id=external_id).execute()
                     v_items = v_check.get("items") or []
@@ -890,6 +916,104 @@ class MultiChannelYouTubeService:
         db.commit()
         db.refresh(job)
         return job
+
+    @staticmethod
+    def _sanitize_localizations(localizations: Optional[Dict[str, Dict[str, str]]]) -> Dict[str, Dict[str, str]]:
+        out: Dict[str, Dict[str, str]] = {}
+        for lg, payload in (localizations or {}).items():
+            code = str(lg or "").strip()
+            if not code or not isinstance(payload, dict):
+                continue
+            t = str(payload.get("title") or "").strip()[:100]
+            d = str(payload.get("description") or "").strip()[:4900]
+            if t:
+                out[code] = {"title": t, "description": d}
+        return out
+
+    def upload_video_captions(
+        self,
+        db: Session,
+        channel: ChannelProfile,
+        job: ChannelPublishJob,
+        language: str,
+        srt_path: Path,
+        name: Optional[str] = None,
+        post_fn: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Upload a pre-timed UTF-8 SRT subtitle track via YouTube Data API v3 `captions.insert`."""
+        if not job.external_video_id:
+            raise ValueError("Video must complete upload (external_video_id) before uploading captions.")
+        if not srt_path.exists() or srt_path.stat().st_size == 0:
+            raise ValueError(f"Subtitle file missing or empty: {srt_path}")
+        lang_code = str(language or "en").strip()
+        track_name = (name or f"{lang_code.upper()} Subtitles")[:150]
+        if post_fn is not None:
+            res = post_fn(
+                "https://www.googleapis.com/upload/youtube/v3/captions?part=snippet",
+                language=lang_code,
+                video_id=job.external_video_id,
+                name=track_name,
+                srt_bytes=srt_path.read_bytes(),
+            )
+        else:
+            from google.oauth2.credentials import Credentials
+            from googleapiclient.discovery import build
+            from googleapiclient.http import MediaFileUpload
+
+            loaded = self.oauth_wizard.ensure_valid_access_token(channel) or self.oauth_wizard.load_channel_credentials(channel)
+            if not loaded or not loaded.get("access_token"):
+                raise ValueError(f"OAuth credentials missing/unconnected for channel '{channel.slug}'.")
+            creds = Credentials(
+                token=loaded.get("access_token"),
+                refresh_token=loaded["refresh_token"],
+                token_uri="https://oauth2.googleapis.com/token",
+                client_id=loaded["client_id"],
+                client_secret=loaded["client_secret"],
+                scopes=[
+                    "https://www.googleapis.com/auth/youtube.force-ssl",
+                    "https://www.googleapis.com/auth/youtube.upload",
+                ],
+            )
+            yt = build("youtube", "v3", credentials=creds)
+            media = MediaFileUpload(str(srt_path), mimetype="application/x-subrip", resumable=False)
+            res = yt.captions().insert(
+                part="snippet",
+                body={"snippet": {"videoId": job.external_video_id, "language": lang_code, "name": track_name, "isDraft": False}},
+                media_body=media,
+            ).execute()
+
+        audit = json.loads(job.audit_log_json or "[]")
+        audit.append(f"[{_now_iso()}] Uploaded YouTube caption track ({lang_code}) for video_id={job.external_video_id}.")
+        job.audit_log_json = json.dumps(audit)
+        db.commit()
+        db.refresh(job)
+        return {"ok": True, "video_id": job.external_video_id, "language": lang_code, "caption_response": res}
+
+    def inspect_multilingual_capabilities(self, channel: ChannelProfile) -> Dict[str, Any]:
+        """Verify live channel status & report exact YouTube Data API v3 vs YouTube Studio MLA capabilities."""
+        ident = self.verify_channel_identity(channel)
+        yt_status = ident.get("youtube_status") or {}
+        return {
+            "channel_slug": channel.slug,
+            "channel_name": channel.name,
+            "oauth_status": ident.get("status"),
+            "identity_verified": bool(ident.get("identity_verified")),
+            "youtube_channel_id": ident.get("actual_channel_id") or channel.youtube_channel_ref,
+            "long_uploads_status": yt_status.get("longUploadsStatus"),
+            "advanced_features_api_observable": False,
+            "advanced_features_note": (
+                "YouTube Data API v3 exposes longUploadsStatus (Intermediate features), but does not expose a direct "
+                "multiLanguageAudioEligible flag; verify Advanced Features eligibility in YouTube Studio -> Settings -> Channel -> Feature eligibility."
+            ),
+            "api_supported_multilingual_delivery": {
+                "videos_localizations": True,
+                "captions_insert_srt": True,
+                "audio_tracks_insert": False,
+            },
+            "youtube_studio_manual_step": (
+                "Upload the exported 48kHz AAC `.m4a` tracks under YouTube Studio -> Subtitles/Languages -> Add Language -> Audio."
+            ),
+        }
 
     def set_video_thumbnail(
         self,

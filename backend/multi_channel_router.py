@@ -1344,6 +1344,7 @@ def preview_future_telugu_channel_profiles(request: Request) -> Dict[str, Any]:
 def localize_episode_en_te_and_export_mla(
     episode_id: str,
     request: Request,
+    languages: Optional[str] = Query(default=None),
     _: None = Depends(require_studio_admin),
 ) -> Dict[str, Any]:
     from publishing.localization_mla import export_episode_localization_and_mla
@@ -1354,7 +1355,12 @@ def localize_episode_en_te_and_export_mla(
             raise HTTPException(status_code=404, detail="Episode not found.")
         ch = db.get(ChannelProfile, ep.channel_id)
         sr = db.get(SeriesBible, ep.series_id)
-        return export_episode_localization_and_mla(_settings(request), ch, sr, ep, languages=["en", "te"])
+        langs = (
+            [x.strip().lower() for x in languages.split(",") if x.strip()]
+            if languages
+            else json.loads((ch.supported_languages_json if ch else None) or '["en", "te", "hi"]')
+        )
+        return export_episode_localization_and_mla(_settings(request), ch, sr, ep, languages=langs)
 
 
 @router.post("/episodes/{episode_id}/instagram-prepare")

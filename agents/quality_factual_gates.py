@@ -47,6 +47,7 @@ def evaluate_channel_quality_gates(
     scene_clip_paths: Optional[List[str]] = None,
     identity_audit: Optional[Dict[str, Any]] = None,
     lipsync_report: Optional[Dict[str, Any]] = None,
+    continuity_audit: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run holistic Section 10 quality, factual accuracy, COPPA & licensing gate checks."""
     blockers: List[str] = []
@@ -196,6 +197,22 @@ def evaluate_channel_quality_gates(
         }
         if sync_broken:
             blockers.append("LIPSYNC_DEFECT_BLOCKED: Visibly incorrect or desynchronized mouth movement blocked from approval.")
+
+    if continuity_audit is not None and continuity_audit.get("checked"):
+        cont_ok = bool(continuity_audit.get("passed")) and float(continuity_audit.get("min_transition_similarity", 1.0)) >= 0.42
+        bad_cont = continuity_audit.get("defective_scene_indices") or []
+        checks["scene_continuity"] = {
+            "clips_audited": continuity_audit.get("clips_audited", 0),
+            "min_transition_similarity": continuity_audit.get("min_transition_similarity", 0.0),
+            "mean_transition_similarity": continuity_audit.get("mean_transition_similarity", 0.0),
+            "defective_scene_indices": bad_cont,
+            "passed": cont_ok,
+        }
+        if not cont_ok:
+            blockers.append(
+                f"SCENE_CONTINUITY_DEFECT_BLOCKED: Abrupt visual discontinuity or low-motion detected in scenes {bad_cont} "
+                f"(min_sim={continuity_audit.get('min_transition_similarity')}). Regenerate defective scenes cleanly."
+            )
 
     # 6. License & execution-provider audit
     lic = MusicDirectorAgent.audit_project_licensing(

@@ -797,10 +797,37 @@ class RealismInspector:
         avg_motion = float(np.mean(motion_vals)) if motion_vals else 0.0
         max_luma_jump = float(np.max(luma_vals) - np.min(luma_vals)) if len(luma_vals) >= 2 else 0.0
 
+        # Real end-frame-to-start-frame scene continuity & channel motion audit
+        continuity_audit = CharacterConsistencyManager.audit_scene_continuity_sequence(
+            norm_clips[:12],
+            channel_slug=channel_slug,
+            dialogue_lines=dialogue_lines,
+        )
+        existing_bad = {int(d["scene_index"]) for d in defective_scenes}
+        for cr in continuity_audit.get("clip_reports") or []:
+            c_idx = int(cr.get("scene_index") or 0)
+            c_flags = list(cr.get("flags") or [])
+            if c_flags:
+                if c_idx in existing_bad:
+                    for ds in defective_scenes:
+                        if int(ds["scene_index"]) == c_idx:
+                            ds["flags"] = sorted(set([*ds["flags"], *c_flags]))
+                else:
+                    defective_scenes.append({"scene_index": c_idx, "clip": cr.get("clip", f"scene_{c_idx:02d}"), "flags": c_flags})
+                    existing_bad.add(c_idx)
+
         facial_score = round(min(10.0, max(3.0, 5.5 + (avg_sharp / 140.0) * 3.5)), 2) if clip_stats else 5.0
         body_score = round(min(10.0, max(3.0, 8.6 if 0.6 <= avg_motion <= 22.0 else 5.8)), 2) if clip_stats else 5.0
         temporal_score = round(min(10.0, max(3.0, 8.6 - len(defective_scenes) * 0.9)), 2) if clip_stats else 5.0
-        continuity_score = round(min(10.0, max(3.5, 8.8 - max(0.0, max_luma_jump - 45.0) * 0.05)), 2) if len(luma_vals) >= 2 else 5.0
+        min_sim = float(continuity_audit.get("min_transition_similarity", 1.0)) if continuity_audit.get("checked") else 1.0
+        mean_sim = float(continuity_audit.get("mean_transition_similarity", 1.0)) if continuity_audit.get("checked") else 1.0
+        if len(luma_vals) >= 2 and continuity_audit.get("checked"):
+            raw_cont = 3.0 + (min_sim * 3.2) + (mean_sim * 3.8) - max(0.0, max_luma_jump - 55.0) * 0.04
+            continuity_score = round(min(10.0, max(2.5, raw_cont)), 2)
+        elif len(luma_vals) >= 2:
+            continuity_score = round(min(10.0, max(3.5, 8.8 - max(0.0, max_luma_jump - 45.0) * 0.05)), 2)
+        else:
+            continuity_score = 5.0
         audio_clarity_score = round(9.0 if (probe.get("has_audio") and clip_r < 0.002 and zero_sil < 0.10) else 6.2, 2)
 
         # 10. Story engagement (unique non-repetitive lines + opening hook + duration >= 45s)
@@ -876,6 +903,7 @@ class RealismInspector:
             "lipsync_status": ls_rep or {"is_neural_lipsync": False, "mode": "timed_dialogue_no_neural_lipsync"},
             "audio_metrics": audio_metrics,
             "clip_metrics": clip_stats,
+            "scene_continuity_audit": continuity_audit,
             "character_consistency": char_consistency_detail,
             "commercial_rights": lic,
             "defective_scenes": defective_scenes,
@@ -887,6 +915,8 @@ class RealismInspector:
                 "selective_retry_recommended_indices": sorted({int(d["scene_index"]) for d in defective_scenes})[:remaining_retries],
             },
             "automated_checks_only_note": "Automated metrics require founder visual + listening review before approval.",
+            "human_listening_acceptance": "pending_founder_playback",
+            "human_visual_acceptance": "pending_founder_review",
             "auto_approve_allowed": False,
             "human_approval_required": True,
         }

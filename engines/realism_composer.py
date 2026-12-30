@@ -410,24 +410,35 @@ def compose_upgraded_realistic_episode(
         padded_wavs.append(pad_wav)
         clip_durations.append(scene_dur)
 
-        # Context-aware transition intent (overlap dissolve ONLY when explicit soft_dissolve & idx < n)
-        trans_out = str(line.get("transition_out") or ("soft_dissolve" if (channel_slug != "nexus_cinema" and idx % 4 == 0) else "hard_cut"))
+        # Context-aware transition intent (continuity dissolve across scene changes; clean fade out on last scene)
+        from engines.character_consistency import get_channel_visual_bible
+
+        ch_bible = get_channel_visual_bible(channel_slug)
+        ch_cb = ch_bible["ffmpeg_colorbalance"]
+        ch_gr = ch_bible["ffmpeg_grade"]
+        trans_out = str(line.get("transition_out") or ("soft_dissolve" if idx < len(scene_clips) else "fade_out"))
         if idx == len(scene_clips):
             trans_out = "fade_out"
         transitions_used.append(trans_out)
-        dissolve_pad = 0.18 if trans_out == "soft_dissolve" else 0.0
+        dissolve_pad = 0.24 if trans_out == "soft_dissolve" else 0.0
         clip_render_dur = round(scene_dur + dissolve_pad, 3)
 
-        # Gentle exposure continuity calibration toward median scene luma without flattening dark cave/night shots
+        # Calibrate exposure & channel color temperature toward unified palette without crushing shadows
         cur_luma = clip_lumas[idx - 1]
-        gamma_adj = 1.04
+        gamma_adj = 1.03
+        bright_adj = float(ch_gr.get("brightness", 0.005))
         if cur_luma < 42.0:
             gamma_adj = 1.15
         elif cur_luma > 105.0 and median_luma < 85.0:
-            gamma_adj = 0.94
+            gamma_adj = 0.88
+            bright_adj = -0.025
 
         norm_c = out_dir / f"norm_{idx:02d}_{width}x{height}.mp4"
-        base_vf = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,eq=gamma={gamma_adj:.2f}:contrast=1.05:saturation=1.06:brightness=0.015,noise=alls=3:allf=t,fps=24"
+        base_vf = (
+            f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,"
+            f"eq=gamma={gamma_adj:.2f}:contrast={ch_gr['contrast']:.2f}:saturation={ch_gr['saturation']:.2f}:brightness={bright_adj:.3f},"
+            f"colorbalance={ch_cb},noise=alls=2:allf=t,fps=24"
+        )
         if idx == 1:
             base_vf += ",fade=t=in:st=0:d=0.28"
         elif idx == len(scene_clips):
@@ -502,7 +513,7 @@ def compose_upgraded_realistic_episode(
             subprocess.run(
                 [
                     "ffmpeg", "-y", "-i", str(norm_clips[i_seg]), "-i", str(norm_clips[i_seg + 1]),
-                    "-filter_complex", f"[0:v][1:v]xfade=transition=fade:duration=0.18:offset={off_s:.3f}[vout]",
+                    "-filter_complex", f"[0:v][1:v]xfade=transition=fade:duration=0.24:offset={off_s:.3f}[vout]",
                     "-map", "[vout]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "24",
                     str(pair_out),
                 ],

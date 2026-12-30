@@ -814,6 +814,15 @@ def build_dialogue_screenplay(
         c_partner = char_list[(idx + 1) % len(char_list)]
         db_item = det_beats[idx % len(det_beats)]
 
+        from engines.character_consistency import get_channel_visual_bible
+
+        bible = get_channel_visual_bible(channel_slug)
+        bible_lights = bible.get("lighting_palette") or [base[3]]
+        bible_cams = bible.get("camera_movements") or [base[2]]
+        bible_ambs = bible.get("ambient_cues") or [base[4]]
+        channel_style = str(bible.get("style_directive") or style_directive)
+        channel_neg = str(bible.get("negative_additions") or "")
+
         if llm_scenes:
             ls = llm_scenes[idx % len(llm_scenes)]
             raw_spk = str(ls.get("speaker_id") or c_primary["id"])
@@ -821,24 +830,26 @@ def build_dialogue_screenplay(
             text = str(ls.get("dialogue") or db_item["text"]).strip()
             emotion = str(ls.get("emotion") or base[1])
             action = str(ls.get("visual_action") or f"{spk_char['name']} reacts with {emotion} expression alongside {c_partner['name']}")
-            camera = str(ls.get("camera") or base[2])
-            lighting = str(ls.get("lighting") or base[3])
-            ambient = str(ls.get("ambient_sound") or base[4])
+            camera = str(ls.get("camera") or bible_cams[idx % len(bible_cams)])
+            lighting = str(ls.get("lighting") or bible_lights[idx % len(bible_lights)])
+            ambient = str(ls.get("ambient_sound") or bible_ambs[idx % len(bible_ambs)])
             shot_type = angles[idx % len(angles)]
             sfx_cue = db_item.get("sfx", "room_tone")
         else:
             spk_char = db_item["char"]
             text = str(db_item["text"]).strip()
             emotion = str(db_item["emo"] or base[1])
-            camera = base[2]
-            lighting = base[3]
-            ambient = base[4]
+            camera = bible_cams[idx % len(bible_cams)]
+            lighting = bible_lights[idx % len(bible_lights)]
+            ambient = bible_ambs[idx % len(bible_ambs)]
             shot_type = str(db_item.get("shot") or angles[idx % len(angles)])
             sfx_cue = str(db_item.get("sfx") or "room_tone")
             action = (
                 f"{spk_char['name']} ({spk_char.get('clothing', '')}, {spk_char.get('accessories', '')}) "
                 f"in {shot_type} framing reacts with {emotion} expression near {loc} during Ep {episode_number} ('{episode_title}')"
             )
+            if language == "en" and text:
+                action = f"{action} — visual concept: {text[:100]}"
 
         words = text.split()
         if len(words) > 15:
@@ -856,12 +867,12 @@ def build_dialogue_screenplay(
             + ")"
         )
         t2i_prompt = (
-            f"{style_directive}, vertical 9:16 single unified cinematic frame, {shot_type}, {bible_block}, {action}, "
-            f"setting: {loc}, consistent lighting: {lighting}, {camera}, 35mm shallow depth of field, clean natural eye contact"
+            f"{channel_style}, vertical 9:16 single unified cinematic frame, {shot_type}, {bible_block}, {action}, "
+            f"setting: {loc}, lighting: {lighting}, camera: {camera}"
         )
         i2v_prompt = (
             f"Smooth natural motion ({shot_type}): {spk_char['name']} keeping locked appearance ({spk_char['clothing']}), "
-            f"subtle natural blink and believable {emotion} expression, {camera}, stable lighting and anatomy"
+            f"subtle natural blink and believable {emotion} expression, {camera}, stable lighting and continuity from previous shot"
         )
 
         camera_angle = shot_type
@@ -903,9 +914,11 @@ def build_dialogue_screenplay(
             "sfx_cue": sfx_cue,
             "active_speakers": [spk_char["id"]],
             "primary_character_id": spk_char["id"],
+            "environment_anchor": loc,
+            "continue_from_prev": idx > 0,
             "t2i_prompt": t2i_prompt,
             "i2v_prompt": i2v_prompt,
-            "negative_prompt": f"split screen, collage, multi-panel, blurry, deformed hands, extra fingers, distorted faces, flicker, text overlay, watermark, {extra_neg}",
+            "negative_prompt": f"split screen, collage, multi-panel, blurry, deformed hands, extra fingers, distorted faces, flicker, text overlay, watermark, {extra_neg}, {channel_neg}".strip(" ,"),
             "seed": int(seed_root) + episode_number * 100 + idx + 1,
             "narration_text": text,
             "emotion": emotion,

@@ -4,12 +4,129 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
+
+
+CHANNEL_VISUAL_BIBLES: Dict[str, Dict[str, Any]] = {
+    "knowledgestream_ai": {
+        "visual_style": "Clean technical educational studio & accurate vector UI/system diagrams",
+        "style_directive": "crisp educational tech visualization, accurate system diagram overlays, clean obsidian-slate studio backdrop, zero chaotic painterly clutter",
+        "lighting_palette": [
+            "crisp neutral cobalt-white studio key light",
+            "clean slate dark-mode UI contrast illumination",
+            "balanced overhead softbox clarity lighting",
+            "focused screen telemetry rim highlight",
+        ],
+        "camera_movements": [
+            "steady subtle push-in over live diagram focal point",
+            "smooth horizontal pan across workflow modules",
+            "locked tripod presenter medium close-up with gentle zoom",
+        ],
+        "ambient_cues": ["clean studio room tone", "subtle soft keyboard clicks", "gentle UI confirmation hum"],
+        "negative_additions": "blurry illegible text, garbled map labels, surreal fantasy landscape, heavy film sepia",
+        "ffmpeg_colorbalance": "rs=-0.04:gs=0.00:bs=0.06:rm=-0.03:gm=0.00:bm=0.05",
+        "ffmpeg_grade": {"contrast": 1.07, "saturation": 1.04, "brightness": 0.01},
+        "target_motion_min": 0.5,
+        "transition_mode": "dissolve",
+    },
+    "nexus_cinema": {
+        "visual_style": "Photorealistic 35mm emotional short-film cinema with consistent actors & film grain",
+        "style_directive": "photorealistic 35mm cinema still, consistent facial identity and wardrobe, natural skin tone, warm tungsten-amber practicals against teal shadow depth, shallow depth of field",
+        "lighting_palette": [
+            "warm amber tungsten practical key against moody rain-blue shadows",
+            "soft window-diffused golden rim light on faces",
+            "intimate moody chiaroscuro interior bounce light",
+            "golden dusk streetlamp reflection with deep shadow roll-off",
+        ],
+        "camera_movements": [
+            "slow intimate dolly push-in on actor expression",
+            "smooth lateral tracking shot keeping locked headroom",
+            "steady over-the-shoulder two-shot breathing motion",
+        ],
+        "ambient_cues": ["gentle rain on cafe glass", "quiet ambient interior room tone", "distant warm street murmur"],
+        "negative_additions": "cartoon, anime, neon cyberpunk clash, age morphing, silver hair drift, plastic CGI skin",
+        "ffmpeg_colorbalance": "rs=0.03:gs=0.01:bs=-0.03:rm=0.02:gm=0.00:bm=-0.02",
+        "ffmpeg_grade": {"contrast": 1.06, "saturation": 1.05, "brightness": 0.005},
+        "target_motion_min": 0.65,
+        "transition_mode": "dissolve",
+    },
+    "origins_uncovered": {
+        "visual_style": "Historically accurate archaeological & documentary reconstructions",
+        "style_directive": "museum-grade historical documentary cinematography, authentic ancient material textures (stone, ash, ochre, ember, terracotta), realistic period accuracy, natural chiaroscuro",
+        "lighting_palette": [
+            "warm firelight ember glow across carved stone and bone texture",
+            "natural diffused archaeological dig overcast daylight",
+            "cool slate laboratory spectroscopy illumination with amber specimen spot",
+            "golden dusk ancient horizon light across weathered rock",
+        ],
+        "camera_movements": [
+            "smooth documentary slow crane reveal across excavation layer",
+            "steady macro pan over artifact stratigraphy and ash bands",
+            "controlled slow push-in toward primary historical subject",
+        ],
+        "ambient_cues": ["subtle cave breeze resonance", "soft crackling hearth ember", "quiet museum archive tone"],
+        "negative_additions": "modern neon plastics, sci-fi holograms, bright synthetic cartoon colors, anachronistic clothing",
+        "ffmpeg_colorbalance": "rs=0.04:gs=0.01:bs=-0.05:rm=0.03:gm=0.00:bm=-0.04",
+        "ffmpeg_grade": {"contrast": 1.06, "saturation": 0.98, "brightness": 0.0},
+        "target_motion_min": 0.6,
+        "transition_mode": "dissolve",
+    },
+    "wildheart_stories": {
+        "visual_style": "Expressive stylized animal animation with locked character markings & forest continuity",
+        "style_directive": "expressive 3D/painterly wildlife cinema still, locked animal anatomy, crisp soft fur detail, emerald scarf continuity, warm sunlit forest depth of field",
+        "lighting_palette": [
+            "warm golden morning light filtering through forest canopy",
+            "soft dappled sunlit moss clearing glow",
+            "warm cozy twilight golden rim around fur silhouettes",
+            "gentle amber sunrise rays across woodland path",
+        ],
+        "camera_movements": [
+            "gentle eye-level tracking alongside animal protagonists",
+            "smooth slow push-in capturing expressive ear and eye emotion",
+            "soft crane rise over sunlit forest clearing",
+        ],
+        "ambient_cues": ["soft woodland breeze through leaves", "gentle distant forest birdsong", "soft mossy footsteps"],
+        "negative_additions": "morphed extra limbs, distorted snout, dark horror gloom, floating neon glyphs, photoreal human office",
+        "ffmpeg_colorbalance": "rs=0.03:gs=0.02:bs=-0.03:rm=0.02:gm=0.02:bm=-0.02",
+        "ffmpeg_grade": {"contrast": 1.05, "saturation": 1.09, "brightness": 0.015},
+        "target_motion_min": 0.7,
+        "transition_mode": "dissolve",
+    },
+    "beyond_reality": {
+        "visual_style": "Scientifically grounded orbital physics & speculative Earth simulation cinema",
+        "style_directive": "scientifically grounded orbital & planetary simulation still, unified deep-space obsidian sky (#060B18) with cyan holographic telemetry rim (#22D3EE) and subtle solar amber horizon glow (#F59E0B), realistic atmospheric scattering, persistent observatory & Earth visual language",
+        "lighting_palette": [
+            "cool deep-space orbital horizon rim light with subtle solar amber terminator",
+            "dark-obsidian orbital bridge cyan telemetry bounce light on matte slate metal",
+            "unified atmospheric twilight blue-slate contrast across planetary surface",
+            "clean orbital starlight key with subtle cyan instrumentation reflection",
+        ],
+        "camera_movements": [
+            "slow weightless orbital arc gliding smoothly around subject",
+            "steady slow push-in through observatory viewport onto planetary curvature",
+            "smooth continuous planetary drift matching orbital mechanics velocity",
+        ],
+        "ambient_cues": ["deep orbital observatory hum", "subtle telemetry pulse", "soft atmospheric wind simulation"],
+        "negative_additions": "harsh neon orange-red cartoon desert, disjointed stock wallpaper clash, garbled unreadable text screens, bright chartreuse jungle mismatch, sunlit canopy",
+        "ffmpeg_colorbalance": "rs=-0.05:gs=-0.01:bs=0.06:rm=-0.04:gm=-0.01:bm=0.05",
+        "ffmpeg_grade": {"contrast": 1.08, "saturation": 0.94, "brightness": 0.005},
+        "target_motion_min": 2.4,
+        "transition_mode": "dissolve",
+    },
+}
+
+
+def get_channel_visual_bible(channel_slug: str) -> Dict[str, Any]:
+    """Return channel-specific visual aesthetic, lighting, camera & continuity profile."""
+    slug = "wildheart_stories" if channel_slug == "wildheart_tales" else str(channel_slug or "").strip()
+    return dict(CHANNEL_VISUAL_BIBLES.get(slug, CHANNEL_VISUAL_BIBLES["nexus_cinema"]))
 
 
 ANGLE_SPECS: List[Tuple[str, str, Tuple[float, float, float, float]]] = [
@@ -211,6 +328,247 @@ class CharacterConsistencyManager:
             "scene_reports": scene_reports,
         }
 
+    def register_visual_references(
+        self,
+        channel_slug: str,
+        characters: Optional[List[Dict[str, Any]]] = None,
+        environments: Optional[List[str]] = None,
+        key_objects: Optional[List[str]] = None,
+        anchor_images: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, Any]:
+        """Persist recurring characters, environments, objects & channel visual bible into registry JSON."""
+        bible = get_channel_visual_bible(channel_slug)
+        ch_dir = self.packs_root / channel_slug
+        ch_dir.mkdir(parents=True, exist_ok=True)
+        reg_path = ch_dir / "visual_references.json"
+        existing: Dict[str, Any] = {}
+        if reg_path.exists():
+            try:
+                existing = json.loads(reg_path.read_text(encoding="utf-8"))
+            except Exception:
+                existing = {}
+
+        char_map: Dict[str, Any] = dict(existing.get("characters") or {})
+        for c in characters or []:
+            cid = str(c.get("id") or c.get("name") or "").strip()
+            if cid:
+                char_map[cid] = {
+                    "id": cid,
+                    "name": c.get("name") or cid,
+                    "appearance": c.get("appearance") or "",
+                    "clothing": c.get("clothing") or "",
+                    "voice_id": c.get("voice_id") or "",
+                }
+
+        env_list = sorted({*(existing.get("environments") or []), *(str(e).strip() for e in (environments or []) if str(e).strip())})
+        obj_list = sorted({*(existing.get("key_objects") or []), *(str(o).strip() for o in (key_objects or []) if str(o).strip())})
+        img_map = dict(existing.get("anchor_images") or {})
+        for k, p_str in (anchor_images or {}).items():
+            if p_str and Path(p_str).exists():
+                img_map[k] = str(p_str)
+
+        payload = {
+            "channel_slug": channel_slug,
+            "visual_style": bible["visual_style"],
+            "style_directive": bible["style_directive"],
+            "characters": char_map,
+            "environments": env_list,
+            "key_objects": obj_list,
+            "anchor_images": img_map,
+        }
+        reg_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        return {"registry_path": str(reg_path), **payload}
+
+    @staticmethod
+    def _extract_clip_boundary_frames(clip_path: Path, tmp_dir: Path, idx: int) -> Tuple[Optional[Image.Image], Optional[Image.Image], Optional[Image.Image], float]:
+        """Extract start, mid, end frames + duration cleanly via FFmpeg without requiring OpenCV."""
+        pr = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(clip_path)],
+            capture_output=True, text=True, timeout=20,
+        )
+        dur = 0.0
+        try:
+            dur = float(json.loads(pr.stdout or "{}").get("format", {}).get("duration") or 0.0)
+        except Exception:
+            dur = 0.0
+        p0 = tmp_dir / f"b_{idx:02d}_start.png"
+        pm = tmp_dir / f"b_{idx:02d}_mid.png"
+        pe = tmp_dir / f"b_{idx:02d}_end.png"
+        try:
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "0.05", "-i", str(clip_path), "-frames:v", "1", str(p0)], check=True, capture_output=True, timeout=20)
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{max(0.1, dur * 0.5):.2f}", "-i", str(clip_path), "-frames:v", "1", str(pm)], check=True, capture_output=True, timeout=20)
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-sseof", "-0.1", "-i", str(clip_path), "-frames:v", "1", str(pe)], check=True, capture_output=True, timeout=20)
+            return (
+                Image.open(p0).convert("RGB"),
+                Image.open(pm).convert("RGB"),
+                Image.open(pe).convert("RGB"),
+                dur,
+            )
+        except Exception:
+            return None, None, None, dur
+
+    @classmethod
+    def audit_scene_continuity_sequence(
+        cls,
+        clip_paths: List[Path],
+        channel_slug: str = "nexus_cinema",
+        dialogue_lines: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        """Audit consecutive scene color/lighting continuity, motion energy & narration alignment."""
+        bible = get_channel_visual_bible(channel_slug)
+        min_motion = float(bible.get("target_motion_min", 0.5))
+        transitions: List[Dict[str, Any]] = []
+        clip_reports: List[Dict[str, Any]] = []
+        defective_indices: List[int] = []
+
+        valid_clips = [Path(c) for c in clip_paths if Path(c).exists()]
+        if not valid_clips:
+            return {
+                "checked": False,
+                "clips_audited": 0,
+                "transitions": [],
+                "clip_reports": [],
+                "defective_scene_indices": [],
+                "min_transition_similarity": 0.0,
+                "mean_transition_similarity": 0.0,
+                "mean_motion": 0.0,
+                "passed": False,
+            }
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            prev_end_img: Optional[Image.Image] = None
+            prev_luma: Optional[float] = None
+            sims: List[float] = []
+            motions: List[float] = []
+
+            for idx, cp in enumerate(valid_clips, start=1):
+                im0, imm, ime, dur = cls._extract_clip_boundary_frames(cp, td_p, idx)
+                if im0 is None or imm is None or ime is None:
+                    clip_reports.append({"scene_index": idx, "clip": cp.name, "error": "frame_extract_failed"})
+                    defective_indices.append(idx)
+                    continue
+
+                a0 = np.asarray(im0.resize((128, 224)), dtype=np.float32)
+                am = np.asarray(imm.resize((128, 224)), dtype=np.float32)
+                ae = np.asarray(ime.resize((128, 224)), dtype=np.float32)
+                motion_mid = float(np.mean(np.abs(am - a0)))
+                motion_end = float(np.mean(np.abs(ae - a0)))
+                mean_luma = float(np.mean(a0))
+                motions.append(motion_mid)
+
+                flags: List[str] = []
+                sim_prev = 1.0
+                luma_jump = 0.0
+                if prev_end_img is not None and prev_luma is not None:
+                    sim_prev = _rgb_hist_cosine(prev_end_img, im0)
+                    luma_jump = abs(mean_luma - prev_luma)
+                    sims.append(sim_prev)
+                    if sim_prev < 0.42 or (sim_prev < 0.58 and luma_jump > 36.0):
+                        flags.append("abrupt_scene_continuity_break")
+                    transitions.append({
+                        "from_scene": idx - 1,
+                        "to_scene": idx,
+                        "prev_end_to_start_sim": round(sim_prev, 3),
+                        "luma_jump": round(luma_jump, 2),
+                        "continuous": "abrupt_scene_continuity_break" not in flags,
+                    })
+
+                if motion_mid < min_motion:
+                    flags.append("near_static_or_low_motion")
+
+                if flags:
+                    defective_indices.append(idx)
+
+                clip_reports.append({
+                    "scene_index": idx,
+                    "clip": cp.name,
+                    "duration_s": round(dur, 2),
+                    "mean_luma": round(mean_luma, 2),
+                    "motion_mid": round(motion_mid, 2),
+                    "motion_end": round(motion_end, 2),
+                    "prev_end_to_start_sim": round(sim_prev, 3),
+                    "luma_jump": round(luma_jump, 2),
+                    "flags": flags,
+                })
+                prev_end_img = ime
+                prev_luma = float(np.mean(ae))
+
+        min_sim = min(sims) if sims else 1.0
+        mean_sim = float(np.mean(sims)) if sims else 1.0
+        mean_mot = float(np.mean(motions)) if motions else 0.0
+        passed = (len(defective_indices) == 0) and (min_sim >= 0.42)
+        return {
+            "checked": True,
+            "clips_audited": len(clip_reports),
+            "transitions": transitions,
+            "clip_reports": clip_reports,
+            "defective_scene_indices": sorted(set(defective_indices)),
+            "min_transition_similarity": round(min_sim, 3),
+            "mean_transition_similarity": round(mean_sim, 3),
+            "mean_motion": round(mean_mot, 2),
+            "passed": bool(passed),
+        }
+
+    @staticmethod
+    def repair_discontinuous_scene_clip(
+        src_clip: Path,
+        out_clip: Path,
+        channel_slug: str,
+        target_duration_s: float = 5.05,
+        enhance_motion: bool = True,
+        target_luma: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """Selectively re-grade & inject smooth optical motion on ONE defective clip without touching healthy scenes."""
+        out_clip.parent.mkdir(parents=True, exist_ok=True)
+        bible = get_channel_visual_bible(channel_slug)
+        cb = bible["ffmpeg_colorbalance"]
+        gr = bible["ffmpeg_grade"]
+
+        gamma_val = 1.0
+        bright_val = float(gr.get("brightness", 0.0))
+        with tempfile.TemporaryDirectory() as td:
+            probe_png = Path(td) / "probe.png"
+            try:
+                subprocess.run(
+                    ["ffmpeg", "-y", "-v", "error", "-ss", "0.2", "-i", str(src_clip), "-frames:v", "1", str(probe_png)],
+                    check=True, capture_output=True, timeout=20,
+                )
+                luma = float(np.mean(np.asarray(Image.open(probe_png).convert("RGB").resize((64, 64)), dtype=np.float32)))
+                if target_luma is not None and luma > 1.0:
+                    ratio = max(0.75, min(1.30, target_luma / luma))
+                    gamma_val = round(0.88 if ratio < 0.88 else (1.16 if ratio > 1.16 else ratio), 3)
+                elif channel_slug == "beyond_reality" and luma > 105.0:
+                    gamma_val = 0.84
+                    bright_val = -0.04
+            except Exception:
+                pass
+
+        vf_parts = [
+            f"eq=gamma={gamma_val:.3f}:contrast={gr['contrast']:.2f}:saturation={gr['saturation']:.2f}:brightness={bright_val:.3f}",
+            f"colorbalance={cb}",
+        ]
+        if enhance_motion:
+            vf_parts.append(
+                "scale=1188:2112:flags=bicubic,"
+                "crop=w='1080':h='1920':x='round(54*(1-t/5.2))':y='round(48*(t/5.2))'"
+            )
+        else:
+            vf_parts.append("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920")
+        vf_parts.append("setsar=1,fps=24")
+
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(src_clip),
+                "-t", f"{max(4.5, target_duration_s):.3f}",
+                "-vf", ",".join(vf_parts),
+                "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
+                str(out_clip),
+            ],
+            check=True, capture_output=True, timeout=90,
+        )
+        return {"repaired_clip": str(out_clip), "channel_slug": channel_slug, "gamma_applied": gamma_val}
+
     @staticmethod
     def selective_scene_repair(
         existing_clips: List[Path],
@@ -302,12 +660,12 @@ class CharacterConsistencyManager:
             "import imageio, numpy as np, torch\n"
             "from PIL import Image\n"
             "from transformers import CLIPVisionModelWithProjection\n"
-            "from diffusers import AutoencoderKL, StableDiffusionXLPipeline, LTXImageToVideoPipeline\n\n"
+            "from diffusers import AutoencoderKL, StableDiffusionXLPipeline, StableDiffusionXLImg2ImgPipeline, LTXImageToVideoPipeline\n\n"
             "OUT_DIR = Path('/kaggle/working/ipadapter_outputs')\n"
             "OUT_DIR.mkdir(parents=True, exist_ok=True)\n"
             f"SPEC_B64 = '{spec_b64}'\n"
             "spec = json.loads(base64.b64decode(SPEC_B64).decode('utf-8'))\n"
-            "neg = 'silver hair, grey streaks, old aged skin, blue jacket, deformed teeth, malformed hands, extra fingers, text artifact, watermark'\n\n"
+            "neg = 'silver hair, grey streaks, old aged skin, deformed teeth, malformed hands, extra fingers, text artifact, watermark, abrupt neon color clash'\n\n"
             "anchors = {}\n"
             "for k, b64s in (spec.get('anchors_b64') or {}).items():\n"
             "    im = Image.open(io.BytesIO(base64.b64decode(b64s))).convert('RGB')\n"
@@ -317,47 +675,50 @@ class CharacterConsistencyManager:
             "img_enc = CLIPVisionModelWithProjection.from_pretrained('h94/IP-Adapter', subfolder='models/image_encoder', torch_dtype=torch.float16)\n"
             "pipe = StableDiffusionXLPipeline.from_pretrained('SG161222/RealVisXL_V4.0', vae=vae, image_encoder=img_enc, torch_dtype=torch.float16, variant='fp16', use_safetensors=True).to('cuda:0')\n"
             "pipe.load_ip_adapter('h94/IP-Adapter', subfolder='sdxl_models', weight_name='ip-adapter-plus_sdxl_vit-h.safetensors')\n"
-            "pipe.set_ip_adapter_scale(float(spec.get('adapter_scale', 0.62)))\n\n"
+            "pipe.set_ip_adapter_scale(float(spec.get('adapter_scale', 0.62)))\n"
+            "img2img = StableDiffusionXLImg2ImgPipeline(**pipe.components)\n\n"
             "# 1. Generate GENUINE neural multi-angle references (front, 3/4, side_profile, full_body)\n"
             "angle_prompts = {\n"
-            "    'front': 'front facing close portrait looking straight at camera, consistent hair & signature wardrobe, soft cafe light',\n"
-            "    'three_quarter': 'three-quarter 45-degree portrait warm directional rim light, consistent costume and age',\n"
-            "    'side_profile': 'clean 90-degree side profile portrait preserving jawline nose and exact dark hair',\n"
-            "    'full_body': 'full-body standing frame in cafe corridor preserving exact shirt jacket trousers and proportions',\n"
+            "    'front': 'front facing close portrait looking straight at camera, consistent hair & signature wardrobe, matched scene lighting',\n"
+            "    'three_quarter': 'three-quarter 45-degree portrait directional rim light, consistent costume and age',\n"
+            "    'side_profile': 'clean 90-degree side profile portrait preserving jawline nose and hair',\n"
+            "    'full_body': 'full-body standing frame preserving exact attire and proportions',\n"
             "}\n"
             "for ck, ref_im in anchors.items():\n"
             "    for a_name in spec.get('reference_angles', ['front', 'three_quarter', 'side_profile', 'full_body']):\n"
             "        out_a = OUT_DIR / f'{ck}_{a_name}_ipadapter.png'\n"
             "        img_a = pipe(prompt=f\"{ck}, {angle_prompts.get(a_name, a_name)}\", ip_adapter_image=ref_im, negative_prompt=neg, width=512, height=896, num_inference_steps=24, guidance_scale=5.5, generator=torch.Generator('cuda').manual_seed(7701)).images[0].resize((480, 832))\n"
             "        img_a.save(out_a)\n\n"
-            "# 2. Repair defective scenes conditioned on anchor reference\n"
-            "repaired_refs = []\n"
+            "# 2. Chain scene generation: generate keyframe -> animate -> extract last frame as continuity seed for next scene\n"
+            "ltx = LTXImageToVideoPipeline.from_pretrained('Lightricks/LTX-Video-0.9.5', torch_dtype=torch.float16, low_cpu_mem_usage=True)\n"
+            "ltx.enable_model_cpu_offload(); ltx.vae.enable_tiling()\n"
+            "manifest = []\n"
+            "prev_end_img = None\n"
             "for sc in spec.get('scenes', []):\n"
             "    idx = int(sc.get('scene_index', 1))\n"
             "    ck = sc.get('character_key') or (next(iter(anchors.keys()), None))\n"
             "    ref_im = anchors.get(ck)\n"
-            "    kwargs = {'prompt': sc.get('prompt', 'cinematic portrait in rain cafe'), 'negative_prompt': neg, 'width': 512, 'height': 896, 'num_inference_steps': 24, 'guidance_scale': 5.8, 'generator': torch.Generator('cuda').manual_seed(8100 + idx)}\n"
+            "    base_kw = {'prompt': sc.get('prompt', 'cinematic continuous shot'), 'negative_prompt': neg, 'guidance_scale': 5.8, 'generator': torch.Generator('cuda').manual_seed(8100 + idx)}\n"
             "    if ref_im is not None:\n"
-            "        kwargs['ip_adapter_image'] = ref_im\n"
-            "    kf = pipe(**kwargs).images[0].resize((480, 832))\n"
+            "        base_kw['ip_adapter_image'] = ref_im\n"
+            "    if prev_end_img is not None and sc.get('continue_from_prev', True):\n"
+            "        kf = img2img(image=prev_end_img.resize((512, 896)), strength=float(sc.get('continuity_strength', 0.68)), num_inference_steps=24, **base_kw).images[0].resize((480, 832))\n"
+            "    else:\n"
+            "        kf = pipe(width=512, height=896, num_inference_steps=24, **base_kw).images[0].resize((480, 832))\n"
             "    kf_p = OUT_DIR / f'repaired_ref_{idx:02d}.png'\n"
             "    kf.save(kf_p)\n"
-            "    repaired_refs.append((idx, sc, kf_p))\n"
-            "del pipe, vae, img_enc\n"
-            "gc.collect(); torch.cuda.empty_cache()\n\n"
-            "# 3. Animate repaired keyframes with Lightricks/LTX-Video-0.9.5 (LTX Open RAIL-M)\n"
-            "ltx = LTXImageToVideoPipeline.from_pretrained('Lightricks/LTX-Video-0.9.5', torch_dtype=torch.float16, low_cpu_mem_usage=True)\n"
-            "ltx.enable_model_cpu_offload(); ltx.vae.enable_tiling()\n"
-            "manifest = []\n"
-            "for idx, sc, kf_p in repaired_refs:\n"
             "    t0 = time.time()\n"
-            "    frames = ltx(image=Image.open(kf_p).convert('RGB'), prompt=sc.get('motion_prompt', 'gentle subtle blink and breathing natural dialogue motion'), negative_prompt=neg, width=480, height=832, num_frames=121, num_inference_steps=22, guidance_scale=3.0, generator=torch.Generator('cuda').manual_seed(8100 + idx)).frames[0]\n"
+            "    frames = ltx(image=kf, prompt=sc.get('motion_prompt', 'smooth continuous natural subject and camera motion'), negative_prompt=neg, width=480, height=832, num_frames=121, num_inference_steps=22, guidance_scale=3.0, generator=torch.Generator('cuda').manual_seed(8100 + idx)).frames[0]\n"
             "    u8 = [((np.clip(np.asarray(f), 0.0, 1.0) * 255.0).round().astype(np.uint8) if np.asarray(f).dtype != np.uint8 else np.asarray(f)) for f in frames]\n"
             "    out_mp4 = OUT_DIR / f'repaired_clip_{idx:02d}.mp4'\n"
             "    imageio.mimsave(str(out_mp4), u8, fps=24, codec='libx264', quality=8)\n"
-            "    manifest.append({'scene_index': idx, 'file': out_mp4.name, 'infer_s': round(time.time() - t0, 2), 'adapter': 'h94/IP-Adapter-Plus-SDXL', 'cost_inr': 0})\n"
+            "    prev_end_img = Image.fromarray(u8[-1]).convert('RGB')\n"
+            "    prev_end_img.save(OUT_DIR / f'prev_end_{idx:02d}.png')\n"
+            "    manifest.append({'scene_index': idx, 'file': out_mp4.name, 'infer_s': round(time.time() - t0, 2), 'adapter': 'h94/IP-Adapter-Plus-SDXL+PrevEndFrame', 'cost_inr': 0})\n"
+            "del pipe, img2img, vae, img_enc\n"
+            "gc.collect(); torch.cuda.empty_cache()\n"
             "(OUT_DIR / 'ipadapter_manifest.json').write_text(json.dumps(manifest, indent=2))\n"
-            "print('IP-ADAPTER MULTI-ANGLE & REPAIR COMPLETE:', manifest)\n"
+            "print('IP-ADAPTER CONTINUITY MULTI-ANGLE COMPLETE:', manifest)\n"
         )
         nb = {
             "nbformat": 4,

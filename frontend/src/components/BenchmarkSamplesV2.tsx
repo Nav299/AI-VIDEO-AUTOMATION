@@ -52,7 +52,7 @@ export default function BenchmarkSamplesV2() {
         setError(`Benchmark samples endpoint returned ${res.status}.`);
       }
     } catch {
-      setError("Backend API not reachable on http://127.0.0.1:8000. Start FastAPI first.");
+      setError("Local workstation backend offline — benchmark MP4 samples are stored locally and not exposed over public Vercel hosting.");
     }
   }, []);
 

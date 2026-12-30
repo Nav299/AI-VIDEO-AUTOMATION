@@ -165,6 +165,7 @@ export default function MultiChannelMasterHub() {
   const [metaTrackRestriction, setMetaTrackRestriction] = useState<"any_platform" | "youtube_shorts_native_only">("any_platform");
   const [metaPublishRecords, setMetaPublishRecords] = useState<Array<Record<string, unknown>>>([]);
   const [capacityData, setCapacityData] = useState<Record<string, unknown> | null>(null);
+  const [hubMode, setHubMode] = useState<"local_backend" | "vercel_standalone" | "offline">("local_backend");
   const [busy, setBusy] = useState<boolean>(false);
 
   const selectedChannel = channels.find((c) => c.id === selectedId) || channels[0] || null;
@@ -181,6 +182,7 @@ export default function MultiChannelMasterHub() {
         const cData = await cRes.json();
         const chs: ChannelProfile[] = cData.channels || [];
         setChannels(chs);
+        setHubMode("local_backend");
         if (!selectedId && chs.length > 0) {
           // Prefer channel with pilot ready if available, else first
           const withPilot = chs.find((x) => x.episodes_ready > 0) || chs[0];
@@ -204,13 +206,70 @@ export default function MultiChannelMasterHub() {
         setBrandingKits(map);
       }
     } catch {
-      // silently keep state when backend reloads
+      try {
+        const vRes = await fetch("/api/studio/channels", { cache: "no-store" });
+        if (vRes.ok) {
+          const vd = await vRes.json();
+          const mapped: ChannelProfile[] = (vd.channels || []).map((c: Record<string, unknown>) => ({
+            id: String(c.id),
+            slug: String(c.slug),
+            name: String(c.name),
+            niche: String(c.niche || ""),
+            tagline: String(c.tagline || ""),
+            branding: { primary_color: String(c.primary_color || "#38BDF8") },
+            default_language: String(c.default_language || "en"),
+            supported_languages: [String(c.default_language || "en")],
+            audience_classification: String(c.audience_classification || "general"),
+            made_for_kids_default: Boolean(c.made_for_kids_default),
+            visual_style_default: "vercel_standalone_overview",
+            voice_preferences: {},
+            music_style_default: "original",
+            publishing_schedule: { cadence: "Configured on Workstation" },
+            youtube_channel_ref: String(c.youtube_channel_ref || ""),
+            credential_env_prefix: String(c.credential_env_prefix || ""),
+            daily_quota_limit: 2,
+            emergency_stopped: false,
+            series_count: 1,
+            episodes_planned: 50,
+            episodes_ready: 0,
+            is_active: c.is_active !== false,
+            metadata_defaults: {
+              youtube_handle: String(c.youtube_handle || ""),
+              tags: Array.isArray(c.tags) ? (c.tags as string[]) : [],
+              playlists: Array.isArray(c.playlists) ? (c.playlists as string[]) : [],
+            },
+            credentials: {
+              oauth_configured: Boolean(c.oauth_configured),
+              youtube_channel_ref: String(c.youtube_channel_ref || ""),
+              credential_env_prefix: String(c.credential_env_prefix || ""),
+              expected_youtube_handle: String(c.youtube_handle || ""),
+            },
+            meta_credentials: {
+              oauth_configured: Boolean(c.meta_oauth_configured),
+              page_connected: Boolean(c.facebook_connected),
+              instagram_connected: Boolean(c.instagram_connected),
+            },
+          }));
+          setChannels(mapped);
+          setHubMode("vercel_standalone");
+          if (!selectedId && mapped.length > 0) {
+            setSelectedId(mapped[0].id);
+          }
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      setHubMode("offline");
     }
   }, [selectedId]);
 
   const loadChannelDetails = useCallback(async (ch: ChannelProfile) => {
     setEditName(ch.name);
     setEditTagline(ch.tagline);
+    if (hubMode !== "local_backend") {
+      return;
+    }
     try {
       const [sRes, tRes, mRes, aRes, pRes, oRes, capRes, moRes, mpRes] = await Promise.all([
         fetch(`${API_BASE}/api/channels/${ch.id}/series`),
@@ -257,7 +316,7 @@ export default function MultiChannelMasterHub() {
     } catch {
       // ignore transient reload
     }
-  }, []);
+  }, [hubMode]);
 
   useEffect(() => {
     loadChannelsAndGlobals();
@@ -696,7 +755,8 @@ export default function MultiChannelMasterHub() {
         <div>
           <h2 style={{ margin: 0, color: "#38BDF8" }}>NEXUS Multi-Channel Autonomous Studio &amp; Growth Hub (₹0 Policy)</h2>
           <p style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: "0.84rem" }}>
-            5 Independent Editable YouTube Channels • 30-50 Episode Memory • Multi-Character Audio • License &amp; Quality Gates • Cross-Channel Kill Switch
+            5 Independent Editable YouTube Channels • 30-50 Episode Memory • Multi-Character Audio • License &amp; Quality Gates •{" "}
+            {hubMode === "local_backend" ? "Local Studio Engine Connected" : hubMode === "vercel_standalone" ? "Vercel Standalone Overview (Use /upload for Resumable Uploads)" : "Offline"}
           </p>
         </div>
         {selectedChannel && (

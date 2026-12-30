@@ -373,12 +373,25 @@ export default function StudioDashboard() {
 
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
+  const [runtimeMode, setRuntimeMode] = useState<"checking" | "local_connected" | "vercel_standalone" | "offline">("checking");
+  const [periodicStatus, setPeriodicStatus] = useState<{
+    enabled?: boolean;
+    running?: boolean;
+    ticks_executed?: number;
+    execution_mode?: string;
+  } | null>(null);
+  const [vercelInfo, setVercelInfo] = useState<{
+    auth_configured: boolean;
+    authenticated: boolean;
+    global_auto_publish_enabled: boolean;
+    channels_count: number;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [busy3d, setBusy3d] = useState(false);
 
   const refreshAll = useCallback(async () => {
     try {
-      const [hwRes, secRes, anaRes, jobsRes, styRes, chRes, capRes, fqRes, frRes, stRes] = await Promise.all([
+      const [hwRes, secRes, anaRes, jobsRes, styRes, chRes, capRes, fqRes, frRes, stRes, perRes] = await Promise.all([
         fetch(`${API_BASE}/api/system/hardware`),
         fetch(`${API_BASE}/api/security/status`),
         fetch(`${API_BASE}/api/analytics/summary`),
@@ -389,8 +402,12 @@ export default function StudioDashboard() {
         fetch(`${API_BASE}/api/free-workflow/quotas`),
         fetch(`${API_BASE}/api/free-workflow/jobs`),
         fetch(`${API_BASE}/api/stories`),
+        fetch(`${API_BASE}/api/scheduler/multi-channel/periodic-status`),
       ]);
-      if (hwRes.ok) setHardware(await hwRes.json());
+      if (!hwRes.ok) {
+        throw new Error(`Local backend returned HTTP ${hwRes.status}`);
+      }
+      setHardware(await hwRes.json());
       if (secRes.ok) setSecurity(await secRes.json());
       if (anaRes.ok) setAnalytics(await anaRes.json());
       if (jobsRes.ok) setJobs(await jobsRes.json());
@@ -412,9 +429,35 @@ export default function StudioDashboard() {
           setSelectedStory((prev) => (prev ? slist.find((x: CinematicStoryProjectItem) => x.id === prev.id) || slist[0] : slist[0]));
         }
       }
+      if (perRes.ok) {
+        setPeriodicStatus(await perRes.json());
+      }
+      setRuntimeMode("local_connected");
       setErrorMsg("");
     } catch {
-      setErrorMsg("Backend API not reachable on http://127.0.0.1:8000. Start FastAPI first.");
+      try {
+        const [vChanRes, vAuthRes] = await Promise.all([
+          fetch("/api/studio/channels", { cache: "no-store" }),
+          fetch("/api/studio/auth", { cache: "no-store" }),
+        ]);
+        if (vChanRes.ok) {
+          const vc = await vChanRes.json();
+          const va = vAuthRes.ok ? await vAuthRes.json() : { auth_configured: false, authenticated: false };
+          setVercelInfo({
+            auth_configured: Boolean(va.auth_configured),
+            authenticated: Boolean(va.authenticated),
+            global_auto_publish_enabled: Boolean(vc.global_auto_publish_enabled),
+            channels_count: Array.isArray(vc.channels) ? vc.channels.length : 0,
+          });
+          setRuntimeMode("vercel_standalone");
+          setErrorMsg("");
+          return;
+        }
+      } catch {
+        // fall through to offline
+      }
+      setRuntimeMode("offline");
+      setErrorMsg(`Local FastAPI backend unreachable on ${API_BASE} and Vercel standalone API unavailable.`);
     }
   }, []);
 
@@ -870,11 +913,61 @@ export default function StudioDashboard() {
           </Link>
           <span className="badge ok">Audience: Per-Channel Enforced (1 Kids / 4 General)</span>
           <span className="badge warn">
-            Public Auto-Publish: {security?.auto_publish_enabled ? "ENABLED" : "DISABLED (Safe Default)"}
+            Public Auto-Publish:{" "}
+            {(runtimeMode === "local_connected" ? security?.auto_publish_enabled : vercelInfo?.global_auto_publish_enabled)
+              ? "ENABLED"
+              : "DISABLED (Safe Default)"}
           </span>
           <button className="secondary" onClick={refreshAll}>Refresh</button>
         </div>
       </header>
+
+      <div
+        className="card"
+        style={{
+          marginBottom: 16,
+          borderColor: runtimeMode === "local_connected" ? "var(--ok)" : runtimeMode === "vercel_standalone" ? "#38BDF8" : "var(--warn)",
+          background: "#0c1426",
+          fontSize: "0.84rem",
+        }}
+      >
+        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <div>
+            <strong>Runtime Connectivity:</strong>{" "}
+            <span className={`badge ${runtimeMode === "local_connected" ? "ok" : runtimeMode === "vercel_standalone" ? "" : "err"}`}>
+              {runtimeMode === "local_connected"
+                ? "LOCAL FASTAPI CONNECTED"
+                : runtimeMode === "vercel_standalone"
+                  ? "VERCEL STANDALONE (CLOUD CONTROL PLANE)"
+                  : runtimeMode === "checking"
+                    ? "CHECKING..."
+                    : "OFFLINE"}
+            </span>{" "}
+            {runtimeMode === "local_connected" && (
+              <>
+                <span className={`badge ${periodicStatus?.running ? "ok" : "warn"}`}>
+                  Periodic Worker: {periodicStatus?.running ? `RUNNING (${periodicStatus.ticks_executed ?? 0} ticks)` : "STANDBY (On-Demand)"}
+                </span>{" "}
+                <span style={{ color: "var(--muted)" }}>
+                  SQLite DB, DPAPI vaults &amp; FFmpeg/Kokoro/Kaggle engines active on 127.0.0.1:8000.
+                </span>
+              </>
+            )}
+            {runtimeMode === "vercel_standalone" && (
+              <span style={{ color: "var(--muted)" }}>
+                Local FastAPI, SQLite, DPAPI vaults &amp; FFmpeg/Kokoro workers remain private on your Windows workstation (never exposed publicly).{" "}
+                Vercel Auth:{" "}
+                <strong>{vercelInfo?.auth_configured ? (vercelInfo.authenticated ? "Unlocked" : "Locked (Token Configured)") : "Unconfigured (503 Fail-Closed)"}</strong>.
+              </span>
+            )}
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <Link href="/upload" style={{ color: "#38BDF8" }}>5-Channel Upload Console</Link>
+            <Link href="/privacy-policy" style={{ color: "var(--muted)" }}>Privacy</Link>
+            <Link href="/terms" style={{ color: "var(--muted)" }}>Terms</Link>
+          </div>
+        </div>
+      </div>
 
       {statusMsg && (
         <div className="card" style={{ marginBottom: 16, borderColor: "var(--ok)" }}>

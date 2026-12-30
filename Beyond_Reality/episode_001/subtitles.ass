@@ -1,0 +1,41 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Segoe UI,56,&H00FFFFFF,&H0038BDF8,&H00060B18,&HAA060B18,1,0,0,0,100,100,0,0,1,4,2,2,64,64,250,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.30,0:00:02.18,Default,,0,0,0,,This is a hypothetical scenario.
+Dialogue: 0,0:00:02.18,0:00:04.44,Default,,0,0,0,,Earth cannot hit the brakes, but
+Dialogue: 0,0:00:04.44,0:00:06.32,Default,,0,0,0,,imagine its solid crust stopped
+Dialogue: 0,0:00:06.32,0:00:07.83,Default,,0,0,0,,spinning for five seconds.
+Dialogue: 0,0:00:08.48,0:00:11.31,Default,,0,0,0,,At the equator, Earth races east
+Dialogue: 0,0:00:11.31,0:00:14.13,Default,,0,0,0,,at 1,670 kilometers per hour. By
+Dialogue: 0,0:00:14.13,0:00:16.49,Default,,0,0,0,,inertia, air, oceans, and objects
+Dialogue: 0,0:00:16.49,0:00:19.31,Default,,0,0,0,,would keep flying east at 465
+Dialogue: 0,0:00:19.31,0:00:20.73,Default,,0,0,0,,meters per second.
+Dialogue: 0,0:00:21.33,0:00:23.93,Default,,0,0,0,,That exceeds the speed of sound.
+Dialogue: 0,0:00:23.93,0:00:25.67,Default,,0,0,0,,Supersonic winds would scour
+Dialogue: 0,0:00:25.67,0:00:26.98,Default,,0,0,0,,continents, generate intense
+Dialogue: 0,0:00:26.98,0:00:29.15,Default,,0,0,0,,friction heat, and trigger global
+Dialogue: 0,0:00:29.15,0:00:30.46,Default,,0,0,0,,shockwaves in seconds.
+Dialogue: 0,0:00:31.06,0:00:33.13,Default,,0,0,0,,Earth's oceans would not stop
+Dialogue: 0,0:00:33.13,0:00:35.63,Default,,0,0,0,,either. Billions of tons of water
+Dialogue: 0,0:00:35.63,0:00:37.70,Default,,0,0,0,,would surge east, driving massive
+Dialogue: 0,0:00:37.70,0:00:39.37,Default,,0,0,0,,inertia tsunamis deep across
+Dialogue: 0,0:00:39.37,0:00:40.06,Default,,0,0,0,,coastlines.
+Dialogue: 0,0:00:40.38,0:00:42.25,Default,,0,0,0,,At five seconds, when Earth's
+Dialogue: 0,0:00:42.25,0:00:44.49,Default,,0,0,0,,crust snapped back to full speed,
+Dialogue: 0,0:00:44.49,0:00:46.74,Default,,0,0,0,,air and oceans would slam in
+Dialogue: 0,0:00:46.74,0:00:48.23,Default,,0,0,0,,reverse, doubling planetary chaos
+Dialogue: 0,0:00:48.23,0:00:48.98,Default,,0,0,0,,and stress.
+Dialogue: 0,0:00:49.58,0:00:51.69,Default,,0,0,0,,Long after those five seconds,
+Dialogue: 0,0:00:51.69,0:00:53.37,Default,,0,0,0,,megastorms and tsunamis would
+Dialogue: 0,0:00:53.37,0:00:55.48,Default,,0,0,0,,reshape our world. Every quiet
+Dialogue: 0,0:00:55.48,0:00:57.58,Default,,0,0,0,,breath depends on Earth never
+Dialogue: 0,0:00:57.58,0:00:58.33,Default,,0,0,0,,stopping.

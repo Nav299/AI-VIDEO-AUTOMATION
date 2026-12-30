@@ -13,6 +13,11 @@ from typing import Any, Dict
 import numpy as np
 from PIL import Image
 
+from NEXUS_ANIMAL_CHANNEL.build_charref_comparison import (
+    build_facial_contact_sheet,
+    build_side_by_side_comparison,
+    measure_character_pack,
+)
 from workflows.animal_production_orchestrator import (
     CHANNEL_PATHS,
     REQUIRED_CHARACTERS,
@@ -307,6 +312,26 @@ class TestAnimalAutomationPipeline(unittest.TestCase):
             dl_res = poll_and_handle_job(dl_client, "u/ok", root / "dl_out", ckpt, ["manifest.json"])
             self.assertTrue(dl_res["completed"])
             self.assertIn("manifest.json", dl_res["integrity"]["files"])
+
+    def test_charref_comparison_and_v3_metrics(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            v3 = root / "v3"
+            v4 = root / "v4"
+            _populate_char_packs(v3, approved=False)
+            _populate_char_packs(v4, approved=False)
+            # Make v3 pack dir match expected direct layout (character_packs/<cid>)
+            v3_packs = v3 / "character_packs"
+            v4_packs = v4 / "character_packs"
+            out_cmp = root / "cmp"
+            res = build_side_by_side_comparison(v3_packs, v4_packs, out_cmp)
+            self.assertTrue(Path(res["report_path"]).exists())
+            for cid in REQUIRED_CHARACTERS:
+                self.assertTrue(Path(res["sheets"][cid]).exists())
+            f_sheet = build_facial_contact_sheet(v3_packs, out_cmp / "facial.png")
+            self.assertTrue(f_sheet.exists())
+            m = measure_character_pack(v3_packs)
+            self.assertTrue(all(m[cid]["present"] for cid in REQUIRED_CHARACTERS))
 
 
 if __name__ == "__main__":

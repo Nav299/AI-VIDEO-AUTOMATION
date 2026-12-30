@@ -35,7 +35,7 @@ CHANNEL_HANDLE_SUGGESTIONS: Dict[str, List[str]] = {
     "nexus_cinema": ["@NEXUSCinema-i4h"],
     "origins_uncovered": ["@OriginsUncovered-v9l"],
     "wildheart_stories": ["@WildHeartTales-f2j"],
-    "beyond_reality": ["@BeyondRealitySciFi", "@BeyondRealityWhatIf", "@NexusBeyondReality"],
+    "beyond_reality": ["@beyondrealitystudio-w5h", "@BeyondRealitySciFi", "@BeyondRealityWhatIf", "@NexusBeyondReality"],
 }
 
 CHANNEL_PLAYLISTS: Dict[str, List[str]] = {
@@ -81,6 +81,8 @@ def serialize_publish_job(job: ChannelPublishJob) -> Dict[str, Any]:
         "verified_channel_match": job.verified_channel_match,
         "privacy_status": job.privacy_status,
         "title": job.title,
+        "description": job.description or "",
+        "tags": json.loads(job.tags_json or "[]"),
         "playlist_name": job.playlist_name,
         "scheduled_for": job.scheduled_for,
         "made_for_kids": job.made_for_kids,
@@ -91,6 +93,8 @@ def serialize_publish_job(job: ChannelPublishJob) -> Dict[str, Any]:
         "external_video_id": job.external_video_id,
         "blocker_reason": job.blocker_reason,
         "audit_log": json.loads(job.audit_log_json or "[]"),
+        "created_at": job.created_at.isoformat() if job.created_at else None,
+        "updated_at": job.updated_at.isoformat() if job.updated_at else None,
     }
 
 
@@ -609,6 +613,407 @@ class MultiChannelYouTubeService:
         db.commit()
         db.refresh(snap)
         return snap
+
+    def _resumable_sessions_path(self) -> Path:
+        p = self.settings.storage_dir / "oauth_tokens" / "_resumable_sessions.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        return p
+
+    def _save_resumable_session(self, job_id: str, meta: Dict[str, Any]) -> None:
+        p = self._resumable_sessions_path()
+        try:
+            cur = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        except Exception:
+            cur = {}
+        cur[job_id] = meta
+        # Keep only the latest 100 session entries
+        if len(cur) > 100:
+            for k in list(cur.keys())[:-100]:
+                cur.pop(k, None)
+        p.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+
+    def _get_resumable_session(self, job_id: str) -> Optional[Dict[str, Any]]:
+        p = self._resumable_sessions_path()
+        if not p.exists():
+            return None
+        try:
+            return json.loads(p.read_text(encoding="utf-8")).get(job_id)
+        except Exception:
+            return None
+
+    def init_resumable_upload(
+        self,
+        db: Session,
+        channel: ChannelProfile,
+        target_channel_slug: str,
+        title: str,
+        description: str,
+        tags: Optional[List[str]],
+        category_id: str,
+        playlist_name: str,
+        scheduled_for: Optional[str],
+        privacy_status: str,
+        made_for_kids: bool,
+        contains_synthetic_media: bool,
+        file_name: str,
+        file_size_bytes: int,
+        content_type: str = "video/mp4",
+        content_hash: str = "",
+        human_approved: bool = False,
+        licensing_cleared: bool = False,
+        approved_by: str = "",
+        browser_origin: Optional[str] = None,
+        post_fn: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Initiate an isolated approval-gated YouTube Data API v3 resumable upload session (no tokens exposed)."""
+        import httpx
+
+        audit = [f"[{_now_iso()}] Resumable init requested for channel={channel.slug} file={file_name} ({file_size_bytes} bytes)"]
+        blockers: List[str] = []
+
+        verified_match = channel.slug == target_channel_slug
+        if not verified_match:
+            blockers.append(f"CROSS_CHANNEL_MISMATCH: expected '{channel.slug}', received '{target_channel_slug}'.")
+        if not channel.is_active:
+            blockers.append(f"Channel '{channel.slug}' is paused/inactive.")
+        if channel.emergency_stopped:
+            blockers.append(f"Channel '{channel.slug}' emergency stop is ACTIVE.")
+        if not human_approved:
+            blockers.append("APPROVAL_ONLY_REQUIRED: Explicit human approval is mandatory before creating an upload session.")
+        if not licensing_cleared:
+            blockers.append("LICENSING_REQUIRED: Confirm commercial/attribution clearance before initiating upload.")
+        if file_size_bytes <= 0:
+            blockers.append("INVALID_VIDEO_FILE: Video file size must be > 0 bytes.")
+
+        requested_privacy = (privacy_status or "private").strip().lower()
+        if requested_privacy not in {"private", "unlisted", "public"}:
+            blockers.append(f"Invalid privacy_status '{requested_privacy}'.")
+        if requested_privacy == "public" and not self.settings.auto_publish_enabled:
+            blockers.append("PUBLIC_PUBLISHING_DISABLED: Global NEXUS_AUTO_PUBLISH_ENABLED is False (approval-only private uploads).")
+        if not self.settings.auto_publish_enabled and requested_privacy != "private":
+            blockers.append("APPROVAL_ONLY_PRIVATE_GATE: Only 'private' uploads are allowed while auto-publishing is disabled.")
+
+        if content_hash:
+            dup = (
+                db.query(ChannelPublishJob)
+                .filter(
+                    ChannelPublishJob.channel_id == channel.id,
+                    ChannelPublishJob.content_hash == content_hash,
+                    ChannelPublishJob.status.in_(["UPLOADED_PRIVATE", "PUBLISHED"]),
+                )
+                .first()
+            )
+            if dup is not None:
+                blockers.append(f"DUPLICATE_UPLOAD_BLOCKED: content_hash '{content_hash[:12]}' already uploaded (video_id={dup.external_video_id}).")
+
+        clean_tags = [str(t).strip()[:30] for t in (tags or []) if str(t).strip()][:25]
+        effective_privacy = "private" if not self.settings.auto_publish_enabled else requested_privacy
+
+        ident: Dict[str, Any] = {}
+        loaded: Optional[Dict[str, Any]] = None
+        if not blockers:
+            loaded = self.oauth_wizard.ensure_valid_access_token(channel) or self.oauth_wizard.load_channel_credentials(channel)
+            if not loaded or not loaded.get("access_token"):
+                blockers.append(
+                    f"Channel '{channel.slug}' Google OAuth is not authorized yet. Authorize channel '{channel.name}' first."
+                )
+            elif post_fn is None:
+                ident = self.verify_channel_identity(channel)
+                if not ident.get("identity_verified"):
+                    blockers.append(
+                        f"CHANNEL_IDENTITY_UNVERIFIED: {ident.get('status')} ({ident.get('error') or ident.get('expected_channel_ref')})"
+                    )
+
+        session_uri: Optional[str] = None
+        status = "BLOCKED" if blockers else "RESUMABLE_SESSION_READY"
+        if not blockers:
+            assert loaded is not None
+            snippet: Dict[str, Any] = {
+                "title": (title or file_name or "Untitled Episode")[:98],
+                "description": (description or "")[:4900],
+                "categoryId": str(category_id or "22"),
+            }
+            if clean_tags:
+                snippet["tags"] = clean_tags
+            yt_status: Dict[str, Any] = {
+                "privacyStatus": effective_privacy,
+                "selfDeclaredMadeForKids": bool(made_for_kids),
+                "containsSyntheticMedia": bool(contains_synthetic_media),
+            }
+            if scheduled_for and effective_privacy == "private":
+                yt_status["publishAt"] = scheduled_for
+            body = {"snippet": snippet, "status": yt_status}
+            headers = {
+                "Authorization": f"Bearer {loaded['access_token']}",
+                "Content-Type": "application/json; charset=UTF-8",
+                "X-Upload-Content-Length": str(int(file_size_bytes)),
+                "X-Upload-Content-Type": content_type or "video/mp4",
+            }
+            if browser_origin:
+                headers["Origin"] = browser_origin
+            init_url = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
+            if post_fn is not None:
+                resp_data = post_fn(init_url, headers=headers, json_body=body)
+                session_uri = str(resp_data.get("location") or "")
+            else:
+                r = httpx.post(init_url, headers=headers, json=body, timeout=30.0)
+                if r.status_code >= 400:
+                    raise RuntimeError(f"YouTube resumable session init failed ({r.status_code}): {r.text[:260]}")
+                session_uri = str(r.headers.get("location") or r.headers.get("Location") or "")
+            if not session_uri:
+                raise RuntimeError("YouTube Data API did not return a resumable upload Location URI.")
+            audit.append(
+                f"[{_now_iso()}] Resumable session initiated cleanly (approved_by={approved_by or 'Human Producer'}, privacy={effective_privacy}, verified_id={ident.get('actual_channel_id') or channel.youtube_channel_ref})."
+            )
+        else:
+            audit.append(f"[{_now_iso()}] BLOCKED: {'; '.join(blockers)}")
+
+        job = ChannelPublishJob(
+            id=str(uuid.uuid4()),
+            channel_id=channel.id,
+            target_channel_slug=target_channel_slug,
+            verified_channel_match=verified_match,
+            privacy_status=effective_privacy,
+            title=(title or file_name or "Untitled")[:140],
+            description=(description or "")[:4900],
+            tags_json=json.dumps(clean_tags),
+            playlist_name=playlist_name or "Season 1",
+            scheduled_for=scheduled_for,
+            made_for_kids=bool(made_for_kids),
+            contains_synthetic_media=bool(contains_synthetic_media),
+            content_hash=content_hash or "",
+            status=status,
+            blocker_reason="; ".join(blockers) if blockers else None,
+            audit_log_json=json.dumps(audit),
+        )
+        db.add(job)
+        db.commit()
+        db.refresh(job)
+
+        if session_uri:
+            self._save_resumable_session(
+                job.id,
+                {
+                    "session_uri": session_uri,
+                    "channel_id": channel.id,
+                    "channel_slug": channel.slug,
+                    "total_bytes": int(file_size_bytes),
+                    "content_type": content_type or "video/mp4",
+                },
+            )
+        return {
+            "job": serialize_publish_job(job),
+            "session_uri": session_uri,
+            "verified_channel_id": ident.get("actual_channel_id") or channel.youtube_channel_ref,
+            "verified_channel_title": ident.get("actual_channel_title") or channel.name,
+        }
+
+    def upload_resumable_chunk(
+        self,
+        db: Session,
+        job: ChannelPublishJob,
+        chunk_bytes: bytes,
+        start_byte: int,
+        total_bytes: int,
+        put_fn: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Forward a byte chunk over YouTube's resumable upload URI (server-relay fallback; zero secrets exposed)."""
+        import httpx
+
+        sess = self._get_resumable_session(job.id)
+        if not sess or not sess.get("session_uri"):
+            raise ValueError(f"Resumable upload session for job '{job.id}' not found or expired.")
+        if len(chunk_bytes) == 0:
+            raise ValueError("Chunk payload cannot be empty.")
+
+        end_byte = start_byte + len(chunk_bytes) - 1
+        headers = {
+            "Content-Type": str(sess.get("content_type") or "video/mp4"),
+            "Content-Length": str(len(chunk_bytes)),
+            "Content-Range": f"bytes {start_byte}-{end_byte}/{total_bytes}",
+        }
+        uri = str(sess["session_uri"])
+        if put_fn is not None:
+            res_obj = put_fn(uri, headers=headers, content=chunk_bytes)
+            status_code = int(res_obj.get("status_code", 200))
+            body = res_obj.get("json") or {}
+        else:
+            r = httpx.put(uri, headers=headers, content=chunk_bytes, timeout=120.0)
+            status_code = r.status_code
+            try:
+                body = r.json() if r.content else {}
+            except Exception:
+                body = {}
+            if status_code not in {200, 201, 308}:
+                raise RuntimeError(f"Chunk upload failed ({status_code}): {r.text[:240]}")
+
+        completed = status_code in {200, 201} and bool(body.get("id"))
+        if completed:
+            vid_id = str(body["id"])
+            job.external_video_id = vid_id
+            job.status = "PUBLISHED" if (self.settings.auto_publish_enabled and job.privacy_status == "public") else "UPLOADED_PRIVATE"
+            audit = json.loads(job.audit_log_json or "[]")
+            audit.append(f"[{_now_iso()}] Resumable upload completed cleanly: video_id={vid_id} ({total_bytes} bytes)")
+            job.audit_log_json = json.dumps(audit)
+            db.commit()
+            db.refresh(job)
+        elif job.status != "UPLOADING":
+            job.status = "UPLOADING"
+            db.commit()
+            db.refresh(job)
+
+        return {
+            "job": serialize_publish_job(job),
+            "status_code": status_code,
+            "completed": completed,
+            "uploaded_through_byte": end_byte + 1,
+            "progress_pct": round(((end_byte + 1) / float(max(1, total_bytes))) * 100.0, 2),
+            "external_video_id": job.external_video_id,
+        }
+
+    def complete_resumable_upload(
+        self,
+        db: Session,
+        job: ChannelPublishJob,
+        external_video_id: str,
+        notes: str = "",
+    ) -> ChannelPublishJob:
+        """Record completion after direct browser resumable PUT returns a YouTube video ID."""
+        vid = (external_video_id or "").strip()
+        if not vid:
+            raise ValueError("external_video_id is required to mark upload complete.")
+        job.external_video_id = vid
+        job.status = "PUBLISHED" if (self.settings.auto_publish_enabled and job.privacy_status == "public") else "UPLOADED_PRIVATE"
+        audit = json.loads(job.audit_log_json or "[]")
+        audit.append(f"[{_now_iso()}] Upload finalized: video_id={vid} privacy={job.privacy_status} {notes}".strip())
+        job.audit_log_json = json.dumps(audit)
+        db.commit()
+        db.refresh(job)
+        return job
+
+    def set_video_thumbnail(
+        self,
+        db: Session,
+        channel: ChannelProfile,
+        job: ChannelPublishJob,
+        image_bytes: bytes,
+        content_type: str = "image/jpeg",
+        post_fn: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Upload custom thumbnail (<= 2 MB JPEG/PNG) for an uploaded video on the matching channel."""
+        import httpx
+
+        if not job.external_video_id:
+            raise ValueError("Video must complete upload (external_video_id) before setting thumbnail.")
+        if len(image_bytes) == 0 or len(image_bytes) > 2 * 1024 * 1024:
+            raise ValueError("YouTube thumbnail must be >0 bytes and <= 2 MB.")
+        if not (
+            image_bytes.startswith(b"\xff\xd8")
+            or image_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+            or image_bytes[:4] == b"RIFF"
+        ):
+            raise ValueError("Invalid thumbnail image bytes (expected JPEG, PNG, or WebP).")
+
+        loaded = self.oauth_wizard.ensure_valid_access_token(channel) or self.oauth_wizard.load_channel_credentials(channel)
+        if not loaded or not loaded.get("access_token"):
+            raise ValueError(f"OAuth credentials missing/unconnected for channel '{channel.slug}'.")
+
+        thumb_url = f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={job.external_video_id}&uploadType=media"
+        headers = {
+            "Authorization": f"Bearer {loaded['access_token']}",
+            "Content-Type": content_type or "image/jpeg",
+        }
+        if post_fn is not None:
+            res = post_fn(thumb_url, headers=headers, content=image_bytes)
+        else:
+            r = httpx.post(thumb_url, headers=headers, content=image_bytes, timeout=45.0)
+            if r.status_code >= 400:
+                raise RuntimeError(f"YouTube thumbnail upload failed ({r.status_code}): {r.text[:240]}")
+            res = r.json()
+
+        audit = json.loads(job.audit_log_json or "[]")
+        audit.append(f"[{_now_iso()}] Custom thumbnail uploaded ({len(image_bytes)} bytes) for video_id={job.external_video_id}.")
+        job.audit_log_json = json.dumps(audit)
+        db.commit()
+        db.refresh(job)
+        return {"ok": True, "video_id": job.external_video_id, "bytes": len(image_bytes), "youtube_response": res}
+
+    def update_publish_job_metadata(
+        self,
+        db: Session,
+        channel: ChannelProfile,
+        job: ChannelPublishJob,
+        title: Optional[str] = None,
+        description: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        category_id: Optional[str] = None,
+        playlist_name: Optional[str] = None,
+        scheduled_for: Optional[str] = None,
+        made_for_kids: Optional[bool] = None,
+        contains_synthetic_media: Optional[bool] = None,
+        privacy_status: Optional[str] = None,
+        sync_youtube: bool = False,
+        put_fn: Optional[Any] = None,
+    ) -> ChannelPublishJob:
+        """Edit local & (optionally) live YouTube video metadata while enforcing the approval-only privacy lock."""
+        if privacy_status is not None:
+            req_priv = privacy_status.strip().lower()
+            if req_priv not in {"private", "unlisted", "public"}:
+                raise ValueError(f"Unsupported privacy_status '{req_priv}'.")
+            if not self.settings.auto_publish_enabled and req_priv != "private":
+                raise ValueError("PUBLIC_PUBLISHING_DISABLED: Cannot switch video out of 'private' while auto_publish_enabled is False.")
+            job.privacy_status = req_priv
+        if title is not None:
+            job.title = title.strip()[:140]
+        if description is not None:
+            job.description = description.strip()[:4900]
+        if tags is not None:
+            job.tags_json = json.dumps([str(t).strip()[:30] for t in tags if str(t).strip()][:25])
+        if playlist_name is not None:
+            job.playlist_name = playlist_name.strip()[:120]
+        if scheduled_for is not None:
+            job.scheduled_for = scheduled_for.strip() or None
+        if made_for_kids is not None:
+            job.made_for_kids = bool(made_for_kids)
+        if contains_synthetic_media is not None:
+            job.contains_synthetic_media = bool(contains_synthetic_media)
+
+        audit = json.loads(job.audit_log_json or "[]")
+        if sync_youtube and job.external_video_id:
+            import httpx
+
+            loaded = self.oauth_wizard.ensure_valid_access_token(channel) or self.oauth_wizard.load_channel_credentials(channel)
+            if not loaded or not loaded.get("access_token"):
+                raise ValueError(f"OAuth credentials missing for live YouTube metadata sync on '{channel.slug}'.")
+            body = {
+                "id": job.external_video_id,
+                "snippet": {
+                    "title": job.title[:98],
+                    "description": (job.description or "")[:4900],
+                    "tags": json.loads(job.tags_json or "[]"),
+                    "categoryId": str(category_id or json.loads(channel.metadata_defaults_json or "{}").get("category_id", "22")),
+                },
+                "status": {
+                    "privacyStatus": job.privacy_status,
+                    "selfDeclaredMadeForKids": bool(job.made_for_kids),
+                    "containsSyntheticMedia": bool(job.contains_synthetic_media),
+                },
+            }
+            upd_url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,status"
+            hdrs = {"Authorization": f"Bearer {loaded['access_token']}", "Content-Type": "application/json"}
+            if put_fn is not None:
+                put_fn(upd_url, headers=hdrs, json_body=body)
+            else:
+                r = httpx.put(upd_url, headers=hdrs, json=body, timeout=30.0)
+                if r.status_code >= 400:
+                    raise RuntimeError(f"YouTube videos.update failed ({r.status_code}): {r.text[:240]}")
+            audit.append(f"[{_now_iso()}] Synced updated metadata to YouTube video_id={job.external_video_id}.")
+        else:
+            audit.append(f"[{_now_iso()}] Updated staged metadata locally.")
+        job.audit_log_json = json.dumps(audit)
+        db.commit()
+        db.refresh(job)
+        return job
 
     @staticmethod
     def _hex_to_rgb(hex_color: str, fallback: tuple[int, int, int] = (14, 165, 233)) -> tuple[int, int, int]:

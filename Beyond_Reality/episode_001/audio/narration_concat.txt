@@ -1,0 +1,6 @@
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/audio/narration_scene_01.wav'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/audio/narration_scene_02.wav'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/audio/narration_scene_03.wav'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/audio/narration_scene_04.wav'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/audio/narration_scene_05.wav'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/audio/narration_scene_06.wav'

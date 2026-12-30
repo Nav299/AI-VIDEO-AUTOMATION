@@ -31,6 +31,7 @@ from backend.db_models import (
     ChannelProfile,
     ChannelPublishJob,
     GpuBenchmarkRun,
+    PublishRecord,
     SeriesBible,
     SeriesEpisode,
     TrendSignal,
@@ -154,6 +155,70 @@ class OAuthWizardStartPayload(BaseModel):
     redirect_uri: str = "http://127.0.0.1:8000/api/youtube/oauth/callback"
 
 
+class ResumableInitPayload(BaseModel):
+    target_channel_slug: str
+    title: str
+    description: str = ""
+    tags: List[str] = Field(default_factory=list)
+    category_id: str = "22"
+    playlist_name: str = "Season 1"
+    scheduled_for: Optional[str] = None
+    privacy_status: str = "private"
+    made_for_kids: bool = False
+    contains_synthetic_media: bool = True
+    file_name: str
+    file_size_bytes: int = Field(gt=0)
+    content_type: str = "video/mp4"
+    content_hash: str = ""
+    human_approved: bool = False
+    licensing_cleared: bool = False
+    approved_by: str = ""
+
+
+class ResumableCompletePayload(BaseModel):
+    external_video_id: str
+    notes: str = ""
+
+
+class PublishJobMetadataPatchPayload(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    tags: Optional[List[str]] = None
+    category_id: Optional[str] = None
+    playlist_name: Optional[str] = None
+    scheduled_for: Optional[str] = None
+    made_for_kids: Optional[bool] = None
+    contains_synthetic_media: Optional[bool] = None
+    privacy_status: Optional[str] = None
+    sync_youtube: bool = False
+
+
+class MetaOAuthStartPayload(BaseModel):
+    app_id: Optional[str] = None
+    app_secret: Optional[str] = None
+    config_id: Optional[str] = None
+    redirect_uri: str = "http://127.0.0.1:8000/api/meta/oauth/callback"
+
+
+class MetaSelectAssetsPayload(BaseModel):
+    page_id: str
+    ig_user_id: Optional[str] = None
+
+
+class MetaStageReelPayload(BaseModel):
+    target_channel_slug: str
+    platform: str
+    caption: str = ""
+    video_path: Optional[str] = None
+    content_hash: str = ""
+    thumb_offset_ms: int = 1000
+    share_to_feed: bool = True
+    track_restriction: str = "any_platform"
+    human_approved: bool = False
+    licensing_cleared: bool = False
+    execute_live_publish: bool = False
+
+
 def _db(request: Request):
     return request.app.state.db_manager.SessionLocal()
 
@@ -169,10 +234,14 @@ def list_channels(request: Request) -> Dict[str, Any]:
         mgr.seed_default_channels_and_seasons(db, default_episodes_per_season=44)
         channels = db.query(ChannelProfile).order_by(ChannelProfile.created_at).all()
         yt = MultiChannelYouTubeService(_settings(request))
+        from publishing.meta_oauth_wizard import MetaOAuthWizard
+
+        meta_wiz = MetaOAuthWizard(_settings(request))
         out = []
         for ch in channels:
             data = serialize_channel(ch)
             data["credentials"] = yt.channel_credentials_status(ch)
+            data["meta_credentials"] = meta_wiz.connection_status(ch)
             data["series_count"] = db.query(SeriesBible).filter(SeriesBible.channel_id == ch.id).count()
             data["episodes_planned"] = db.query(SeriesEpisode).filter(SeriesEpisode.channel_id == ch.id).count()
             data["episodes_ready"] = (
@@ -505,6 +574,18 @@ def record_gpu_benchmark(payload: BenchmarkCreatePayload, request: Request) -> D
         return {"id": row.id, "recorded": True}
 
 
+@router.get("/publish-jobs")
+def list_all_publish_jobs(request: Request, limit: int = Query(default=50, ge=1, le=200)) -> Dict[str, Any]:
+    with _db(request) as db:
+        rows = (
+            db.query(ChannelPublishJob)
+            .order_by(ChannelPublishJob.created_at.desc())
+            .limit(limit)
+            .all()
+        )
+        return {"publish_jobs": [serialize_publish_job(r) for r in rows]}
+
+
 @router.get("/channels/{channel_id}/publish-jobs")
 def list_channel_publish_jobs(channel_id: str, request: Request) -> Dict[str, Any]:
     with _db(request) as db:
@@ -515,6 +596,149 @@ def list_channel_publish_jobs(channel_id: str, request: Request) -> Dict[str, An
             .all()
         )
         return {"publish_jobs": [serialize_publish_job(r) for r in rows]}
+
+
+@router.post("/channels/{channel_id}/resumable-upload/init")
+def init_channel_resumable_upload(
+    channel_id: str,
+    payload: ResumableInitPayload,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        svc = MultiChannelYouTubeService(_settings(request))
+        try:
+            res = svc.init_resumable_upload(
+                db=db,
+                channel=ch,
+                target_channel_slug=payload.target_channel_slug,
+                title=payload.title,
+                description=payload.description,
+                tags=payload.tags,
+                category_id=payload.category_id,
+                playlist_name=payload.playlist_name,
+                scheduled_for=payload.scheduled_for,
+                privacy_status=payload.privacy_status,
+                made_for_kids=payload.made_for_kids,
+                contains_synthetic_media=payload.contains_synthetic_media,
+                file_name=payload.file_name,
+                file_size_bytes=payload.file_size_bytes,
+                content_type=payload.content_type,
+                content_hash=payload.content_hash,
+                human_approved=payload.human_approved,
+                licensing_cleared=payload.licensing_cleared,
+                approved_by=payload.approved_by,
+                browser_origin=request.headers.get("origin"),
+            )
+            return res
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.put("/publish-jobs/{job_id}/chunk")
+async def upload_publish_job_chunk(
+    job_id: str,
+    request: Request,
+    start_byte: int = Query(ge=0),
+    total_bytes: int = Query(gt=0),
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    raw = await request.body()
+    with _db(request) as db:
+        job = db.get(ChannelPublishJob, job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Publish job not found.")
+        svc = MultiChannelYouTubeService(_settings(request))
+        try:
+            return svc.upload_resumable_chunk(
+                db=db,
+                job=job,
+                chunk_bytes=raw,
+                start_byte=start_byte,
+                total_bytes=total_bytes,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/publish-jobs/{job_id}/complete")
+def complete_publish_job_resumable(
+    job_id: str,
+    payload: ResumableCompletePayload,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    with _db(request) as db:
+        job = db.get(ChannelPublishJob, job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Publish job not found.")
+        svc = MultiChannelYouTubeService(_settings(request))
+        try:
+            updated = svc.complete_resumable_upload(db=db, job=job, external_video_id=payload.external_video_id, notes=payload.notes)
+            return serialize_publish_job(updated)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/publish-jobs/{job_id}/thumbnail")
+async def upload_publish_job_thumbnail(
+    job_id: str,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    raw = await request.body()
+    ctype = request.headers.get("content-type") or "image/jpeg"
+    with _db(request) as db:
+        job = db.get(ChannelPublishJob, job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Publish job not found.")
+        ch = db.get(ChannelProfile, job.channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Parent channel not found.")
+        svc = MultiChannelYouTubeService(_settings(request))
+        try:
+            return svc.set_video_thumbnail(db=db, channel=ch, job=job, image_bytes=raw, content_type=ctype)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.patch("/publish-jobs/{job_id}/metadata")
+def patch_publish_job_metadata(
+    job_id: str,
+    payload: PublishJobMetadataPatchPayload,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    with _db(request) as db:
+        job = db.get(ChannelPublishJob, job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Publish job not found.")
+        ch = db.get(ChannelProfile, job.channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Parent channel not found.")
+        svc = MultiChannelYouTubeService(_settings(request))
+        try:
+            updated = svc.update_publish_job_metadata(
+                db=db,
+                channel=ch,
+                job=job,
+                title=payload.title,
+                description=payload.description,
+                tags=payload.tags,
+                category_id=payload.category_id,
+                playlist_name=payload.playlist_name,
+                scheduled_for=payload.scheduled_for,
+                made_for_kids=payload.made_for_kids,
+                contains_synthetic_media=payload.contains_synthetic_media,
+                privacy_status=payload.privacy_status,
+                sync_youtube=payload.sync_youtube,
+            )
+            return serialize_publish_job(updated)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/channels/{channel_id}/publish")
@@ -733,6 +957,244 @@ def disconnect_channel_oauth(
         if not ch:
             raise HTTPException(status_code=404, detail="Channel not found.")
         return MultiChannelYouTubeService(_settings(request)).oauth_wizard.disconnect_channel(ch)
+
+
+@router.get("/channels/{channel_id}/meta/oauth/status")
+def get_channel_meta_oauth_status(channel_id: str, request: Request) -> Dict[str, Any]:
+    from publishing.meta_oauth_wizard import MetaOAuthWizard
+
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        return MetaOAuthWizard(_settings(request)).connection_status(ch)
+
+
+@router.post("/channels/{channel_id}/meta/oauth/start")
+def start_channel_meta_oauth(
+    channel_id: str,
+    payload: MetaOAuthStartPayload,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    from publishing.meta_oauth_wizard import MetaOAuthWizard
+
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        try:
+            return MetaOAuthWizard(_settings(request)).start_authorization(
+                channel=ch,
+                app_id=payload.app_id,
+                app_secret=payload.app_secret,
+                config_id=payload.config_id,
+                redirect_uri=payload.redirect_uri,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/meta/oauth/callback", response_class=HTMLResponse)
+def meta_oauth_loopback_callback(
+    request: Request,
+    state: str = Query(default=""),
+    code: str = Query(default=""),
+    error: str = Query(default=""),
+    error_description: str = Query(default=""),
+) -> HTMLResponse:
+    import html as _html
+    from publishing.meta_oauth_wizard import MetaOAuthWizard
+
+    if error:
+        msg = _html.escape(error_description or error)
+        return HTMLResponse(
+            status_code=400,
+            content=f"<html><body style='font-family:sans-serif;padding:24px;background:#0b1120;color:#fca5a5'><h2>Meta Authorization Cancelled / Error</h2><p>{msg}</p></body></html>",
+        )
+    if not code or not state:
+        return HTMLResponse(
+            status_code=400,
+            content="<html><body style='font-family:sans-serif;padding:24px;background:#0b1120;color:#fca5a5'><h2>Missing Meta OAuth code or state.</h2></body></html>",
+        )
+    with _db(request) as db:
+        try:
+            res = MetaOAuthWizard(_settings(request)).complete_callback(db=db, code=code, state=state)
+            slug_s = _html.escape(str(res["channel_slug"]))
+            count_s = len(res.get("discovered_accounts") or [])
+            return HTMLResponse(
+                content=(
+                    "<html><body style='font-family:sans-serif;padding:28px;background:#0b1120;color:#e2e8f0'>"
+                    f"<h2 style='color:#34d399'>Meta Business Login Connected: {slug_s}</h2>"
+                    f"<p>Discovered <strong>{count_s}</strong> Facebook Page / Instagram Professional account mapping(s) in isolated vault.</p>"
+                    "<p>You can close this window and select your target Page / Instagram account in NEXUS Dashboard.</p>"
+                    "</body></html>"
+                )
+            )
+        except Exception as exc:
+            return HTMLResponse(
+                status_code=400,
+                content=f"<html><body style='font-family:sans-serif;padding:24px;background:#0b1120;color:#fca5a5'><h2>Meta OAuth Failed</h2><p>{_html.escape(str(exc))}</p></body></html>",
+            )
+
+
+@router.get("/channels/{channel_id}/meta/accounts")
+def discover_channel_meta_accounts(channel_id: str, request: Request) -> Dict[str, Any]:
+    from publishing.meta_oauth_wizard import MetaOAuthWizard
+
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        return MetaOAuthWizard(_settings(request)).discover_accounts(ch)
+
+
+@router.post("/channels/{channel_id}/meta/select-assets")
+def bind_channel_meta_assets(
+    channel_id: str,
+    payload: MetaSelectAssetsPayload,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    from publishing.meta_oauth_wizard import MetaOAuthWizard
+
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        try:
+            return MetaOAuthWizard(_settings(request)).select_bound_assets(
+                db=db, channel=ch, page_id=payload.page_id, ig_user_id=payload.ig_user_id
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/channels/{channel_id}/meta/oauth/disconnect")
+def disconnect_channel_meta_oauth(
+    channel_id: str,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    from publishing.meta_oauth_wizard import MetaOAuthWizard
+
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        return MetaOAuthWizard(_settings(request)).disconnect_channel(ch)
+
+
+@router.post("/channels/{channel_id}/meta/stage-reel")
+def stage_channel_meta_reel(
+    channel_id: str,
+    payload: MetaStageReelPayload,
+    request: Request,
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    from publishing.multi_channel_meta import MultiChannelMetaService
+
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        try:
+            return MultiChannelMetaService(_settings(request)).stage_or_publish_reel(
+                db=db,
+                channel=ch,
+                target_channel_slug=payload.target_channel_slug,
+                platform=payload.platform,
+                caption=payload.caption,
+                video_path=payload.video_path,
+                content_hash=payload.content_hash,
+                thumb_offset_ms=payload.thumb_offset_ms,
+                share_to_feed=payload.share_to_feed,
+                track_restriction=payload.track_restriction,
+                human_approved=payload.human_approved,
+                licensing_cleared=payload.licensing_cleared,
+                execute_live_publish=payload.execute_live_publish,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/meta/data-deletion")
+async def meta_user_data_deletion_callback(request: Request) -> Dict[str, Any]:
+    from urllib.parse import parse_qs
+    from publishing.meta_oauth_wizard import MetaOAuthWizard
+
+    raw_body = (await request.body()).decode("utf-8", errors="ignore")
+    signed_req = ""
+    ctype = (request.headers.get("content-type") or "").lower()
+    if "application/json" in ctype:
+        try:
+            signed_req = str((json.loads(raw_body) if raw_body else {}).get("signed_request") or "")
+        except Exception:
+            signed_req = ""
+    else:
+        parsed = parse_qs(raw_body)
+        if parsed.get("signed_request"):
+            signed_req = str(parsed["signed_request"][0] or "")
+    if not signed_req:
+        raise HTTPException(status_code=400, detail="signed_request is required.")
+    try:
+        base_url = str(request.base_url).rstrip("/")
+        return MetaOAuthWizard(_settings(request)).handle_data_deletion_callback(signed_req, base_url=base_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/channels/{channel_id}/meta/publish-records")
+def list_channel_meta_publish_records(channel_id: str, request: Request) -> Dict[str, Any]:
+    with _db(request) as db:
+        ch = db.get(ChannelProfile, channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Channel not found.")
+        rows = (
+            db.query(PublishRecord)
+            .filter(PublishRecord.platform.in_(["facebook", "instagram"]))
+            .order_by(PublishRecord.created_at.desc())
+            .limit(100)
+            .all()
+        )
+        items = []
+        for r in rows:
+            meta = {}
+            try:
+                meta = json.loads(r.metadata_json or "{}")
+            except Exception:
+                meta = {}
+            if meta.get("channel_slug") != ch.slug and not str(r.content_hash or "").startswith(f"{r.platform}:{ch.slug}:"):
+                continue
+            items.append(
+                {
+                    "id": r.id,
+                    "platform": r.platform,
+                    "format_type": r.format_type,
+                    "status": r.status,
+                    "external_post_id": r.external_post_id,
+                    "content_hash": r.content_hash,
+                    "error_message": r.error_message,
+                    "caption": meta.get("caption", ""),
+                    "bound_page_id": meta.get("bound_page_id"),
+                    "bound_ig_user_id": meta.get("bound_ig_user_id"),
+                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                }
+            )
+        return {"records": items[:30]}
+
+
+@router.get("/meta/deletion-status")
+def meta_deletion_status(request: Request, code: str = Query(...)) -> Dict[str, Any]:
+    from publishing.meta_oauth_wizard import MetaOAuthWizard
+
+    wiz = MetaOAuthWizard(_settings(request))
+    if not wiz.deletions_path.exists():
+        raise HTTPException(status_code=404, detail="Deletion confirmation code not found.")
+    data = json.loads(wiz.deletions_path.read_text(encoding="utf-8"))
+    if code not in data:
+        raise HTTPException(status_code=404, detail="Deletion confirmation code not found.")
+    return {"confirmation_code": code, **data[code]}
 
 
 @router.get("/production/capacity")

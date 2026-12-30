@@ -1,0 +1,6 @@
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/clips/scene_01_hook.mp4'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/clips/scene_02_inertia.mp4'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/clips/scene_03_supersonic.mp4'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/clips/scene_04_tsunami.mp4'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/clips/scene_05_snapback.mp4'
+file 'C:/Users/navee/Desktop/NEXUS-AI-STUDIO/Beyond_Reality/episode_001/clips/scene_06_aftermath.mp4'

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import MultiChannelMasterHub from "../components/MultiChannelMasterHub";
 import BenchmarkSamplesV2 from "../components/BenchmarkSamplesV2";
 
@@ -864,6 +865,9 @@ export default function StudioDashboard() {
           </p>
         </div>
         <div className="row">
+          <Link href="/upload" style={{ textDecoration: "none" }}>
+            <button type="button">5-Channel Upload Dashboard →</button>
+          </Link>
           <span className="badge ok">Audience: Per-Channel Enforced (1 Kids / 4 General)</span>
           <span className="badge warn">
             Public Auto-Publish: {security?.auto_publish_enabled ? "ENABLED" : "DISABLED (Safe Default)"}

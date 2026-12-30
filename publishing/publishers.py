@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict
+from pathlib import Path
+from typing import Any, Callable, Dict, Optional
 
 from sqlalchemy.orm import Session
 
@@ -11,6 +12,7 @@ from backend.config import Settings
 from backend.db_models import ProductionJob, PublishRecord
 from backend.state_machine import JobState, JobStateMachine
 from publishing.compliance import PublishingComplianceGuard
+from publishing.multi_channel_meta import MultiChannelMetaService
 
 
 class PublishingOrchestrator:
@@ -149,7 +151,7 @@ class PublishingOrchestrator:
                 },
             }
         return {
-            "api": f"Meta Graph API v21.0 ({platform}_reels)",
+            "api": f"Meta Graph API v22.0 ({platform}_reels)",
             "caption": f"{job.title}\n\n{moral}\n\n#KidsStories #{disclosure}",
             "is_made_for_kids": made_for_kids,
             "contains_ai_generated_media": synthetic_media_disclosed,
@@ -179,8 +181,43 @@ class PublishingOrchestrator:
         return str(response["id"])
 
     def _upload_meta_official(
-        self, platform: str, job: ProductionJob, payload: Dict[str, Any]
+        self,
+        platform: str,
+        job: ProductionJob,
+        payload: Dict[str, Any],
+        post_fn: Optional[Callable[..., Dict[str, Any]]] = None,
+        get_fn: Optional[Callable[..., Dict[str, Any]]] = None,
     ) -> str:
-        raise RuntimeError(
-            f"Live Meta Graph API upload for {platform} requires a publicly reachable video_url or resumable upload session configured in production."
-        )
+        video_path = Path(job.output_video_path) if job.output_video_path else None
+        if video_path is None or not video_path.exists():
+            raise RuntimeError(f"Output video file missing for {platform} Meta upload.")
+        meta_svc = MultiChannelMetaService(self.settings)
+        caption = str(payload.get("caption") or job.title)[:2200]
+        if platform == "facebook":
+            page_id = (self.settings.facebook_page_id or "").strip()
+            if not page_id:
+                raise RuntimeError("FACEBOOK_PAGE_ID is not set in environment for Facebook Reels upload.")
+            return meta_svc._upload_facebook_reel_resumable(
+                page_id=page_id,
+                page_token=self.settings.meta_access_token,
+                video_path=video_path,
+                description=caption,
+                thumb_offset_ms=1000,
+                video_state="PUBLISHED" if self.settings.auto_publish_enabled else "DRAFT",
+                post_fn=post_fn,
+            )
+        if platform == "instagram":
+            ig_id = (self.settings.instagram_ig_user_id or "").strip()
+            if not ig_id:
+                raise RuntimeError("INSTAGRAM_IG_USER_ID is not set in environment for Instagram Reels upload.")
+            return meta_svc._upload_instagram_reel_resumable(
+                ig_user_id=ig_id,
+                access_token=self.settings.meta_access_token,
+                video_path=video_path,
+                caption=caption,
+                thumb_offset_ms=1000,
+                share_to_feed=True,
+                post_fn=post_fn,
+                get_fn=get_fn,
+            )
+        raise ValueError(f"Unsupported Meta platform: {platform}")

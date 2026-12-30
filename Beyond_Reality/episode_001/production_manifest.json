@@ -1,0 +1,112 @@
+{
+  "created_at": "2026-12-29T13:30:41.320196+00:00",
+  "rendering_mode": "local_procedural_numpy_pil_ffmpeg_kokoro_tts",
+  "is_ai_video_generation": false,
+  "cost_inr": 0,
+  "auto_publish_enabled": false,
+  "scenes": [
+    {
+      "scene_index": 1,
+      "code": "hook",
+      "duration_s": 8.281,
+      "speech_duration_s": 7.531,
+      "clip_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\clips\\scene_01_hook.mp4",
+      "clip_sha256": "ea566a637f3c6a96a0efd91785e7e85e81c704e1806193553debafa080991fa0"
+    },
+    {
+      "scene_index": 2,
+      "code": "inertia",
+      "duration_s": 12.845,
+      "speech_duration_s": 12.245,
+      "clip_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\clips\\scene_02_inertia.mp4",
+      "clip_sha256": "ec21a96e81e0d86c28574f0114bd35ba102a5d51c7cd167b88b8fd19028a89e3"
+    },
+    {
+      "scene_index": 3,
+      "code": "supersonic",
+      "duration_s": 9.731,
+      "speech_duration_s": 9.131,
+      "clip_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\clips\\scene_03_supersonic.mp4",
+      "clip_sha256": "971350b4644a0c5473a41b5f645a76b9fcbaec9bf3a233dfe2b0ee72d3818e84"
+    },
+    {
+      "scene_index": 4,
+      "code": "tsunami",
+      "duration_s": 9.325,
+      "speech_duration_s": 8.725,
+      "clip_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\clips\\scene_04_tsunami.mp4",
+      "clip_sha256": "26f8fca398a0512525db5c09c6daf06daa82a7b8c580c6de5ae156747cae0b05"
+    },
+    {
+      "scene_index": 5,
+      "code": "snapback",
+      "duration_s": 9.197,
+      "speech_duration_s": 8.597,
+      "clip_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\clips\\scene_05_snapback.mp4",
+      "clip_sha256": "c3ec4e70fc31e990ffa6756c172742299cd7150fec19e410caa15b14c1098fd6"
+    },
+    {
+      "scene_index": 6,
+      "code": "aftermath",
+      "duration_s": 9.327,
+      "speech_duration_s": 8.427,
+      "clip_path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\clips\\scene_06_aftermath.mp4",
+      "clip_sha256": "aeee78595c049448a975c34c6d7f1e80859b85dc4c09885b069b662a6a363867"
+    }
+  ],
+  "deliverables": {
+    "final_mp4": {
+      "path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\beyond_reality_ep001_final.mp4",
+      "sha256": "3bb9acfd756067c9d5edf29127b3720925330400729c926bb33b97baa8219b97",
+      "duration_s": 58.708,
+      "size_bytes": 6453760,
+      "video": {
+        "codec": "h264",
+        "width": 1080,
+        "height": 1920,
+        "r_frame_rate": "24/1",
+        "nb_frames": 1409
+      },
+      "audio": {
+        "codec": "aac",
+        "sample_rate": 48000,
+        "channels": 2
+      }
+    },
+    "thumbnail_1280x720": {
+      "path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\thumbnail_1280x720.jpg",
+      "sha256": "d1c22494949ac0146b28e346664e03b6138b55e8801e1a091ce43374d5162902",
+      "bytes": 158500
+    },
+    "subtitles_srt": {
+      "path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\subtitles.srt",
+      "sha256": "725b7fd51efc1e6564924348c568f6daf9e948f20a989fc864d43b4d4a0019b9",
+      "bytes": 1923
+    },
+    "subtitles_ass": {
+      "path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\subtitles.ass",
+      "sha256": "a7b0d59523d9143c2e0a664f952457633963d31f7ad98d8980e5c646c5e45f4c",
+      "bytes": 2852
+    },
+    "narration_full_wav": {
+      "path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\audio\\narration_full.wav",
+      "sha256": "774a8ee194484f85663afe1675a2a933daad187ae9cfccef57bbb06ad0e9273f",
+      "duration_s": 58.706
+    },
+    "mixed_master_wav": {
+      "path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\audio\\mixed_master.wav",
+      "sha256": "44c6d824287565359a87ff464fc76323e3069702073fc33427fee2e0e4a53f56",
+      "duration_s": 58.612
+    },
+    "music_bed_wav": {
+      "path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\audio\\music_bed.wav",
+      "sha256": "218f99ad7e0a83fc7de0cc2edfd2d63a913b0131deb297ff34515d2d59b521d3",
+      "duration_s": 58.706
+    },
+    "sfx_bed_wav": {
+      "path": "C:\\Users\\navee\\Desktop\\NEXUS-AI-STUDIO\\Beyond_Reality\\episode_001\\audio\\sfx_bed.wav",
+      "sha256": "3535283f2a4c3a5302fd44c72ff5d71e2d0b04e97604c972d6652727daa8c689",
+      "duration_s": 58.706
+    }
+  }
+}

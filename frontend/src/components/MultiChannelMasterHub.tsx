@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import RealismQualityLab from "./RealismQualityLab";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8000";
@@ -43,6 +44,15 @@ interface ChannelProfile {
     verified_channel_id?: string | null;
     verified_channel_title?: string | null;
     verified_channel_handle?: string | null;
+  };
+  meta_credentials?: {
+    oauth_configured?: boolean;
+    page_connected?: boolean;
+    instagram_connected?: boolean;
+    bound_page_id?: string | null;
+    bound_page_name?: string | null;
+    bound_ig_user_id?: string | null;
+    bound_ig_username?: string | null;
   };
 }
 
@@ -144,6 +154,16 @@ export default function MultiChannelMasterHub() {
   const [oauthClientSecret, setOauthClientSecret] = useState<string>("");
   const [oauthSecretJson, setOauthSecretJson] = useState<string>("");
   const [oauthAuthUrl, setOauthAuthUrl] = useState<string>("");
+  const [metaStatus, setMetaStatus] = useState<Record<string, unknown> | null>(null);
+  const [metaAppId, setMetaAppId] = useState<string>("");
+  const [metaAppSecret, setMetaAppSecret] = useState<string>("");
+  const [metaConfigId, setMetaConfigId] = useState<string>("");
+  const [metaAuthUrl, setMetaAuthUrl] = useState<string>("");
+  const [metaDiscoveredAccounts, setMetaDiscoveredAccounts] = useState<Array<Record<string, unknown>>>([]);
+  const [metaSelectedPageId, setMetaSelectedPageId] = useState<string>("");
+  const [metaPlatform, setMetaPlatform] = useState<"facebook" | "instagram">("instagram");
+  const [metaTrackRestriction, setMetaTrackRestriction] = useState<"any_platform" | "youtube_shorts_native_only">("any_platform");
+  const [metaPublishRecords, setMetaPublishRecords] = useState<Array<Record<string, unknown>>>([]);
   const [capacityData, setCapacityData] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState<boolean>(false);
 
@@ -192,7 +212,7 @@ export default function MultiChannelMasterHub() {
     setEditName(ch.name);
     setEditTagline(ch.tagline);
     try {
-      const [sRes, tRes, mRes, aRes, pRes, oRes, capRes] = await Promise.all([
+      const [sRes, tRes, mRes, aRes, pRes, oRes, capRes, moRes, mpRes] = await Promise.all([
         fetch(`${API_BASE}/api/channels/${ch.id}/series`),
         fetch(`${API_BASE}/api/trends?channel_id=${ch.id}`),
         fetch(`${API_BASE}/api/music/recommendations?channel_slug=${ch.slug}`),
@@ -200,6 +220,8 @@ export default function MultiChannelMasterHub() {
         fetch(`${API_BASE}/api/channels/${ch.id}/publish-jobs`),
         fetch(`${API_BASE}/api/channels/${ch.id}/oauth/status`),
         fetch(`${API_BASE}/api/production/capacity`),
+        fetch(`${API_BASE}/api/channels/${ch.id}/meta/oauth/status`),
+        fetch(`${API_BASE}/api/channels/${ch.id}/meta/publish-records`),
       ]);
       if (sRes.ok) {
         const sd = await sRes.json();
@@ -218,6 +240,20 @@ export default function MultiChannelMasterHub() {
       if (pRes.ok) setPublishJobs((await pRes.json()).publish_jobs || []);
       if (oRes.ok) setOauthStatus(await oRes.json());
       if (capRes.ok) setCapacityData(await capRes.json());
+      if (moRes.ok) {
+        const md = await moRes.json();
+        setMetaStatus(md);
+        const accs = Array.isArray(md.discovered_accounts) ? (md.discovered_accounts as Array<Record<string, unknown>>) : [];
+        setMetaDiscoveredAccounts(accs);
+        if (md.bound_page_id) {
+          setMetaSelectedPageId(String(md.bound_page_id));
+        } else if (accs.length > 0) {
+          setMetaSelectedPageId(String(accs[0].page_id || ""));
+        } else {
+          setMetaSelectedPageId("");
+        }
+      }
+      if (mpRes.ok) setMetaPublishRecords((await mpRes.json()).records || []);
     } catch {
       // ignore transient reload
     }
@@ -505,6 +541,148 @@ export default function MultiChannelMasterHub() {
     }
   }
 
+  async function handleStartMetaOAuth() {
+    if (!selectedChannel) return;
+    setBusy(true);
+    try {
+      const adminHdrs = await getAdminHeaders();
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/meta/oauth/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...adminHdrs },
+        body: JSON.stringify({
+          app_id: metaAppId || undefined,
+          app_secret: metaAppSecret || undefined,
+          config_id: metaConfigId || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMcStatus(`Meta OAuth error: ${data.detail || "Check Meta App ID & App Secret"}`);
+        return;
+      }
+      setMetaAuthUrl(String(data.authorize_url || ""));
+      setMetaAppSecret("");
+      setMcStatus(`Meta Business Login URL prepared for ${selectedChannel.name} (loopback callback).`);
+      await loadChannelDetails(selectedChannel);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDiscoverMetaAccounts() {
+    if (!selectedChannel) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/meta/accounts`);
+      const data = await res.json();
+      if (!res.ok) {
+        setMcStatus(`Meta discovery error: ${data.detail || res.status}`);
+        return;
+      }
+      const accs = Array.isArray(data.accounts) ? (data.accounts as Array<Record<string, unknown>>) : [];
+      setMetaDiscoveredAccounts(accs);
+      if (accs.length > 0 && !metaSelectedPageId) {
+        setMetaSelectedPageId(String(accs[0].page_id || ""));
+      }
+      setMcStatus(
+        accs.length > 0
+          ? `Discovered ${accs.length} Facebook Page / Instagram asset(s) for ${selectedChannel.slug}.`
+          : String(data.message || "No Facebook Pages discovered yet.")
+      );
+      await loadChannelDetails(selectedChannel);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleBindMetaAssets() {
+    if (!selectedChannel || !metaSelectedPageId) return;
+    setBusy(true);
+    try {
+      const chosen = metaDiscoveredAccounts.find((a) => String(a.page_id) === metaSelectedPageId);
+      const adminHdrs = await getAdminHeaders();
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/meta/select-assets`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...adminHdrs },
+        body: JSON.stringify({
+          page_id: metaSelectedPageId,
+          ig_user_id: chosen?.ig_user_id ? String(chosen.ig_user_id) : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMcStatus(`Meta asset binding blocked: ${data.detail || res.status}`);
+        return;
+      }
+      setMcStatus(
+        `Bound FB Page '${data.bound_page_name || data.bound_page_id}'` +
+          (data.bound_ig_user_id ? ` + IG @${data.bound_ig_username || data.bound_ig_user_id}` : "") +
+          ` to ${selectedChannel.slug}.`
+      );
+      await Promise.all([loadChannelDetails(selectedChannel), loadChannelsAndGlobals()]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDisconnectMetaOAuth() {
+    if (!selectedChannel) return;
+    setBusy(true);
+    try {
+      const adminHdrs = await getAdminHeaders();
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/meta/oauth/disconnect`, {
+        method: "DELETE",
+        headers: adminHdrs,
+      });
+      if (res.ok) {
+        setMetaAuthUrl("");
+        setMetaDiscoveredAccounts([]);
+        setMetaSelectedPageId("");
+        setMcStatus(`Disconnected Meta vault for ${selectedChannel.slug}. YouTube & other channels untouched.`);
+        await Promise.all([loadChannelDetails(selectedChannel), loadChannelsAndGlobals()]);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStageOrPublishMetaReel(ep: SeriesEpisodeItem, executeLivePublish: boolean) {
+    if (!selectedChannel) return;
+    setBusy(true);
+    try {
+      const adminHdrs = await getAdminHeaders();
+      const tags = (selectedChannel.metadata_defaults?.tags || []).slice(0, 5).map((t) => `#${t.replace(/[^a-zA-Z0-9]/g, "")}`);
+      const caption = `${ep.title}\n\n${ep.summary}\n\nAI-generated disclosure: Original synthetic/animated production by ${selectedChannel.name}.\n${tags.join(" ")}`.trim();
+      const res = await fetch(`${API_BASE}/api/channels/${selectedChannel.id}/meta/stage-reel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...adminHdrs },
+        body: JSON.stringify({
+          target_channel_slug: selectedChannel.slug,
+          platform: metaPlatform,
+          caption,
+          video_path: ep.pilot_video_path || null,
+          content_hash: ep.pilot_video_sha256 || "no_video_hash",
+          thumb_offset_ms: 1000,
+          share_to_feed: true,
+          track_restriction: metaTrackRestriction,
+          human_approved: ep.approval_status === "approved",
+          licensing_cleared: Boolean(ep.quality_report?.overall_passed),
+          execute_live_publish: executeLivePublish,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMcStatus(`Meta Reels error: ${data.detail || res.status}`);
+        return;
+      }
+      const blockers = Array.isArray(data.blockers) && data.blockers.length > 0 ? ` (${data.blockers.join("; ")})` : "";
+      setMcStatus(`Meta ${metaPlatform.toUpperCase()} Reel -> ${data.status}${data.external_post_id ? ` [id=${data.external_post_id}]` : ""}${blockers}`);
+      await loadChannelDetails(selectedChannel);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const primarySeries = seriesList[0] || null;
   const voicesData = (voiceInfo || {}) as {
     installed_commercial_voices?: Array<{ voice_id: string; label: string; language: string; license: string; commercial_ok: boolean }>;
@@ -522,13 +700,18 @@ export default function MultiChannelMasterHub() {
           </p>
         </div>
         {selectedChannel && (
-          <button
-            className={selectedChannel.emergency_stopped ? "secondary" : "danger"}
-            onClick={() => toggleEmergencyStop(selectedChannel)}
-            disabled={busy}
-          >
-            {selectedChannel.emergency_stopped ? `Resume ${selectedChannel.name}` : `Emergency Stop (${selectedChannel.name})`}
-          </button>
+          <div className="row" style={{ gap: 8 }}>
+            <Link href="/upload" style={{ textDecoration: "none" }}>
+              <button type="button" className="secondary">Vercel Upload Dashboard →</button>
+            </Link>
+            <button
+              className={selectedChannel.emergency_stopped ? "secondary" : "danger"}
+              onClick={() => toggleEmergencyStop(selectedChannel)}
+              disabled={busy}
+            >
+              {selectedChannel.emergency_stopped ? `Resume ${selectedChannel.name}` : `Emergency Stop (${selectedChannel.name})`}
+            </button>
+          </div>
         )}
       </div>
 
@@ -572,6 +755,10 @@ export default function MultiChannelMasterHub() {
                 <div>Style: {ch.visual_style_default}</div>
                 <div>Audience: {ch.made_for_kids_default ? "Made-for-Kids" : ch.audience_classification} • Lang: {ch.default_language}</div>
                 <div>YT Auth: {ch.credentials?.oauth_configured ? "Connected" : "Private/Unconfigured"}</div>
+                <div>
+                  Meta: FB {ch.meta_credentials?.page_connected ? "Ready" : "Unset"} • IG{" "}
+                  {ch.meta_credentials?.instagram_connected ? "Ready" : "Unset"}
+                </div>
               </div>
             </div>
           );
@@ -966,6 +1153,123 @@ export default function MultiChannelMasterHub() {
               <button type="button" className="secondary" onClick={handleRefreshOAuthToken} disabled={busy}>Refresh Token</button>
               <button type="button" className="danger" onClick={handleDisconnectOAuth} disabled={busy}>Disconnect Channel</button>
             </div>
+          </div>
+
+          <div className="card" style={{ padding: 12, background: "#0d172e", marginBottom: 12, borderColor: "#7c3aed", fontSize: "0.78rem" }}>
+            <div className="row" style={{ justifyContent: "space-between", marginBottom: 8, flexWrap: "wrap", gap: 6 }}>
+              <strong>Meta Business Login (Facebook Pages &amp; Instagram Reels) — {selectedChannel.slug}</strong>
+              <div className="row" style={{ gap: 6 }}>
+                <span className={`badge ${metaStatus?.page_connected ? "ok" : "warn"}`}>
+                  FB: {metaStatus?.page_connected ? String(metaStatus.bound_page_name || metaStatus.bound_page_id) : "NOT BOUND"}
+                </span>
+                <span className={`badge ${metaStatus?.instagram_connected ? "ok" : "warn"}`}>
+                  IG: {metaStatus?.instagram_connected ? `@${String(metaStatus.bound_ig_username || metaStatus.bound_ig_user_id)}` : "NOT BOUND"}
+                </span>
+              </div>
+            </div>
+            <div className="grid" style={{ gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 8 }}>
+              <input
+                type="text"
+                placeholder="Meta App ID (or reuse saved)"
+                value={metaAppId}
+                onChange={(e) => setMetaAppId(e.target.value)}
+                style={{ padding: 6, background: "#071020", border: "1px solid #334155", color: "#e2e8f0" }}
+              />
+              <input
+                type="password"
+                placeholder="Meta App Secret (DPAPI vault only)"
+                value={metaAppSecret}
+                onChange={(e) => setMetaAppSecret(e.target.value)}
+                style={{ padding: 6, background: "#071020", border: "1px solid #334155", color: "#e2e8f0" }}
+              />
+              <input
+                type="text"
+                placeholder="Optional Business Login Config ID"
+                value={metaConfigId}
+                onChange={(e) => setMetaConfigId(e.target.value)}
+                style={{ padding: 6, background: "#071020", border: "1px solid #334155", color: "#e2e8f0" }}
+              />
+            </div>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+              <button type="button" onClick={handleStartMetaOAuth} disabled={busy}>1. Prepare Meta Auth Link</button>
+              {metaAuthUrl && (
+                <a href={metaAuthUrl} target="_blank" rel="noreferrer" className="button" style={{ background: "#7c3aed", color: "#fff", padding: "6px 10px", borderRadius: 6, textDecoration: "none" }}>
+                  2. Authorize Meta Account (Loopback)
+                </a>
+              )}
+              <button type="button" className="secondary" onClick={handleDiscoverMetaAccounts} disabled={busy}>Discover Pages &amp; IG</button>
+              <button type="button" className="danger" onClick={handleDisconnectMetaOAuth} disabled={busy}>Disconnect Meta</button>
+            </div>
+            {metaDiscoveredAccounts.length > 0 && (
+              <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                <select
+                  value={metaSelectedPageId}
+                  onChange={(e) => setMetaSelectedPageId(e.target.value)}
+                  style={{ flex: 1, minWidth: 260, padding: 6, background: "#071020", border: "1px solid #334155", color: "#e2e8f0" }}
+                >
+                  {metaDiscoveredAccounts.map((acc) => (
+                    <option key={String(acc.page_id)} value={String(acc.page_id)}>
+                      FB: {String(acc.page_name || acc.page_id)} ({String(acc.page_id)})
+                      {acc.ig_user_id ? ` -> IG: @${String(acc.ig_username || acc.ig_user_id)}` : " (No IG linked)"}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={handleBindMetaAssets} disabled={busy || !metaSelectedPageId}>
+                  Bind Page &amp; IG to {selectedChannel.slug}
+                </button>
+              </div>
+            )}
+            {selectedEp && (
+              <div className="row" style={{ gap: 8, flexWrap: "wrap", borderTop: "1px solid #1e293b", paddingTop: 8 }}>
+                <select
+                  value={metaPlatform}
+                  onChange={(e) => setMetaPlatform(e.target.value as "facebook" | "instagram")}
+                  style={{ padding: 6, background: "#071020", border: "1px solid #334155", color: "#e2e8f0" }}
+                >
+                  <option value="instagram">Instagram Reel</option>
+                  <option value="facebook">Facebook Page Reel</option>
+                </select>
+                <select
+                  value={metaTrackRestriction}
+                  onChange={(e) => setMetaTrackRestriction(e.target.value as "any_platform" | "youtube_shorts_native_only")}
+                  style={{ padding: 6, background: "#071020", border: "1px solid #334155", color: "#e2e8f0" }}
+                >
+                  <option value="any_platform">Audio Rights: Cleared Cross-Platform</option>
+                  <option value="youtube_shorts_native_only">Audio Rights: YouTube Shorts Native Only (Blocks Meta)</option>
+                </select>
+                <button type="button" onClick={() => handleStageOrPublishMetaReel(selectedEp, false)} disabled={busy}>
+                  Dry-Run Meta Reel (Ep {selectedEp.episode_number})
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => handleStageOrPublishMetaReel(selectedEp, true)}
+                  disabled={
+                    busy ||
+                    selectedEp.approval_status !== "approved" ||
+                    (metaPlatform === "facebook" ? !metaStatus?.page_connected : !metaStatus?.instagram_connected)
+                  }
+                  title="Requires human episode approval, bound FB Page / IG Professional account, and NEXUS_AUTO_PUBLISH_ENABLED=true."
+                >
+                  Publish {metaPlatform === "facebook" ? "Facebook" : "Instagram"} Reel
+                </button>
+              </div>
+            )}
+            {metaPublishRecords.length > 0 && (
+              <div style={{ marginTop: 8, borderTop: "1px solid #1e293b", paddingTop: 6 }}>
+                <strong>Meta Reels Staging &amp; Publish Records ({metaPublishRecords.length})</strong>
+                {metaPublishRecords.slice(0, 5).map((r) => (
+                  <div key={String(r.id)} style={{ marginTop: 4, color: "var(--muted)" }}>
+                    <span className="badge">{String(r.platform).toUpperCase()}</span>{" "}
+                    <span className={`badge ${r.status === "published" || r.status === "dry_run_validated" ? "ok" : "warn"}`}>
+                      {String(r.status)}
+                    </span>{" "}
+                    {r.external_post_id ? <code>id={String(r.external_post_id)}</code> : null}{" "}
+                    {r.error_message ? <span style={{ color: "#fca5a5" }}>{String(r.error_message)}</span> : null}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 12 }}>

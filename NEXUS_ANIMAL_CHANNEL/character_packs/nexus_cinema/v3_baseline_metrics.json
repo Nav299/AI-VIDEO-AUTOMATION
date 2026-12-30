@@ -1,0 +1,206 @@
+{
+  "chintu": {
+    "present": true,
+    "mean_inter_view_delta": 10.47,
+    "views": {
+      "front": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1104180,
+        "sha256": "a0a26a9a419a0db0924ad17308b05aa5a224befc8a4717f0abdbeda3502d37c0",
+        "mean_luma": 114.43,
+        "sharpness": 46.11,
+        "delta_vs_front": 0.0
+      },
+      "three_quarter": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1087803,
+        "sha256": "5c4b0c1d81315bd485d090bd4a72578568aadfb1bd0ecec70e456a093b9270c3",
+        "mean_luma": 117.02,
+        "sharpness": 39.07,
+        "delta_vs_front": 10.48
+      },
+      "side_profile": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1077471,
+        "sha256": "e8b7f5abc14a9ec6f662265906876b51c195c7e758a3c7c49e79f33e4c1564e7",
+        "mean_luma": 117.31,
+        "sharpness": 39.92,
+        "delta_vs_front": 14.67
+      },
+      "full_body": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1068603,
+        "sha256": "3cfdf463bbe3641adf6a1dbc3315b49ab764b582875db29bc0e065611e293629",
+        "mean_luma": 115.64,
+        "sharpness": 39.12,
+        "delta_vs_front": 8.99
+      },
+      "facial": {
+        "present": true,
+        "size": "832x1216",
+        "bytes": 1192383,
+        "sha256": "78e0c893c81644239607065691816ccda6c8243dd2d074686b79b0da9742c299",
+        "mean_luma": 116.05,
+        "sharpness": 33.09,
+        "delta_vs_front": 7.75
+      }
+    }
+  },
+  "amma": {
+    "present": true,
+    "mean_inter_view_delta": 11.68,
+    "views": {
+      "front": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1229682,
+        "sha256": "57cad65590aa89c1899b2fcda0bd766f55c3fe9ace18ea847bc41b1bcef99d33",
+        "mean_luma": 99.46,
+        "sharpness": 53.26,
+        "delta_vs_front": 0.0
+      },
+      "three_quarter": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1196255,
+        "sha256": "03346be44494f7b44e7232c600153b2c5cc130a3d9eda52cc47fe9d719ca34ea",
+        "mean_luma": 99.47,
+        "sharpness": 43.56,
+        "delta_vs_front": 11.18
+      },
+      "side_profile": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1212655,
+        "sha256": "d2315a1428f2c66f2e74122d73db574579a35727ef6fbb492e7917d4b7452ab1",
+        "mean_luma": 98.49,
+        "sharpness": 50.87,
+        "delta_vs_front": 15.92
+      },
+      "full_body": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1177010,
+        "sha256": "5c67a9de2fc5dbd92db11d0b8dd3f4a9b174142e5337ab4a2c2c4a0cf4d9d351",
+        "mean_luma": 99.75,
+        "sharpness": 42.29,
+        "delta_vs_front": 10.7
+      },
+      "facial": {
+        "present": true,
+        "size": "832x1216",
+        "bytes": 1305570,
+        "sha256": "8ac04f9bdd992e8f9e59b63e214e983aafe20e6345c2fd34774ffbbff16a85a4",
+        "mean_luma": 99.07,
+        "sharpness": 35.79,
+        "delta_vs_front": 8.92
+      }
+    }
+  },
+  "raja": {
+    "present": true,
+    "mean_inter_view_delta": 10.78,
+    "views": {
+      "front": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1194559,
+        "sha256": "66b644e510adf12096c1349a0b5379dffe4f1caedb66b67652cdc09ccc4f15d4",
+        "mean_luma": 106.61,
+        "sharpness": 61.55,
+        "delta_vs_front": 0.0
+      },
+      "three_quarter": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1144421,
+        "sha256": "40519bdd5986137afe36751c87074aa52b0d713bcae29acc0bd76ae8f07b8c21",
+        "mean_luma": 109.08,
+        "sharpness": 61.58,
+        "delta_vs_front": 11.52
+      },
+      "side_profile": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1104220,
+        "sha256": "4268149a4be5504b41add2e83fca2e9df41e50beb433392809e8aa2ccf9c81a7",
+        "mean_luma": 107.75,
+        "sharpness": 57.54,
+        "delta_vs_front": 13.21
+      },
+      "full_body": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1157293,
+        "sha256": "812bb8e6896ffd8fa0749047877fc40c8cd9528a4d0d414931f2b343f38d3527",
+        "mean_luma": 107.35,
+        "sharpness": 55.66,
+        "delta_vs_front": 10.12
+      },
+      "facial": {
+        "present": true,
+        "size": "832x1216",
+        "bytes": 1287802,
+        "sha256": "bb0bd73439887f798a6383b52b253cf5b2366265eb5b0948fe529c9657857555",
+        "mean_luma": 106.72,
+        "sharpness": 44.56,
+        "delta_vs_front": 8.27
+      }
+    }
+  },
+  "sheru": {
+    "present": true,
+    "mean_inter_view_delta": 7.06,
+    "views": {
+      "front": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1030557,
+        "sha256": "dc8254c25a37e402ebebb37dddf0fd84ca86c1fc60408ea378b0ff53699cc77f",
+        "mean_luma": 158.87,
+        "sharpness": 42.35,
+        "delta_vs_front": 0.0
+      },
+      "three_quarter": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1012937,
+        "sha256": "639989cf48721dc0836829dc37ddab26349922099854e3050e607be588ad7f71",
+        "mean_luma": 160.3,
+        "sharpness": 38.4,
+        "delta_vs_front": 7.47
+      },
+      "side_profile": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1044080,
+        "sha256": "a355dc08932ba54776f12d17381a83d1ab9f3840412596d0cd5ff8f4fd928027",
+        "mean_luma": 158.77,
+        "sharpness": 46.11,
+        "delta_vs_front": 9.02
+      },
+      "full_body": {
+        "present": true,
+        "size": "768x1152",
+        "bytes": 1028129,
+        "sha256": "a3140f8edcc585d4ce650123a4683869965bd8d3f15a74ab7537ff1a7ad489e1",
+        "mean_luma": 159.53,
+        "sharpness": 35.28,
+        "delta_vs_front": 6.33
+      },
+      "facial": {
+        "present": true,
+        "size": "832x1216",
+        "bytes": 1161669,
+        "sha256": "c1b6115dc6fd8ff4f0fcdcdd5934697d3b22416945384df09a76e307064c9005",
+        "mean_luma": 159.12,
+        "sharpness": 31.32,
+        "delta_vs_front": 5.41
+      }
+    }
+  }
+}

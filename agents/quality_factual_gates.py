@@ -31,6 +31,28 @@ def _normalize_line(txt: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", "", txt.lower())).strip()
 
 
+_SUPPORTED_ANIMAL_SPECIES = (
+    "lion", "tiger", "tigress", "wolf", "fox", "rabbit", "hare", "dog", "hound",
+    "cat", "panther", "leopard", "bear", "monkey", "macaque", "capuchin", "deer",
+    "owl", "eagle", "squirrel", "badger", "otter", "horse", "elephant",
+)
+
+_HUMAN_ACTOR_FORBIDDEN_TERMS = (
+    "species\": \"human",
+    "photorealistic_humans",
+    "human actor",
+    "human actors",
+    "human face",
+    "human faces",
+    "south asian man",
+    "south asian woman",
+    "indian male",
+    "indian female",
+    "natural skin tone",
+    "elderly man",
+)
+
+
 def evaluate_channel_quality_gates(
     channel_slug: str,
     made_for_kids: bool,
@@ -166,6 +188,50 @@ def evaluate_channel_quality_gates(
         checks["animal_fictional_disclosure"] = {"passed": fictional_ok}
         if not fictional_ok:
             blockers.append("WildHeart Tales must explicitly disclose AI-generated fictional animal scenes (not real rescue footage).")
+
+    elif channel_slug == "nexus_cinema":
+        chars = screenplay.get("characters") or []
+        pos_chars = [
+            {k: v for k, v in (c or {}).items() if "negative" not in str(k).lower()}
+            if isinstance(c, dict)
+            else c
+            for c in (chars if isinstance(chars, list) else [])
+        ]
+        pos_scenes = [
+            {k: v for k, v in (sc or {}).items() if "negative" not in str(k).lower()}
+            if isinstance(sc, dict)
+            else sc
+            for sc in (screenplay.get("scenes") or [])
+        ]
+        pos_payload = {
+            "title": screenplay.get("title"),
+            "visual_style": screenplay.get("visual_style"),
+            "premise": screenplay.get("premise"),
+            "characters": pos_chars,
+            "scenes": pos_scenes,
+            "dialogue_lines": screenplay.get("dialogue_lines"),
+        }
+        sp_json_low = json.dumps(pos_payload, ensure_ascii=False).lower()
+        human_chars = [
+            c.get("name") or c.get("id")
+            for c in (chars if isinstance(chars, list) else [])
+            if str((c or {}).get("species", "")).strip().lower() == "human"
+        ]
+        human_hits = [term for term in _HUMAN_ACTOR_FORBIDDEN_TERMS if term in sp_json_low]
+        animal_species_detected = sorted({sp for sp in _SUPPORTED_ANIMAL_SPECIES if sp in sp_json_low})
+        animal_ok = bool(animal_species_detected) and not human_chars and not human_hits
+        checks["anthropomorphic_animal_canon"] = {
+            "channel_isolated": True,
+            "animal_species_detected": animal_species_detected,
+            "human_characters_found": human_chars,
+            "forbidden_human_terms": human_hits,
+            "passed": animal_ok,
+        }
+        if not animal_ok:
+            blockers.append(
+                f"NEXUS_CINEMA_HUMAN_CHARACTER_BLOCKED: NEXUS Cinema strictly requires anthropomorphic animal actors "
+                f"(human_chars={human_chars}, forbidden_terms={human_hits}, species={animal_species_detected})."
+            )
 
     # 5. COPPA & Synthetic Media classification
     checks["coppa_and_synthetic"] = {

@@ -1121,23 +1121,27 @@ class CreativeIntelligencePipeline:
         }
 
     def _cinema_character_archetypes(self, screenplay: Dict) -> Dict:
-        """NEXUS Cinema character archetypes for destiny love story."""
+        """NEXUS Cinema anthropomorphic animal character archetypes (NO human actors)."""
         return {
-            "arjun": {
-                "id": "arjun",
-                "name": "Arjun",
-                "appearance": "young Indian male, dark hair, expressive brown eyes, casual college wear",
-                "personality": "thoughtful, loyal, quietly romantic, grows through heartbreak",
+            "chintu": {
+                "id": "chintu",
+                "name": "Chintu",
+                "species": "anthropomorphic macaque monkey",
+                "appearance": "young upright brown macaque monkey, chocolate-brown fur, cream muzzle/chest, warm amber eyes, blue rolled-sleeve shirt, brown trousers",
+                "distinguishing_marks": "small left-cuff sleeve knot, cream muzzle, expressive monkey ears and tail",
+                "personality": "earnest, brave, quietly romantic, grows through trial",
                 "voice_id": "hero_male",
-                "arc": "school_crush -> college_heartbreak -> self_discovery -> destiny_reunion",
+                "arc": "lantern_promise -> trial -> self_discovery -> reunion",
             },
-            "priya": {
-                "id": "priya",
-                "name": "Priya",
-                "appearance": "young Indian female, long dark hair, warm smile, simple elegant style",
-                "personality": "independent, passionate, guarded then vulnerable, values authenticity",
+            "tara": {
+                "id": "tara",
+                "name": "Tara",
+                "species": "anthropomorphic red fox",
+                "appearance": "upright crimson-red fox, white chest ruff, pointed black-tipped fox ears, emerald wool trench coat, bushy fox tail",
+                "distinguishing_marks": "silver-tipped fox tail, emerald wool coat, brass archivist locket",
+                "personality": "independent, sharp-witted, guarded then vulnerable",
                 "voice_id": "hero_female",
-                "arc": "school_friend -> other_relationship -> realization -> destiny_reunion",
+                "arc": "investigator -> hidden_truth -> trust -> reunion",
             },
         }
 
@@ -1188,6 +1192,12 @@ class CreativeIntelligencePipeline:
                 defects.append("Tiki missing canonical emerald-green neckerchief")
             if tiki.get("species") != "squirrel" or "cinnamon" not in tiki.get("appearance", "").lower():
                 defects.append("Tiki appearance doesn't match canon (cinnamon-red squirrel)")
+        elif channel.slug == "nexus_cinema":
+            for cid, ch_obj in (characters or {}).items():
+                sp = str((ch_obj or {}).get("species") or "").lower()
+                app = str((ch_obj or {}).get("appearance") or "").lower()
+                if sp == "human" or any(h in app for h in ("indian male", "indian female", "human actor", "human face")):
+                    defects.append(f"NEXUS Cinema character '{cid}' must be an anthropomorphic animal, never human")
             leo = characters.get("leo", {})
             if leo.get("species") != "lion_cub" or "golden" not in leo.get("appearance", "").lower():
                 defects.append("Leo appearance doesn't match canon (golden lion cub)")

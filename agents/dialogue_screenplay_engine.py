@@ -656,28 +656,28 @@ def _compose_channel_episode_beats(
                 f"Maybe stubbornness never stood a chance against {a2}.",
             ]),
             (c2, "warm", "medium_two_shot", "footsteps", [
-                f"Master Rajan smiled over chai: honest apologies outlast rainy nights.",
-                f"Two friends arguing over {a0} still care deeply, Kabir.",
-                f"Rajan set fresh cups down: {loc0_short.split()[0].lower()} always welcomes second chances.",
-                f"Wisdom behind the counter knows {a1} heals slowly over tea.",
-                f"Even bitter {a0} memories soften when pride steps aside.",
-                f"Rajan chuckled warmly: stop shivering and share one umbrella.",
+                f"Chef Bhola the brown bear smiled over masala tea: honest apologies outlast rainy nights.",
+                f"Two stubborn animal friends arguing over {a0} still care deeply, Chintu.",
+                f"Bhola set warm ceramic cups down: {loc0_short.split()[0].lower()} always welcomes second chances.",
+                f"Calm bear wisdom behind the counter knows {a1} heals slowly over tea.",
+                f"Even bitter {a0} memories soften when fox and macaque set pride aside.",
+                f"Bhola chuckled warmly with twitching bear ears: stop shivering and share one umbrella.",
             ]),
             (c1, "determined", "close_up_3q", "door_latch", [
                 f"Say plainly right now—do we start fresh after {a2}?",
-                f"No more running away from {a0}; walk with me tonight.",
-                f"Tomorrow morning brings new light—leave {a1} regrets behind.",
-                f"Hold my hand past the platform gate if you mean it.",
-                f"Let's finish Episode {ep} honestly instead of guessing tomorrow.",
-                f"Choose truth over ego—walk toward {loc1_short.split()[0].lower()} together.",
+                f"No more slipping past {a0}; walk beside me down the lane tonight.",
+                f"Tomorrow morning brings bright lantern light—leave {a1} regrets behind.",
+                f"Walk beside me past Timber Bridge gate if you mean every word.",
+                f"Let's finish Episode {ep} honestly with zero masks or tricks.",
+                f"Choose trust over pride—walk toward {loc1_short.split()[0].lower()} together.",
             ]),
             (c0, "vulnerable_tense", "pull_back_horizon", "footsteps", [
-                f"Wait—why did Rajan unlock that drawer labeled {a2} just now?",
-                f"Hold on! Whose name is written inside {loc1_short.split()[0].lower()}'s envelope?",
-                f"Wait... why is a third ticket waiting for Episode {ep + 1}?",
-                f"Before we leave {loc0_short.split()[0].lower()}, who dropped that brass key?",
-                f"Look at the station clock—why did {a0} chime at midnight?",
-                f"Wait a second... who was watching us from {loc1_short.split()[0].lower()}?",
+                f"Wait—why did Chef Bhola unlock that cedar drawer labeled {a2} just now?",
+                f"Hold on! Whose claw seal is pressed inside {loc1_short.split()[0].lower()}'s envelope?",
+                f"Wait... why is Commander Vikram waiting with two lanterns for Episode {ep + 1}?",
+                f"Before we leave {loc0_short.split()[0].lower()}, who dropped that brass guild key?",
+                f"Look up at the clocktower—why did {a0} chime at midnight?",
+                f"Wait a second... which wolf or tigress was watching us from {loc1_short.split()[0].lower()}?",
             ]),
         ]
         sources = []
@@ -730,17 +730,42 @@ def build_dialogue_screenplay(
     scene_count = max(9, int(math.ceil(duration_s / 5.0)))
     clip_dur = round(duration_s / float(scene_count), 3)
 
-    char_list = characters or [
-        {
-            "id": "narrator",
-            "name": "Storyteller",
-            "role": "Narrator",
-            "species": "human",
-            "appearance": "warm expressive host",
-            "clothing": "simple linen attire",
-            "voice_id": "narrator_warm",
-        }
-    ]
+    if channel_slug == "nexus_cinema":
+        visual_style = "anthropomorphic_animals"
+    char_list = characters or (
+        [
+            {
+                "id": "chintu",
+                "name": "Chintu",
+                "role": "Young macaque hero",
+                "species": "anthropomorphic macaque monkey",
+                "appearance": "young slim upright brown macaque monkey, chocolate-brown fur, cream muzzle, amber eyes",
+                "clothing": "faded blue rolled-sleeve shirt over brown trousers",
+                "voice_id": "hero_male",
+            },
+            {
+                "id": "tara",
+                "name": "Tara",
+                "role": "Fox archivist",
+                "species": "anthropomorphic crimson-red fox",
+                "appearance": "upright crimson fox with pointed ears and bushy white-tipped tail",
+                "clothing": "emerald wool coat over cream waistcoat",
+                "voice_id": "hero_female",
+            },
+        ]
+        if channel_slug == "nexus_cinema"
+        else [
+            {
+                "id": "narrator",
+                "name": "Storyteller",
+                "role": "Narrator",
+                "species": "human",
+                "appearance": "warm expressive host",
+                "clothing": "simple linen attire",
+                "voice_id": "narrator_warm",
+            }
+        ]
+    )
     char_by_id = {c["id"]: c for c in char_list}
     style_directive = STYLE_DIRECTIVES.get(visual_style, STYLE_DIRECTIVES["photorealistic_humans"])
 
@@ -933,6 +958,7 @@ def build_dialogue_screenplay(
     screenplay = {
         "channel_slug": channel_slug,
         "channel_name": channel_name,
+        "visual_style": visual_style,
         "episode_number": int(episode_number),
         "episode_title": episode_title,
         "premise": premise,

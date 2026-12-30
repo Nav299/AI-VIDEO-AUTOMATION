@@ -827,7 +827,8 @@ def create_clean_thumbnail(
         nw, nh = int(round(base.width * scale)), int(round(base.height * scale))
         resized = base.resize((nw, nh), Image.Resampling.LANCZOS)
         left = (nw - tw) // 2
-        top = max(0, (nh - th) // 3)
+        # Keep portrait upper-frame headroom intact so character eyes/faces are never cropped in 16:9 thumbnails
+        top = max(0, min(nh - th, (nh - th) // 12))
         crop = resized.crop((left, top, left + tw, top + th))
         draw = ImageDraw.Draw(crop)
         font = _load_font(68 if tw >= 1200 else 64)

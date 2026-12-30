@@ -1,7 +1,7 @@
-"""NEXUS Cinema — Cinematic Story Engine for realistic human drama.
+"""NEXUS Cinema — Anthropomorphic Animal Cinema Story Engine (ZERO human actors).
 
-Implements the destiny love story arc with Arjun and Priya, full-body character actions,
-cinematic shot variety, and professional human face generation.
+Implements anthropomorphic animal cinema across action, romance, comedy, family drama,
+adventure, and suspense using consistent furry animal casts in human wardrobe.
 """
 
 from __future__ import annotations
@@ -19,17 +19,18 @@ from agents.creative_intelligence_pipeline import CreativeIntelligencePipeline, 
 
 @dataclass
 class CinemaCharacter:
-    """Canonical NEXUS Cinema character definition."""
+    """Canonical NEXUS Cinema anthropomorphic animal character definition."""
     id: str
     name: str
+    species: str
     appearance: str
     personality: str
     voice_id: str
-    arc_stage: str  # school_crush, college_heartbreak, self_discovery, destiny_reunion
+    arc_stage: str  # lantern_promise, bazaar_trials, hidden_envelopes, roof_pursuit, dawn_choice
     relationships: Dict[str, str] = field(default_factory=dict)
     current_goal: str = ""
     emotional_state: str = "neutral"
-    outfit: str = "casual college wear"
+    outfit: str = "fitted vintage waistcoat and cotton shirt"
     distinguishing_marks: str = ""
 
 
@@ -81,91 +82,83 @@ class CinemaEpisodePlan:
 class CinemaStoryEngine:
     """Engine for generating NEXUS Cinema episodes with cinematic quality."""
 
-    # Canonical character definitions
+    # Canonical anthropomorphic animal character definitions (ZERO human actors)
     CANONICAL_CHARACTERS = {
-        "arjun": CinemaCharacter(
-            id="arjun",
-            name="Arjun",
-            appearance=("young Indian male, early 20s, medium dark skin tone, "
-                       "messy dark brown hair falling naturally across forehead, "
-                       "deep expressive brown eyes with natural eyelashes, "
-                       "slight stubble, casual fitted t-shirt and jeans, "
-                       "leather bracelet on left wrist"),
-            personality=("thoughtful, quietly romantic, loyal to a fault, "
-                        "processes emotions internally, grows through heartbreak "
-                        "into self-awareness, values authenticity over grand gestures"),
+        "chintu": CinemaCharacter(
+            id="chintu",
+            name="Chintu",
+            species="anthropomorphic macaque monkey",
+            appearance=("young slim upright brown macaque monkey with rich chocolate-brown fur, "
+                        "cream muzzle and chest, bright amber-brown eyes, dark crown tuft, "
+                        "mobile ears and natural monkey tail"),
+            personality=("earnest, brave, quietly loyal, observant under pressure, resourceful across "
+                         "action, comedy, and tender family drama"),
             voice_id="hero_male",
-            arc_stage="school_crush",
+            arc_stage="lantern_promise",
             relationships={
-                "priya": "childhood friend, unspoken love, destiny partner",
-                "rohit": "best friend, confidant, comic relief",
-                "ananya": "first girlfriend, college relationship, amicable breakup",
+                "tara": "fox partner and unspoken romance across rooftop investigations",
+                "sheru": "sworn best friend, watchdog ally and comicfoil",
+                "amma": "beloved mother in green mustard-bordered saree",
             },
-            current_goal="navigate college life while understanding his feelings for Priya",
+            current_goal="protect Lantern Market family dignity while uncovering the envelope cipher",
             emotional_state="hopeful",
-            outfit="casual college wear - fitted tee, jeans, worn sneakers",
-            distinguishing_marks="messy dark hair across forehead, leather bracelet on left wrist, slight stubble",
+            outfit="faded slate-blue rolled-sleeve shirt, suspenders, khaki trousers, bare feet",
+            distinguishing_marks="chocolate-brown fur, cream muzzle, left-cuff sleeve knot, monkey tail",
         ),
-        "priya": CinemaCharacter(
-            id="priya",
-            name="Priya",
-            appearance=("young Indian female, early 20s, warm medium skin tone, "
-                       "long dark brown hair usually in loose low ponytail or loose, "
-                       "large dark eyes with natural kohl, gentle smile with slight dimple, "
-                       "simple silver stud earrings, kurta and leggings or jeans"),
-            personality=("independent, passionate about her studies (literature/psychology), "
-                        "initially guarded with heart, values emotional honesty, "
-                        "vulnerable only with those who earn trust, strong moral compass"),
+        "tara": CinemaCharacter(
+            id="tara",
+            name="Tara",
+            species="anthropomorphic crimson-red fox",
+            appearance=("slender upright crimson-red fox with white chest ruff and cheek markings, "
+                        "emerald-amber expressive eyes, black-tipped fox ears and white-tipped bushy tail"),
+            personality=("sharp-witted, independent, romantic at heart, brave investigator with dry humor"),
             voice_id="hero_female",
-            arc_stage="school_crush",
+            arc_stage="lantern_promise",
             relationships={
-                "arjun": "childhood friend, deep unspoken bond, destiny partner",
-                "kavya": "best friend, roommate, emotional anchor",
-                "vivek": "college boyfriend, intense but ultimately mismatched values",
+                "chintu": "trusted partner and quiet love interest",
+                "zoya": "tigress rooftop ally in action chases",
+                "vikram": "lion mentor at Timber Crossing guild",
             },
-            current_goal="excel in studies while figuring out what she truly wants in love",
+            current_goal="trace missing courier manifests without endangering Chintu or Amma",
             emotional_state="contemplative",
-            outfit="simple cotton kurta, leggings, canvas sneakers, canvas tote bag",
-            distinguishing_marks="low ponytail, silver stud earrings, gentle dimple smile, natural kohl",
+            outfit="emerald wool trench coat over cream waistcoat and canvas satchel",
+            distinguishing_marks="pointed black-tipped fox ears, white-tipped bushy tail, emerald coat",
         ),
-        "rohit": CinemaCharacter(
-            id="rohit",
-            name="Rohit",
-            appearance=("young Indian male, early 20s, lean build, "
-                       "short styled hair, playful brown eyes, "
-                       "graphic tees, bomber jacket, confident posture"),
-            personality=("charming, witty, loyal wingman, hides own insecurities "
-                        "behind humor, surprisingly perceptive about relationships"),
-            voice_id="companion_male",
-            arc_stage="school_crush",
+        "sheru": CinemaCharacter(
+            id="sheru",
+            name="Sheru",
+            species="anthropomorphic golden-fawn dog",
+            appearance=("sturdy upright golden-fawn hound with slightly droopy left floppy ear, "
+                        "expressive dark nose, warm amber eyes and bushy tail"),
+            personality=("fiercely loyal, humorous, alert protector with expressive paw gestures"),
+            voice_id="host_male",
+            arc_stage="lantern_promise",
             relationships={
-                "arjun": "childhood best friend, knows about Priya",
-                "priya": "friend, teases them both",
+                "chintu": "best friend since puphood",
+                "tara": "loyal lookout and comedy teammate",
             },
-            current_goal="support Arjun while figuring out his own path",
+            current_goal="keep Chintu safe through market confrontations and rooftop chases",
             emotional_state="cheerful",
-            outfit="graphic tee, bomber jacket, dark jeans, high-top sneakers",
-            distinguishing_marks="short styled hair, playful raised-eyebrow expression, bomber jacket silhouette",
+            outfit="cream buttoned cotton shirt, heavy brown leather belt, brass collar tag",
+            distinguishing_marks="slightly droopy left floppy ear, golden-fawn fur, engraved brass collar tag",
         ),
-        "kavya": CinemaCharacter(
-            id="kavya",
-            name="Kavya",
-            appearance=("young Indian female, early 20s, bright eyes, "
-                       "curly hair in a messy bun, colorful scarves, "
-                       "expressive hands when she talks"),
-            personality=("fiercely loyal, emotionally intelligent, "
-                        "the friend who asks the hard questions, "
-                        "aspiring journalist, sees through pretenses"),
-            voice_id="companion_female",
-            arc_stage="school_crush",
+        "zoya": CinemaCharacter(
+            id="zoya",
+            name="Zoya",
+            species="anthropomorphic Bengal tigress",
+            appearance=("agile upright Bengal tigress with burnished amber fur, crisp black stripes, "
+                        "bright jade eyes, articulated claws and long striped tail"),
+            personality=("daring rooftop acrobat, swift action strategist, secretly protective"),
+            voice_id="scientist_female",
+            arc_stage="lantern_promise",
             relationships={
-                "priya": "roommate, soul sister, only one Priya truly opens up to",
-                "arjun": "friend, respects his quiet depth",
+                "tara": "confidante and action ally",
+                "vikram": "commander comrade",
             },
-            current_goal="break her first big story while supporting Priya",
+            current_goal="intercept smuggled guild letters across Lantern Market rooftops",
             emotional_state="energetic",
-            outfit="oversized shirt, high-waisted jeans, colorful scarf, tote bag",
-            distinguishing_marks="curly hair in messy bun, colorful scarf, expressive hands",
+            outfit="crimson utility vest over indigo tunic and leather wrist wraps",
+            distinguishing_marks="amber-and-black striped fur coat, jade cat eyes, crimson vest",
         ),
     }
 
@@ -225,6 +218,7 @@ class CinemaStoryEngine:
             char_copy = CinemaCharacter(
                 id=char.id,
                 name=char.name,
+                species=char.species,
                 appearance=char.appearance,
                 personality=char.personality,
                 voice_id=char.voice_id,
@@ -244,60 +238,60 @@ class CinemaStoryEngine:
 
     def _get_character_goal(self, char_id: str, arc_stage: str) -> str:
         goals = {
-            "arjun": {
-                "school_crush": "find the courage to tell Priya how he feels before school ends",
-                "college_separation": "maintain connection with Priya despite distance",
-                "college_heartbreak": "heal from Ananya breakup and understand what he truly wants",
-                "self_discovery": "find himself outside of relationships",
-                "destiny_reunion": "choose Priya consciously, not by default",
+            "chintu": {
+                "school_crush": "carry Amma's basket home intact while sharing lantern-market warmth with Tara",
+                "college_separation": "track down the sealed envelope trail across Timber Bridge",
+                "college_heartbreak": "heal from betrayal while defending Lantern Market friends",
+                "self_discovery": "stand up to Raja and claim his voice with Vikram's mentorship",
+                "destiny_reunion": "choose loyalty, love, and family at first light",
             },
-            "priya": {
-                "school_crush": "focus on exams while secretly hoping Arjun makes a move",
-                "college_separation": "excel in new college while missing Arjun's quiet presence",
-                "college_heartbreak": "realize Vivek isn't right and face her true feelings",
-                "self_discovery": "build her career and emotional independence",
-                "destiny_reunion": "choose Arjun because she wants to, not because it's easy",
+            "tara": {
+                "school_crush": "uncover Raja's cipher while hiding her admiration for Chintu's honesty",
+                "college_separation": "decode missing train manifests across river crossings",
+                "college_heartbreak": "confront broken guild alliances without pushing Chintu away",
+                "self_discovery": "lead her own Lantern Investigation agency alongside Zoya",
+                "destiny_reunion": "trust Chintu with the truth before the morning whistle",
             },
         }
-        return goals.get(char_id, {}).get(arc_stage, "navigate life and relationships")
+        return goals.get(char_id, {}).get(arc_stage, "navigate anthropomorphic animal town loyalties and stakes")
 
     def _get_emotional_state(self, char_id: str, arc_stage: str) -> str:
         states = {
-            "arjun": {
-                "school_crush": "hopeful_nervous",
-                "college_separation": "longing_determined",
-                "college_heartbreak": "heartbroken_confused",
-                "self_discovery": "peaceful_self_aware",
-                "destiny_reunion": "certain_vulnerable",
+            "chintu": {
+                "school_crush": "hopeful_earnest",
+                "college_separation": "determined_missing",
+                "college_heartbreak": "wounded_resolute",
+                "self_discovery": "brave_grounded",
+                "destiny_reunion": "open_heroic",
             },
-            "priya": {
-                "school_crush": "focused_yearning",
-                "college_separation": "independent_missing",
-                "college_heartbreak": "disillusioned_realizing",
-                "self_discovery": "confident_clear",
-                "destiny_reunion": "ready_open",
+            "tara": {
+                "school_crush": "sharp_curious",
+                "college_separation": "guarded_loyal",
+                "college_heartbreak": "conflicted_tender",
+                "self_discovery": "fearless_clear",
+                "destiny_reunion": "warm_unafraid",
             },
         }
         return states.get(char_id, {}).get(arc_stage, "neutral")
 
     def _get_outfit(self, char_id: str, arc_stage: str) -> str:
         outfits = {
-            "arjun": {
-                "school_crush": "school uniform - white shirt, grey trousers, slightly untucked",
-                "college_separation": "casual college - graphic tee, jeans, worn converse",
-                "college_heartbreak": "hoodie, joggers, unshaven - grief comfort wear",
-                "self_discovery": "clean fitted shirt, chinos, leather jacket - put together",
-                "destiny_reunion": "crisp white shirt, dark jeans, leather bracelet - intentional",
+            "chintu": {
+                "school_crush": "faded slate-blue rolled-sleeve shirt, suspenders, khaki trousers, bare feet",
+                "college_separation": "faded blue shirt with stitched left cuff, brown wool vest",
+                "college_heartbreak": "rain-soaked faded blue shirt, brown canvas shoulder bag",
+                "self_discovery": "clean buttoned slate-blue shirt, tailored brown trousers",
+                "destiny_reunion": "blue shirt with pressed knot cuff and cream linen coat",
             },
-            "priya": {
-                "school_crush": "school uniform - white kurta, navy salwar, hair in braid",
-                "college_separation": "cotton kurta, leggings, canvas sneakers, tote bag",
-                "college_heartbreak": "oversized sweater, loose pants, messy bun - comfort",
-                "self_discovery": "structured blazer, silk scarf, tailored pants - professional",
-                "destiny_reunion": "simple elegant kurta, silver earrings, hair loose - authentic",
+            "tara": {
+                "school_crush": "emerald wool waistcoat over cream cotton blouse and brass locket",
+                "college_separation": "tailored emerald wool trench coat and leather courier satchel",
+                "college_heartbreak": "burgundy scarf wrapped over emerald field coat",
+                "self_discovery": "structured emerald investigator coat with crisp collar",
+                "destiny_reunion": "emerald trench coat unbuttoned in golden dawn light",
             },
         }
-        return outfits.get(char_id, {}).get(arc_stage, "casual")
+        return outfits.get(char_id, {}).get(arc_stage, "tailored vintage anthropomorphic wardrobe")
 
     def generate_episode_plan(
         self,
@@ -334,14 +328,14 @@ class CinemaStoryEngine:
     ) -> CinemaEpisodePlan:
         """Generate school crush phase episode."""
         beats_map = {
-            1: ("First Meeting", "Arjun and Priya meet in Class 9, seat partners by chance"),
-            2: ("Shared Lunch", "Priya forgets lunch, Arjun silently shares his without words"),
-            3: ("Exam Stress", "Late night study call, comfortable silence, first 'goodnight' text"),
-            4: ("Rain Shelter", "Caught in rain under school awning, shoulders touch, neither moves"),
-            5: ("Cultural Fest", "Priya performs, Arjun in audience, only one he watches"),
-            6: ("Bicycle Ride", "Arjun drops Priya home on bicycle, longer route, neither wants to end"),
-            7: ("The Promise", "Graduation day, 'I'll find you in college,' pinky promise"),
-            8: ("Farewell", "Train station goodbye, Arjun's letter in Priya's bag, unread until later"),
+            1: ("A Son's Promise", "Chintu the macaque rushes to market with Amma's fruit basket as Tara watches"),
+            2: ("Two Umbrellas at Bhola Cafe", "Chintu and Tara share tea and rain shelter under Chef Bhola's lantern awning"),
+            3: ("Wrong Birthday Cake", "Comedy mishap as Sheru and Neel deliver the wrong pastry tower to Raja"),
+            4: ("The Unsent River Letter", "Caught in evening downpour along Timber Bridge, Tara uncovers Chintu's note"),
+            5: ("Roof Chase Over Lantern Alley", "Zoya the tigress and Chintu leap across lantern rooftops chasing stolen keys"),
+            6: ("Vikram's Old Map", "Lion captain Vikram leads Chintu and Sheru along the mist canyon trail"),
+            7: ("The Locked Spice Tin", "Comedy and family warmth unite Raja, Amma, and Chintu around an heirloom cipher"),
+            8: ("First Light Crossing", "Train whistle blows at Timber Station as Chintu and Tara make their promise"),
         }
 
         title, logline = beats_map.get(episode_number, ("School Days", "A moment in young friendship"))
@@ -368,477 +362,380 @@ class CinemaStoryEngine:
     def _build_school_crush_shots(
         self, episode_number: int, characters: Dict[str, CinemaCharacter], title: str
     ) -> List[CinemaShot]:
-        """Build cinematic shots for school crush episode with full-body actions."""
-        arjun = characters["arjun"]
-        priya = characters["priya"]
-        rohit = characters.get("rohit")
+        """Build cinematic anthropomorphic animal shots with full-body bipedal actions and zero human faces."""
+        chintu = characters["chintu"]
+        tara = characters["tara"]
+        sheru = characters.get("sheru")
 
-        # Episode-specific shot sequences
-        if episode_number == 1:  # First Meeting
+        if episode_number == 1:
             return [
                 CinemaShot(
                     scene_number=1, shot_number=1,
                     shot_type="establishing", camera_angle="eye_level", camera_movement="static",
                     character_positions={}, character_actions={},
                     start_pose={}, end_pose={},
-                    environment="Indian school corridor - morning light through windows, lockers, students walking",
+                    environment="Lantern Market cobblestone lane at morning, timber tea shops, anthropomorphic animal townsfolk in fitted coats walking upright",
                     lighting="natural_day",
                     emotional_expressions={},
                     duration_seconds=4.0,
-                    visual_prompt=("cinematic establishing shot, Indian school corridor morning, "
-                                  "golden sunlight through tall windows, dust motes dancing, "
-                                  "students in uniforms walking, lockers lining walls, "
-                                  "shallow depth of field, 9:16 vertical, professional color grading"),
-                    negative_prompt="blurry, distorted, low quality, cartoon, anime, text, watermark",
+                    visual_prompt=("cinematic establishing shot, warm Lantern Market lane morning, golden sunbeams, "
+                                   "clothed rabbits, cats and foxes walking upright across wet cobblestones, animal cast only, "
+                                   "photoreal fur and fabric texture, shallow depth of field, 9:16 vertical"),
+                    negative_prompt="human actor, human face, blurry, distorted, low quality, cartoon, anime, text, watermark",
                     seed=1001,
                 ),
                 CinemaShot(
                     scene_number=1, shot_number=2,
                     shot_type="full_body", camera_angle="eye_level", camera_movement="tracking_left",
-                    character_positions={"arjun": "walking down corridor towards classroom",
-                                        "priya": "standing near classroom door, checking schedule"},
-                    character_actions={"arjun": "walking naturally, backpack on one shoulder, looking at paper"},
-                    start_pose={"arjun": "mid-stride left foot forward", "priya": "standing weight on right leg"},
-                    end_pose={"arjun": "stopping at classroom door", "priya": "turning slightly"},
-                    environment="school corridor",
+                    character_positions={"chintu": "walking upright down cobblestone lane carrying woven fruit basket",
+                                         "tara": "crimson fox in emerald coat standing near market lantern arch"},
+                    character_actions={"chintu": "walking upright briskly, tail balancing gently, slate-blue shirt and khaki trousers"},
+                    start_pose={"chintu": "mid-stride left foot forward", "tara": "standing poised beside stone pillar"},
+                    end_pose={"chintu": "stopping near market stall", "tara": "turning her fox ears curiously"},
+                    environment="Lantern Market walkway",
                     lighting="natural_day",
-                    emotional_expressions={"arjun": "nervous anticipation", "priya": "curious"},
+                    emotional_expressions={"chintu": "earnest determination", "tara": "intrigued curiosity"},
                     duration_seconds=5.0,
-                    visual_prompt=("full body tracking shot, Arjun walking down sunlit school corridor, "
-                                  "natural gait, backpack on shoulder, uniform slightly rumpled, "
-                                  "Priya visible ahead near classroom door in background, "
-                                  "cinematic 9:16, realistic skin texture, natural movement"),
-                    negative_prompt="stiff walk, frozen pose, distorted limbs, plastic skin, cartoon",
+                    visual_prompt=("full body tracking shot, anthropomorphic brown macaque boy Chintu walking upright in faded "
+                                   "blue shirt and trousers carrying a woven basket, realistic chocolate-brown fur and monkey tail, "
+                                   "red fox Tara in emerald coat ahead in soft focus, realistic animal anatomy only, cinematic 9:16"),
+                    negative_prompt="human face, stiff walk, frozen pose, distorted limbs, cartoon",
                     seed=1002,
                 ),
                 CinemaShot(
                     scene_number=1, shot_number=3,
                     shot_type="medium", camera_angle="eye_level", camera_movement="static",
-                    character_positions={"arjun": "standing at desk", "priya": "sitting at adjacent desk"},
-                    character_actions={"arjun": "placing backpack down, sitting smoothly",
-                                      "priya": "glancing up, polite smile"},
-                    start_pose={"arjun": "standing beside desk", "priya": "seated, hands on desk"},
-                    end_pose={"arjun": "seated, turning slightly toward Priya", "priya": "facing Arjun"},
-                    environment="classroom, morning light",
-                    lighting="natural_day",
-                    emotional_expressions={"arjun": "nervous hopeful", "priya": "warm curious"},
-                    dialogue_speaker="arjun",
-                    listener_reactions={"priya": "attentive, slight smile"},
+                    character_positions={"chintu": "at lantern tea booth", "tara": "seated beside low cedar table"},
+                    character_actions={"chintu": "setting basket beside booth bench and taking a wooden seat smoothly",
+                                       "tara": "lifting pointed fox ears with a perceptive smile"},
+                    start_pose={"chintu": "standing beside booth", "tara": "seated, gloved paws resting on journal"},
+                    end_pose={"chintu": "seated, turning furry muzzle toward Tara", "tara": "facing Chintu warmly"},
+                    environment="Bhola bear tea booth interior",
+                    lighting="indoor_warm",
+                    emotional_expressions={"chintu": "earnest warmth", "tara": "perceptive kindness"},
+                    dialogue_speaker="chintu",
+                    listener_reactions={"tara": "attentive tail curl, soft fox smile"},
                     duration_seconds=4.0,
-                    visual_prompt=("medium shot, Arjun sitting at school desk beside Priya, "
-                                  "natural sitting motion, uniform fabric folds realistic, "
-                                  "Priya turning with genuine curiosity, eye contact established, "
-                                  "soft classroom lighting, cinematic depth of field"),
-                    negative_prompt="stiff sitting, plastic faces, dead eyes, frozen expression",
+                    visual_prompt=("medium shot inside lantern cafe, anthropomorphic macaque boy sitting beside crimson-red fox girl "
+                                   "at wooden booth, detailed fur strands, expressive muzzle and ears, animal cast only, 9:16"),
+                    negative_prompt="human actor, stiff sitting, dead eyes, frozen expression",
                     seed=1003,
                 ),
                 CinemaShot(
                     scene_number=1, shot_number=4,
                     shot_type="close_up", camera_angle="eye_level", camera_movement="static",
-                    character_positions={"arjun": "close", "priya": "close"},
-                    character_actions={"arjun": "breathing, subtle smile forming",
-                                      "priya": "eyes widening slightly, warm response"},
-                    start_pose={"arjun": "relaxed face", "priya": "neutral attentive"},
-                    end_pose={"arjun": "gentle smile reaching eyes", "priya": "reciprocating warmth"},
-                    environment="classroom background blurred",
+                    character_positions={"chintu": "close", "tara": "close"},
+                    character_actions={"chintu": "blinking naturally, warm brown eyes gleaming",
+                                       "tara": "fox ears tilting softly, expressive muzzle micro-smile"},
+                    start_pose={"chintu": "relaxed macaque face", "tara": "attentive fox face"},
+                    end_pose={"chintu": "gentle hopeful look", "tara": "warmly perceptive gaze"},
+                    environment="lantern bokeh blurred behind",
                     lighting="soft_diffused",
-                    emotional_expressions={"arjun": "hopeful vulnerability", "priya": "genuine interest"},
-                    dialogue_speaker="priya",
-                    listener_reactions={"arjun": "relieved, authentic smile"},
+                    emotional_expressions={"chintu": "sincere devotion", "tara": "quiet fondness"},
+                    dialogue_speaker="tara",
+                    listener_reactions={"chintu": "relieved ear perk"},
                     duration_seconds=3.5,
-                    visual_prompt=("extreme close up, Arjun and Priya faces in soft focus, "
-                                  "natural skin texture, pores visible, expressive eyes with catchlights, "
-                                  "micro-expressions: Arjun's hopeful vulnerability, Priya's genuine warmth, "
-                                  "cinematic shallow DOF, 9:16 vertical"),
-                    negative_prompt="plastic skin, frozen expression, dead eyes, morphing, distortion",
+                    visual_prompt=("close-up portrait, crimson fox Tara and brown macaque Chintu in warm tungsten rainlight, "
+                                   "strand-level whiskers and fur, amber eyes with realistic catchlights, lip-synced snout articulation, 9:16"),
+                    negative_prompt="human skin, human face, frozen expression, morphing, cartoon",
                     seed=1004,
                 ),
                 CinemaShot(
                     scene_number=1, shot_number=5,
                     shot_type="over_shoulder", camera_angle="eye_level", camera_movement="static",
-                    character_positions={"arjun": "foreground back to camera", "priya": "facing camera"},
-                    character_actions={"arjun": "listening intently, slight lean forward",
-                                      "priya": "speaking, animated hands"},
-                    start_pose={"arjun": "shoulder visible, head turned", "priya": "facing Arjun"},
-                    end_pose={"arjun": "nodding understanding", "priya": "finishing thought"},
-                    environment="classroom",
-                    lighting="natural_day",
-                    emotional_expressions={"arjun": "engaged listening", "priya": "passionate speaking"},
-                    dialogue_speaker="priya",
-                    listener_reactions={"arjun": "attentive nod, micro-smile"},
+                    character_positions={"chintu": "foreground shoulder and back of macaque ear", "tara": "facing camera speaking"},
+                    character_actions={"chintu": "listening quietly with mouth closed",
+                                       "tara": "speaking earnestly with expressive paw gestures"},
+                    start_pose={"chintu": "shoulder visible, ears tuned", "tara": "facing Chintu"},
+                    end_pose={"chintu": "gentle head nod", "tara": "finishing sentence"},
+                    environment="tea cafe booth",
+                    lighting="indoor_warm",
+                    emotional_expressions={"chintu": "silent attentive stillness", "tara": "honest conviction"},
+                    dialogue_speaker="tara",
+                    listener_reactions={"chintu": "still closed muzzle, steady blink"},
                     duration_seconds=4.0,
-                    visual_prompt=("over-shoulder shot, Arjun's shoulder and profile foreground, "
-                                  "Priya in focus speaking with natural hand gestures, "
-                                  "conversational rhythm, realistic fabric and hair movement"),
-                    negative_prompt="stiff pose, frozen hands, mannequin-like, plastic",
+                    visual_prompt=("over-shoulder shot past Chintu's brown-furred shoulder onto fox Tara speaking softly, "
+                                   "bushy red fox tail swaying slightly behind emerald coat, silent listener completely still, animal cast only, 9:16"),
+                    negative_prompt="human face, stiff pose, flapping silent mouth, plastic",
                     seed=1005,
                 ),
                 CinemaShot(
                     scene_number=1, shot_number=6,
                     shot_type="reaction", camera_angle="eye_level", camera_movement="static",
-                    character_positions={"rohit": "leaning over desk from behind"},
-                    character_actions={"rohit": "whispering, teasing grin"},
-                    start_pose={"rohit": "leaning on desk edge"},
-                    end_pose={"rohit": "straightening, winking at camera"},
-                    environment="classroom",
+                    character_positions={"sheru": "golden-fawn anthropomorphic dog leaning cheerfully past cafe beam"},
+                    character_actions={"sheru": "tail wagging happily in cream shirt, playful canine grin"},
+                    start_pose={"sheru": "peeking beside timber pillar"},
+                    end_pose={"sheru": "chuckling gently, drooping left floppy ear bobbing"},
+                    environment="lantern cafe entrance",
                     lighting="natural_day",
-                    emotional_expressions={"rohit": "playful knowing"},
-                    dialogue_speaker="rohit",
-                    listener_reactions={"arjun": "embarrassed grin", "priya": "amused"},
+                    emotional_expressions={"sheru": "playful loyalty"},
+                    dialogue_speaker="sheru",
+                    listener_reactions={"chintu": "amused tail twitch", "tara": "light fox chuckle"},
                     duration_seconds=3.0,
-                    visual_prompt=("reaction shot, Rohit leaning over desk between them, "
-                                  "playful teasing expression, Arjun embarrassed but smiling, "
-                                  "Priya amused, natural group dynamic, cinematic 9:16"),
-                    negative_prompt="stiff group pose, forced expressions, cartoon",
+                    visual_prompt=("reaction shot, anthropomorphic golden dog Sheru in cream buttoned shirt and brass collar tag leaning beside doorway, "
+                                   "left ear slightly droopy, warm grin toward Chintu and Tara, animal cast only, 9:16"),
+                    negative_prompt="human face, forced grin, cartoon, deformed paws",
                     seed=1006,
                 ),
                 CinemaShot(
                     scene_number=1, shot_number=7,
                     shot_type="wide", camera_angle="high_angle", camera_movement="crane_up",
-                    character_positions={"arjun": "at desk", "priya": "at desk", "rohit": "walking away"},
-                    character_actions={"arjun": "turning to Priya, continuing conversation",
-                                      "priya": "laughing at something Arjun said"},
-                    start_pose={"arjun": "facing Priya", "priya": "facing Arjun"},
-                    end_pose={"arjun": "leaning closer", "priya": "leaning in"},
-                    environment="classroom wide",
+                    character_positions={"chintu": "at booth", "tara": "across table", "sheru": "strolling along market lane"},
+                    character_actions={"chintu": "handing Tara the clue ribbon", "tara": "holding ribbon up toward lantern glow"},
+                    start_pose={"chintu": "leaning forward", "tara": "reaching gently"},
+                    end_pose={"chintu": "upright resolve", "tara": "tucking clue in satchel"},
+                    environment="lantern tea pavilion wide",
                     lighting="natural_day",
-                    emotional_expressions={"arjun": "engaged", "priya": "joyful"},
+                    emotional_expressions={"chintu": "steadfast", "tara": "focused"},
                     duration_seconds=3.5,
-                    visual_prompt=("wide high-angle crane shot pulling up, classroom environment, "
-                                  "Arjun and Priya in their own world at adjacent desks, "
-                                  "natural interaction, Rohit walking away in background, "
-                                  "establishing their bubble, cinematic 9:16"),
-                    negative_prompt="dollhouse effect, toy-like, distorted perspective",
+                    visual_prompt=("wide crane-up shot revealing clothed bears, foxes and macaques across Lantern Market around tea booth, "
+                                   "Chintu and Tara absorbed in conversation while Sheru waves cheerfully outside, animal cast only, 9:16"),
+                    negative_prompt="human crowd, toy-like, distorted perspective",
                     seed=1007,
                 ),
                 CinemaShot(
                     scene_number=2, shot_number=1,
                     shot_type="full_body", camera_angle="eye_level", camera_movement="tracking_right",
-                    character_positions={"arjun": "left foreground", "priya": "right foreground"},
-                    character_actions={"arjun": "walking beside Priya toward library door, holding her dropped notebook out to her",
-                                       "priya": "walking naturally, reaching to take the notebook, adjusting bag strap"},
-                    start_pose={"arjun": "mid-stride, notebook extended", "priya": "mid-stride left foot forward"},
-                    end_pose={"arjun": "stopping at library steps", "priya": "stopping, taking notebook with both hands"},
-                    environment="school corridor to library steps, morning bells in distance",
-                    lighting="natural_day",
-                    emotional_expressions={"arjun": "quiet_service", "priya": "surprised_gratitude"},
-                    dialogue_speaker="priya",
-                    listener_reactions={"arjun": "soft smile, eyes down"},
+                    character_positions={"chintu": "left foreground walking upright", "tara": "right foreground walking beside him"},
+                    character_actions={"chintu": "walking upright along stone viaduct carrying satchel",
+                                       "tara": "striding gracefully beside Chintu, auburn fox tail swaying softly"},
+                    start_pose={"chintu": "mid-stride beside stone railing", "tara": "mid-stride adjusting coat collar"},
+                    end_pose={"chintu": "stopping at bridge stairs", "tara": "pausing smoothly beside lantern"},
+                    environment="Timber Bridge stone viaduct",
+                    lighting="golden_hour",
+                    emotional_expressions={"chintu": "protective", "tara": "grateful warmth"},
+                    dialogue_speaker="tara",
+                    listener_reactions={"chintu": "soft smile"},
                     duration_seconds=5.0,
-                    visual_prompt=("full body tracking shot, Arjun and Priya walking side by side down sunlit corridor, "
-                                   "natural independent gaits, Arjun holding out Priya's fallen notebook, "
-                                   "Priya reaching for it mid-stride, uniform fabric and bag strap movement realistic, "
-                                   "cinematic 9:16"),
-                    negative_prompt="synchronized robotic walk, sliding feet, distorted limbs, plastic skin",
+                    visual_prompt=("full-body tracking shot, anthropomorphic brown monkey Chintu and red fox Tara walking upright side by side "
+                                   "down cobblestone bridge in warm dusk light, tailored wool coats moving naturally, realistic animal faces only, 9:16"),
+                    negative_prompt="human face, robotic walk, sliding feet, cartoon",
                     seed=1008,
                 ),
                 CinemaShot(
                     scene_number=2, shot_number=2,
                     shot_type="medium", camera_angle="eye_level", camera_movement="static",
-                    character_positions={"priya": "standing on library step", "arjun": "standing one step below facing her"},
-                    character_actions={"priya": "opening the notebook, finding a pressed flower bookmark Arjun placed, looking up stunned",
-                                       "arjun": "shrugging casually, trying to hide nervousness, weight shifting"},
-                    start_pose={"priya": "holding notebook closed", "arjun": "hands in pockets"},
-                    end_pose={"priya": "holding flower up, eyes bright", "arjun": "small embarrassed smile"},
-                    environment="library steps, stone railing, students passing blurred behind",
-                    lighting="natural_day",
-                    emotional_expressions={"priya": "delighted_touched", "arjun": "hopeful_vulnerability"},
-                    dialogue_speaker="priya",
-                    listener_reactions={"arjun": "relieved grin"},
+                    character_positions={"tara": "holding damp envelope on stone steps", "chintu": "standing beside her"},
+                    character_actions={"tara": "opening envelope slowly with slender gloved paws",
+                                       "chintu": "shifting upright weight, brown fur glowing in amber lantern light"},
+                    start_pose={"tara": "holding sealed cream envelope", "chintu": "paws clasped gently"},
+                    end_pose={"tara": "eyes widening at lion crest", "chintu": "leaning over shoulder calmly"},
+                    environment="stone bridge steps",
+                    lighting="golden_hour",
+                    emotional_expressions={"tara": "astonished", "chintu": "quiet resolve"},
+                    dialogue_speaker="tara",
+                    listener_reactions={"chintu": "steely focus"},
                     duration_seconds=5.0,
-                    visual_prompt=("medium two-shot on library steps, Priya discovering a pressed flower used as a bookmark "
-                                   "inside her notebook, genuine delight micro-expression, Arjun's shy shrug, "
-                                   "natural standing weight shifts, realistic hands on paper and flower, cinematic 9:16"),
-                    negative_prompt="stiff pose, frozen hands, mannequin expressions, plastic skin",
+                    visual_prompt=("medium two-shot on wet bridge steps, red fox Tara unfolding cream sealed envelope while macaque Chintu watches beside her, "
+                                   "detailed fur strands and amber catchlights, animal cast only, 9:16"),
+                    negative_prompt="human face, frozen paws, cartoon",
                     seed=1009,
                 ),
                 CinemaShot(
                     scene_number=2, shot_number=3,
-                    shot_type="two_shot", camera_angle="eye_level", camera_movement="static",
-                    character_positions={"arjun": "seated left on low courtyard wall", "priya": "seated right beside him"},
-                    character_actions={"arjun": "placing his steel tiffin between them and opening the lid",
-                                       "priya": "sitting down smoothly beside him, smoothing her salwar, watching the tiffin open"},
-                    start_pose={"arjun": "standing, tiffin in hand", "priya": "standing beside wall"},
-                    end_pose={"arjun": "seated, lid off, offering first bite", "priya": "seated, reaching hesitantly"},
-                    environment="school courtyard wall under neem tree shade, lunch bell just rung",
-                    lighting="dappled_forest",
-                    emotional_expressions={"arjun": "quiet_generosity", "priya": "overwhelmed_warmth"},
-                    dialogue_speaker="arjun",
-                    listener_reactions={"priya": "eyes shining, small nod"},
-                    duration_seconds=5.5,
-                    visual_prompt=("two-shot, Arjun sitting down opening a steel tiffin on a courtyard wall, Priya sitting "
-                                   "beside him naturally, dappled neem-tree shade moving across uniforms, realistic sit-down "
-                                   "motion and hand-object interaction with tiffin lid, cinematic 9:16"),
-                    negative_prompt="stiff sitting, floating, broken hands, cartoon, plastic",
-                    seed=1010,
-                ),
-                CinemaShot(
-                    scene_number=2, shot_number=4,
-                    shot_type="over_shoulder", camera_angle="eye_level", camera_movement="static",
-                    character_positions={"priya": "foreground profile eating", "arjun": "across from her in focus"},
-                    character_actions={"priya": "eating from the shared tiffin, pausing mid-bite to look at him",
-                                       "arjun": "watching her reaction, pretending he is not waiting for verdict, then smiling"},
-                    start_pose={"priya": "lifting food to mouth", "arjun": "leaning on wall, attentive"},
-                    end_pose={"priya": "smiling with mouth half full, nudging tiffin back to him", "arjun": "laughing quietly, shaking head"},
-                    environment="courtyard wall, blurred students behind",
-                    lighting="dappled_forest",
-                    emotional_expressions={"priya": "joyful_teasing", "arjun": "relieved_happy"},
-                    dialogue_speaker="priya",
-                    listener_reactions={"arjun": "laughter, reaches for tiffin too"},
-                    duration_seconds=4.5,
-                    visual_prompt=("over-shoulder shot, Priya in foreground profile eating shared lunch, Arjun in focus "
-                                   "across the tiffin watching her reaction, natural eating motion, genuine shared laughter, "
-                                   "realistic skin texture and hair movement, cinematic 9:16"),
-                    negative_prompt="stiff eating, frozen expression, plastic faces, cartoon",
-                    seed=1011,
-                ),
-                CinemaShot(
-                    scene_number=2, shot_number=5,
-                    shot_type="reaction", camera_angle="eye_level", camera_movement="static",
-                    character_positions={"rohit": "standing behind wall holding cricket bat"},
-                    character_actions={"rohit": "leaning on wall, raising eyebrows at the shared tiffin, grinning",
-                                       "arjun": "covering tiffin lid protectively, laughing off, glancing at Priya"},
-                    start_pose={"rohit": "grinning behind wall", "arjun": "hand on tiffin lid"},
-                    end_pose={"rohit": "winking, walking off with bat on shoulder", "arjun": "shaking head, smiling at Priya"},
-                    environment="courtyard, cricket ground visible behind",
-                    lighting="natural_day",
-                    emotional_expressions={"rohit": "playful_knowing", "arjun": "mock_protective_amusement"},
-                    dialogue_speaker="rohit",
-                    listener_reactions={"arjun": "embarrassed laugh", "priya": "amused hiding smile"},
-                    duration_seconds=4.0,
-                    visual_prompt=("reaction shot, Rohit leaning on courtyard wall with cricket bat grinning at the pair "
-                                   "sharing a tiffin, Arjun laughingly covering the tiffin, natural group chemistry, "
-                                   "cinematic 9:16"),
-                    negative_prompt="stiff group pose, forced grin, cartoon, plastic",
-                    seed=1012,
-                ),
-                CinemaShot(
-                    scene_number=2, shot_number=6,
-                    shot_type="close_up", camera_angle="eye_level", camera_movement="static",
-                    character_positions={"priya": "close, seated on courtyard wall"},
-                    character_actions={"priya": "holding the pressed-flower bookmark up to the light, smiling to herself, tucks it into her notebook"},
-                    start_pose={"priya": "looking at flower"}, end_pose={"priya": "tucking flower into notebook, soft smile"},
-                    environment="courtyard wall background blurred", lighting="golden_hour",
-                    emotional_expressions={"priya": "quiet_cherishing"},
+                    shot_type="close_up", camera_angle="eye_level", camera_movement="dolly_in",
+                    character_positions={"chintu": "close-up portrait beside glowing doorstep lantern"},
+                    character_actions={"chintu": "nodding firmly, blinking amber eyes, muzzle whispering quiet promise"},
+                    start_pose={"chintu": "gazing at sealed envelope"},
+                    end_pose={"chintu": "lifting determined eyes toward twilight horizon"},
+                    environment="Lantern Market doorstep bokeh",
+                    lighting="golden_hour",
+                    emotional_expressions={"chintu": "quiet courage"},
+                    dialogue_speaker="chintu",
+                    listener_reactions={},
                     duration_seconds=3.5,
-                    visual_prompt=("close-up, Priya's face in warm afternoon light holding a pressed flower bookmark "
-                                   "up to the light, natural skin texture, genuine micro-expression of cherishing a small "
-                                   "kindness, tucking it safely into her notebook, cinematic shallow DOF, 9:16"),
-                    negative_prompt="plastic skin, frozen expression, dead eyes, morphing, cartoon",
+                    visual_prompt=("close-up portrait of brown macaque Chintu under amber lantern light holding sealed cream envelope, "
+                                   "soft subsurface ear glow, expressive fur and whiskers, animal cast only, 9:16"),
+                    negative_prompt="human face, human skin, frozen expression, cartoon",
                     seed=1014,
                 ),
                 CinemaShot(
-                    scene_number=3, shot_number=1,
-                    shot_type="wide", camera_angle="eye_level", camera_movement="dolly_out",
-                    character_positions={"arjun": "left walking away toward gate", "priya": "right walking toward classroom block"},
-                    character_actions={"arjun": "walking away, glancing back once over shoulder",
-                                       "priya": "walking away, then stopping, turning back too, small wave"},
-                    start_pose={"arjun": "mid-stride leaving", "priya": "mid-stride leaving opposite"},
-                    end_pose={"arjun": "half-turned smiling, waving back", "priya": "waving, flower bookmark visible in hand"},
-                    environment="school courtyard wide, afternoon light, girls and boys streams parting",
+                    scene_number=2, shot_number=3,
+                    shot_type="full_body", camera_angle="eye_level", camera_movement="dolly_out",
+                    character_positions={"chintu": "parting toward market gate", "tara": "walking across bridge"},
+                    character_actions={"chintu": "walking steadily then turning back with warm nod",
+                                       "tara": "pausing half-turned in emerald coat, fox tail fluttering in breeze"},
+                    start_pose={"chintu": "mid-stride parting", "tara": "mid-stride parting"},
+                    end_pose={"chintu": "looking back resolutely", "tara": "small brave nod"},
+                    environment="Lantern Market bridge dusk",
                     lighting="golden_hour",
-                    emotional_expressions={"arjun": "hopeful_resolute", "priya": "fond_determined"},
-                    duration_seconds=4.5,
-                    visual_prompt=("wide dolly-out closing shot, Arjun and Priya parting across the courtyard in opposite "
-                                   "directions, both stopping to look back and wave, Priya holding a pressed-flower bookmark, "
-                                   "golden afternoon light, first-day friendship established, cinematic 9:16"),
-                    negative_prompt="dollhouse effect, stiff walk, sliding feet, cartoon",
-                    seed=1013,
+                    emotional_expressions={"chintu": "heroic promise", "tara": "determined trust"},
+                    duration_seconds=5.0,
+                    visual_prompt=("wide dolly-out closing shot, anthropomorphic monkey Chintu and crimson fox Tara parting across twilight bridge, "
+                                   "both glancing back under glowing amber lanterns, natural animal anatomy & fur detail, 9:16"),
+                    negative_prompt="human actors, sliding paws, cartoon",
+                    seed=1010,
                 ),
             ]
-        elif episode_number == 2:  # Shared Lunch
+        elif episode_number == 2:
             return self._build_shared_lunch_shots(characters)
-        elif episode_number == 3:  # Exam Stress
+        elif episode_number == 3:
             return self._build_exam_stress_shots(characters)
-        elif episode_number == 4:  # Rain Shelter
+        elif episode_number == 4:
             return self._build_rain_shelter_shots(characters)
-        elif episode_number == 5:  # Cultural Fest
+        elif episode_number == 5:
             return self._build_cultural_fest_shots(characters)
-        elif episode_number == 6:  # Bicycle Ride
+        elif episode_number == 6:
             return self._build_bicycle_ride_shots(characters)
-        elif episode_number == 7:  # The Promise
+        elif episode_number == 7:
             return self._build_promise_shots(characters)
-        else:  # Farewell
+        else:
             return self._build_farewell_shots(characters)
 
     def _build_shared_lunch_shots(self, characters: Dict) -> List[CinemaShot]:
-        """Episode 2: Shared Lunch / Two Umbrellas — >=45s, passing all CinemaShotValidator rules."""
-        arjun = characters["arjun"]
-        priya = characters["priya"]
+        """Episode 2: Two Umbrellas at Bhola Cafe (Anthropomorphic Animal Cinema, >=45s)."""
+        chintu = characters.get("chintu") or next(iter(characters.values()))
+        tara = characters.get("tara") or chintu
         return [
             CinemaShot(
                 scene_number=1, shot_number=1,
                 shot_type="establishing", camera_angle="eye_level", camera_movement="static",
                 character_positions={}, character_actions={},
                 start_pose={}, end_pose={},
-                environment="school courtyard - lunch break, students sitting in groups, banyan tree shade",
-                lighting="natural_day",
+                environment="Platform Four animal tea house in soft monsoon drizzle, golden lanterns, bears, rabbits and cats in coats sheltered under awning",
+                lighting="soft_diffused",
                 emotional_expressions={},
                 duration_seconds=4.5,
-                visual_prompt=("cinematic establishing, Indian school courtyard lunch, "
-                              "dappled sunlight through banyan leaves, students in uniform groups, "
-                              "tiffin boxes open, natural atmosphere, 9:16 vertical"),
-                negative_prompt="blurry, distorted, low quality",
+                visual_prompt=("cinematic establishing shot, Platform Four timber tea cafe in rain, warm amber bulbs reflecting on slick slate, "
+                               "clothed bears and rabbits carrying umbrellas upright, photoreal fur & wool coat textures, ZERO human actors, 9:16"),
+                negative_prompt="human face, human actor, blurry, low quality, cartoon",
                 seed=2001,
             ),
             CinemaShot(
                 scene_number=1, shot_number=2,
                 shot_type="wide", camera_angle="eye_level", camera_movement="tracking_right",
-                character_positions={"arjun": "walking across courtyard with steel tiffin", "priya": "on distant bench"},
-                character_actions={"arjun": "walking across courtyard carrying lunch box", "priya": "checking empty bag"},
-                start_pose={"arjun": "standing near corridor", "priya": "seated alone"},
-                end_pose={"arjun": "approaching banyan bench", "priya": "looking down"},
-                environment="school courtyard walkway",
-                lighting="natural_day",
-                emotional_expressions={"arjun": "observant", "priya": "quiet worry"},
+                character_positions={"chintu": "walking upright carrying woven brass kettle box & dark umbrella", "tara": "fox sheltered under corner eave"},
+                character_actions={"chintu": "walking along rainy platform with upright stride", "tara": "checking damp pocket watch in green coat"},
+                start_pose={"chintu": "mid-stride left foot forward", "tara": "standing under awning"},
+                end_pose={"chintu": "approaching awning", "tara": "lifting pointed fox ears"},
+                environment="rain-washed station platform",
+                lighting="soft_diffused",
+                emotional_expressions={"chintu": "observant", "tara": "quiet worry"},
                 duration_seconds=5.5,
-                visual_prompt=("wide tracking shot, Arjun walking across sunlit Indian school courtyard with steel tiffin, "
-                              "Priya seated on stone bench under banyan tree checking empty bag, natural motion, 9:16"),
-                negative_prompt="stiff walk, cartoon, plastic, watermark",
+                visual_prompt=("wide tracking shot, anthropomorphic brown macaque Chintu walking upright in blue cotton shirt under rain umbrella, "
+                               "crimson fox Tara in emerald wool coat under awning ahead, wet cobblestone glints, ZERO humans, 9:16"),
+                negative_prompt="human actor, stiff walk, cartoon, watermark",
                 seed=2002,
             ),
             CinemaShot(
                 scene_number=1, shot_number=3,
                 shot_type="full_body", camera_angle="eye_level", camera_movement="static",
-                character_positions={"priya": "sitting on stone bench, empty hands",
-                                    "arjun": "walking from left, tiffin in hand"},
-                character_actions={"priya": "looking at empty hands, concerned",
-                                  "arjun": "walking naturally, sitting beside her"},
-                start_pose={"priya": "seated, hands empty on lap", "arjun": "walking toward bench"},
-                end_pose={"priya": "turning toward Arjun", "arjun": "seated, opening tiffin"},
-                environment="courtyard bench",
+                character_positions={"tara": "fox seated on damp cedar bench", "chintu": "monkey walking beside her holding umbrella"},
+                character_actions={"tara": "tucking shivering tail neatly beside bench", "chintu": "walking smoothly and holding umbrella over both"},
+                start_pose={"tara": "seated paws tucked", "chintu": "walking beside bench"},
+                end_pose={"tara": "turning her fox muzzle warmly", "chintu": "tilting umbrella gently"},
+                environment="cafe courtyard bench",
                 lighting="soft_diffused",
-                emotional_expressions={"priya": "embarrassed worry", "arjun": "quiet understanding"},
+                emotional_expressions={"tara": "surprised vulnerability", "chintu": "gentle care"},
                 duration_seconds=6.0,
-                visual_prompt=("full body shot, Priya on stone bench realizing no lunch, "
-                              "Arjun walking naturally and sitting beside her, "
-                              "uniform fabric movement, realistic sitting motion, dappled shade, 9:16"),
-                negative_prompt="stiff walk, frozen sit, plastic, cartoon",
+                visual_prompt=("full body shot, red fox Tara seated in emerald coat while brown macaque Chintu walks up upright and shares rain umbrella over her, "
+                               "natural wet fur sheen, realistic bipedal sit motion, ZERO humans, 9:16"),
+                negative_prompt="human face, frozen sit, cartoon",
                 seed=2003,
             ),
             CinemaShot(
                 scene_number=2, shot_number=1,
                 shot_type="medium", camera_angle="eye_level", camera_movement="static",
-                character_positions={"arjun": "beside Priya", "priya": "beside Arjun"},
-                character_actions={"arjun": "dividing food from his tiffin into two portions",
-                                  "priya": "watching, touched, reluctant then accepting"},
-                start_pose={"arjun": "tiffin open", "priya": "hands folded"},
-                end_pose={"arjun": "offering half", "priya": "receiving with both hands"},
-                environment="courtyard bench",
-                lighting="soft_diffused",
-                emotional_expressions={"arjun": "casual kindness", "priya": "deeply moved"},
-                dialogue_speaker="arjun",
-                listener_reactions={"priya": "eyes shining, quiet gratitude"},
+                character_positions={"chintu": "beside Tara", "tara": "beside Chintu"},
+                character_actions={"chintu": "setting down two steaming porcelain cups of ginger tea", "tara": "receiving cup gratefully in padded fox paws"},
+                start_pose={"chintu": "extending cup", "tara": "paws folded"},
+                end_pose={"chintu": "smiling warmly", "tara": "warming paws on cup"},
+                environment="Bhola bear tea booth",
+                lighting="indoor_warm",
+                emotional_expressions={"chintu": "quiet tenderness", "tara": "deeply moved"},
+                dialogue_speaker="chintu",
+                listener_reactions={"tara": "ears softening, amber eyes bright"},
                 duration_seconds=6.0,
-                visual_prompt=("medium shot, Arjun naturally dividing home-cooked food, "
-                              "Priya's micro-expressions of surprise and gratitude, "
-                              "natural hand movements receiving food, intimate moment, 9:16"),
-                negative_prompt="stiff hands, forced emotion, plastic skin",
+                visual_prompt=("medium shot inside warm bear cafe, macaque Chintu passing steaming tea cup to crimson fox Tara, "
+                               "detailed facial fur, natural blinking eyes and species-appropriate speaking lip motion, ZERO human faces, 9:16"),
+                negative_prompt="human face, stiff paws, plastic skin",
                 seed=2004,
             ),
             CinemaShot(
                 scene_number=2, shot_number=2,
                 shot_type="over_shoulder", camera_angle="eye_level", camera_movement="static",
-                character_positions={"arjun": "foreground shoulder", "priya": "facing camera holding tiffin lid"},
-                character_actions={"priya": "smiling softly while accepting half the meal"},
-                start_pose={"priya": "hesitant"}, end_pose={"priya": "warm smile"},
-                environment="courtyard bench",
-                lighting="soft_diffused",
-                emotional_expressions={"priya": "relieved warmth"},
-                dialogue_speaker="priya",
+                character_positions={"chintu": "foreground furry ear and shoulder", "tara": "facing camera holding tea cup"},
+                character_actions={"tara": "speaking warmly with soft fox expression"},
+                start_pose={"tara": "hesitant glance"}, end_pose={"tara": "soft open smile"},
+                environment="rain-streaked cafe window",
+                lighting="indoor_warm",
+                emotional_expressions={"tara": "relieved honesty"},
+                dialogue_speaker="tara",
                 duration_seconds=5.5,
-                visual_prompt=("over the shoulder shot past Arjun's shoulder onto Priya smiling softly as she accepts food, "
-                              "natural skin texture, dappled sunlight, cinematic shallow DOF, 9:16"),
-                negative_prompt="plastic skin, frozen expression, cartoon",
+                visual_prompt=("over-shoulder shot past brown macaque shoulder onto red fox Tara smiling warmly over tea, "
+                               "gentle rain droplets on glass, silent macaque ear attentive, ZERO human actors, 9:16"),
+                negative_prompt="human face, flapping silent mouth, cartoon",
                 seed=2005,
             ),
             CinemaShot(
                 scene_number=2, shot_number=3,
                 shot_type="close_up", camera_angle="eye_level", camera_movement="static",
-                character_positions={"priya": "close"}, character_actions={},
-                start_pose={"priya": "looking at food"}, end_pose={"priya": "looking at Arjun"},
-                environment="blurred courtyard", lighting="soft_diffused",
-                emotional_expressions={"priya": "overwhelmed tenderness"},
+                character_positions={"tara": "close"}, character_actions={},
+                start_pose={"tara": "gazing at tea"}, end_pose={"tara": "meeting Chintu's amber eyes"},
+                environment="warm lantern bokeh", lighting="soft_diffused",
+                emotional_expressions={"tara": "overwhelmed tenderness"},
                 duration_seconds=4.5,
-                visual_prompt=("close up, Priya's face - eyes glistening, "
-                              "natural skin texture, micro-expressions of being deeply seen, "
-                              "catchlights in eyes, cinematic shallow DOF, 9:16"),
-                negative_prompt="plastic, frozen, dead eyes, morphing",
+                visual_prompt=("close-up portrait of anthropomorphic red fox Tara, expressive eyes glistening with golden bokeh reflections, "
+                               "plush fur strands and soft whisker tremble, ZERO humans, 9:16"),
+                negative_prompt="human face, human skin, frozen eyes, cartoon",
                 seed=2006,
             ),
             CinemaShot(
                 scene_number=3, shot_number=1,
                 shot_type="two_shot", camera_angle="eye_level", camera_movement="static",
-                character_positions={"arjun": "left frame eating", "priya": "right frame eating"},
-                character_actions={"arjun": "eating naturally, occasional glance",
-                                  "priya": "eating slowly, savoring, occasional smile"},
-                start_pose={"arjun": "eating", "priya": "eating"},
-                end_pose={"arjun": "finished, closing tiffin", "priya": "folding paper napkin"},
-                environment="courtyard", lighting="soft_diffused",
-                emotional_expressions={"arjun": "comfortable", "priya": "peaceful"},
+                character_positions={"chintu": "left frame sharing pastries", "tara": "right frame reading folded ticket"},
+                character_actions={"chintu": "sipping tea calmly", "tara": "pointing softly to torn market seal"},
+                start_pose={"chintu": "holding cup", "tara": "holding ticket"},
+                end_pose={"chintu": "leaning close attentively", "tara": "folding corner cleanly"},
+                environment="lantern tea booth", lighting="indoor_warm",
+                emotional_expressions={"chintu": "steady trust", "tara": "quiet conviction"},
                 duration_seconds=5.5,
-                visual_prompt=("two-shot, both eating naturally side by side, "
-                              "comfortable silence, realistic eating motions, "
-                              "shared intimacy without words, cinematic 9:16"),
-                negative_prompt="stiff eating, synchronized robotic, cartoon",
+                visual_prompt=("two-shot at cozy booth, monkey Chintu and fox Tara leaning softly toward damp railway note beneath tungsten pendant, "
+                               "detailed animal fur and coats, ZERO human faces, 9:16"),
+                negative_prompt="human actors, stiff robotic motion, cartoon",
                 seed=2007,
             ),
             CinemaShot(
                 scene_number=3, shot_number=2,
                 shot_type="reaction", camera_angle="eye_level", camera_movement="dolly_in",
-                character_positions={"arjun": "watching Priya fold wrapper"},
-                character_actions={"arjun": "hiding quiet smile"},
-                start_pose={"arjun": "looking down"}, end_pose={"arjun": "soft smile"},
-                environment="banyan shade", lighting="golden_hour",
-                emotional_expressions={"arjun": "quiet affection"},
+                character_positions={"chintu": "smiling softly seeing umbrella ribbon tied to his bag"},
+                character_actions={"chintu": "perking macaque ears warmly"},
+                start_pose={"chintu": "glancing down"}, end_pose={"chintu": "hopeful proud smile"},
+                environment="cafe doorway", lighting="golden_hour",
+                emotional_expressions={"chintu": "quiet affection"},
                 duration_seconds=4.5,
-                visual_prompt=("reaction close shot, Arjun noticing Priya carefully keeping the paper wrapper, "
-                              "subtle proud smile, warm golden afternoon light, 9:16"),
-                negative_prompt="exaggerated smile, cartoon, plastic",
+                visual_prompt=("reaction close-up, anthropomorphic brown monkey Chintu noticing fox Tara's emerald ribbon around his umbrella handle, "
+                               "warm amber dusk rim light across fur, ZERO humans, 9:16"),
+                negative_prompt="human face, cartoon, plastic",
                 seed=2008,
             ),
             CinemaShot(
                 scene_number=3, shot_number=3,
                 shot_type="close_up", camera_angle="eye_level", camera_movement="static",
-                character_positions={"priya": "tucking wrapper into notebook"},
-                character_actions={"priya": "pressing wrapper gently inside notebook"},
-                start_pose={"priya": "holding wrapper"}, end_pose={"priya": "closing notebook"},
-                environment="banyan shade", lighting="golden_hour",
-                emotional_expressions={"priya": "secret fondness"},
+                character_positions={"tara": "tucking brass cafe key safely into pocket"},
+                character_actions={"tara": "closing locket gently in gloved fox paw"},
+                start_pose={"tara": "holding brass key"}, end_pose={"tara": "pocketing key smoothly"},
+                environment="golden awning edge", lighting="golden_hour",
+                emotional_expressions={"tara": "secret devotion"},
                 duration_seconds=4.0,
-                visual_prompt=("close up, Priya gently tucking folded lunch wrapper into her notebook, "
-                              "warm golden light on hands and face, natural detail, 9:16"),
-                negative_prompt="blurry hands, cartoon, text overlay",
+                visual_prompt=("close-up of crimson fox Tara slipping warm brass key into emerald coat pocket as sunset breaks clouds, ZERO human hands, 9:16"),
+                negative_prompt="human hands, human face, text overlay",
                 seed=2009,
             ),
             CinemaShot(
                 scene_number=3, shot_number=4,
                 shot_type="full_body", camera_angle="eye_level", camera_movement="dolly_out",
-                character_positions={"arjun": "walking back toward classroom", "priya": "walking beside him"},
-                character_actions={"arjun": "walking beside Priya toward bell", "priya": "walking holding notebook close"},
-                start_pose={"arjun": "standing up", "priya": "standing up"},
-                end_pose={"arjun": "walking side by side", "priya": "walking side by side"},
-                environment="school corridor stairs", lighting="golden_hour",
-                emotional_expressions={"arjun": "warm", "priya": "hopeful"},
+                character_positions={"chintu": "walking down twilight lane beside Tara", "tara": "walking under shared umbrella"},
+                character_actions={"chintu": "walking upright carrying umbrella calmly", "tara": "walking smoothly shoulder to shoulder"},
+                start_pose={"chintu": "stepping off porch", "tara": "stepping off porch"},
+                end_pose={"chintu": "striding together down Lantern Lane", "tara": "striding beside Chintu"},
+                environment="Lantern Market twilight road", lighting="golden_hour",
+                emotional_expressions={"chintu": "warm", "tara": "hopeful"},
                 duration_seconds=5.5,
-                visual_prompt=("full body dolly out, Arjun and Priya walking side by side back toward school building "
-                              "as afternoon bell rings, natural stride, warm sunlight, 9:16"),
-                negative_prompt="stiff walk, cartoon, floating feet",
+                visual_prompt=("full body dolly-out shot, monkey Chintu and red fox Tara walking upright side by side under shared umbrella down glowing twilight cobblestones, "
+                               "tails swaying gently behind coats, ZERO human faces, 9:16"),
+                negative_prompt="human actors, floating feet, cartoon",
                 seed=2010,
-            ),
-            CinemaShot(
-                scene_number=3, shot_number=5,
-                shot_type="medium", camera_angle="eye_level", camera_movement="static",
-                character_positions={"arjun": "at classroom door", "priya": "turning back"},
-                character_actions={"priya": "glancing back once"},
-                start_pose={"priya": "facing door"}, end_pose={"priya": "looking back softly"},
-                environment="school corridor", lighting="golden_hour",
-                emotional_expressions={"priya": "warm anticipation"},
-                duration_seconds=4.5,
-                visual_prompt=("medium shot, Priya turning slightly at classroom doorway with soft glance toward Arjun, "
-                              "cinematic depth of field, warm golden rim light, 9:16"),
-                negative_prompt="stiff pose, cartoon, plastic",
-                seed=2011,
             ),
         ]
 
@@ -869,11 +766,11 @@ class CinemaStoryEngine:
     def _build_hook(self, episode_number: int, hook_type: str) -> Dict:
         """Build compelling episode hook."""
         hooks = {
-            1: {"visual_hook": "Arjun's POV walking into new classroom, Priya visible at desk - immediate connection",
-                "audio_hook": "School bell fades into heartbeat sound", "curiosity_gap": "Will he sit beside her?",
+            1: {"visual_hook": "Macaque Chintu striding briskly through sunlit Lantern Market past crimson fox Tara",
+                "audio_hook": "Station tea bell rings softly above gentle footsteps", "curiosity_gap": "Why does Raja want his basket stopped?",
                 "duration": 2.5},
-            2: {"visual_hook": "Priya's empty hands on lunch bench - panic, then Arjun's tiffin appears",
-                "audio_hook": "Lunch chaos quiets to focus on two characters", "curiosity_gap": "Why does he share?",
+            2: {"visual_hook": "Red fox Tara in emerald coat shivering under Bhola Cafe rain awning before Chintu opens his umbrella",
+                "audio_hook": "Rain pours steadily onto cafe glass", "curiosity_gap": "Whose guild seal lies inside the damp envelope?",
                 "duration": 2.8},
         }
         return hooks.get(episode_number, {"visual_hook": "Character in moment", "audio_hook": "Ambient sound",
@@ -882,14 +779,14 @@ class CinemaStoryEngine:
     def _build_cliffhanger(self, episode_number: int, arc_stage: str) -> str:
         """Build episode cliffhanger."""
         cliffhangers = {
-            1: "Arjun finds Priya's dropped pencil - keeps it. Next episode: she asks for it back.",
-            2: "Priya presses the shared food wrapper to her chest after. Next: exam results posted.",
-            3: "Late night call ends with 'goodnight, Arjun' - first name use. Next: rain catches them.",
-            4: "Rain stops, they part. Arjun's shirt damp where her shoulder rested. Next: cultural fest.",
-            5: "Priya on stage, Arjun in front row. Their eyes lock across crowd. Next: bicycle ride home.",
-            6: "Bicycle stops at her gate. Neither moves to end it. Next: graduation day.",
-            7: "Pinky promise made. Train whistle blows. Next: the farewell letter.",
-            8: "Priya reads letter on train: 'I'll find you.' Screen fades. Next: college separation begins.",
+            1: "Chintu finds the mysterious wax-sealed envelope outside Amma's door at dusk.",
+            2: "Tara pockets the second brass guild key while rain breaks into amber dawn light.",
+            3: "A midnight knock echoes at Bhola's bakery while Sheru catches a wolf scent.",
+            4: "Tara unfolds a torn bridge ticket stamped with Raja's indigo wax crest.",
+            5: "Zoya leaps across Lantern Clocktower as Vikram signals the river crossing.",
+            6: "Raja drops the silver compass at Chintu's feet without looking back.",
+            7: "Amma places the heirloom cedar box between Chintu and Tara before sunrise.",
+            8: "First Light Crossing whistle blows as all guilds gather at Platform Four.",
         }
         return cliffhangers.get(episode_number, "A moment lingers. What comes next?")
 

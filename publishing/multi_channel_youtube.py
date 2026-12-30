@@ -45,9 +45,9 @@ CHANNEL_PLAYLISTS: Dict[str, List[str]] = {
         "Zero-Cost Open-Source GPU Workflows",
     ],
     "nexus_cinema": [
-        "Season 1: Crossroad Letters",
-        "60-Second Emotional Short Films",
-        "Drama, Romance & Suspense Shorts",
+        "Season 1: Tails of Lantern Market",
+        "The Little Hero — Anthropomorphic Cinema",
+        "Animal Action, Romance & Suspense Shorts",
     ],
     "origins_uncovered": [
         "Season 1: Sparks Before Empires",

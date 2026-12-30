@@ -118,7 +118,7 @@ CHANNEL_VIDEO_POLICY: Dict[str, Dict[str, str]] = {
     "nexus_cinema": {
         "provider": "kaggle_free_notebook",
         "model": "Lightricks/LTX-Video-0.9.5",
-        "rationale": "LTX achieves 8.8x-10.5x speedup over Wan2.2 offload with crisp human facial close-ups.",
+        "rationale": "LTX-Video-0.9.5 paired with RealVisXL+IP-Adapter animal anchors renders expressive anthropomorphic animal cinema (zero human actors).",
     },
     "origins_uncovered": {
         "provider": "kaggle_free_notebook",
@@ -1350,6 +1350,11 @@ class MultiChannelProductionScheduler:
                 typed_plan = generate_cinema_episode(self.settings, ep.episode_number, series_bible, previous_episode)
                 validator_defects = CinemaShotValidator.validate_shot_plan(typed_plan.shots)["defects"]
                 summary["creative_title"] = typed_plan.title
+                for _cid, _ch_obj in (typed_plan.characters or {}).items():
+                    _sp_str = str(getattr(_ch_obj, "species", "") or "").lower()
+                    _app_str = str(getattr(_ch_obj, "appearance", "") or "").lower()
+                    if not _sp_str or _sp_str == "human" or any(h in _app_str for h in ("indian male", "indian female", "human actor", "human face")):
+                        summary["blocking_defects"].append({"type": "nexus_cinema_non_animal_character", "character": _cid, "severity": "critical"})
             elif ch.slug == "wildheart_stories":
                 from agents.wildheart_story_engine import WildHeartShotValidator, generate_wildheart_episode
 

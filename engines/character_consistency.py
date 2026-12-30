@@ -634,6 +634,8 @@ class CharacterConsistencyManager:
         anchor_images_b64: Optional[Dict[str, str]] = None,
         prev_end_anchors_b64: Optional[Dict[int, str]] = None,
         channel_negative_additions: Optional[str] = None,
+        num_frames: int = 113,
+        kernel_slug: Optional[str] = None,
     ) -> Dict[str, Path]:
         """Export complete commercial Apache-2.0 h94/IP-Adapter-Plus + RealVisXL + LTX-Video Kaggle package."""
         package_dir.mkdir(parents=True, exist_ok=True)
@@ -651,6 +653,7 @@ class CharacterConsistencyManager:
             "image_encoder": "laion/CLIP-ViT-H-14-laion2B-s32B-b79K",
             "video_model": "Lightricks/LTX-Video-0.9.5",
             "adapter_scale": 0.62,
+            "num_frames": int(num_frames),
             "reference_angles": ["front", "three_quarter", "side_profile", "full_body"],
             "channel_negative_additions": neg_extra,
             "scenes": scenes,
@@ -752,8 +755,8 @@ class CharacterConsistencyManager:
             "    sc_neg = f\"{neg}, {sc.get('negative_prompt')}\" if sc.get('negative_prompt') else neg\n"
             "    mp = sc.get('motion_prompt', 'smooth continuous natural subject and environmental motion')\n"
             "    with torch.no_grad():\n"
-            "        pe, npe, pm, npm = ltx.encode_prompt(prompt=mp, negative_prompt=sc_neg, do_classifier_free_guidance=True, max_sequence_length=128, device=enc_dev)\n"
-            "    ltx_embeds[idx] = (pe.cpu(), npe.cpu(), pm.cpu(), npm.cpu())\n"
+            "        pe, pm, npe, npm = ltx.encode_prompt(prompt=mp, negative_prompt=sc_neg, do_classifier_free_guidance=True, max_sequence_length=128, device=enc_dev)\n"
+            "    ltx_embeds[idx] = (pe.cpu(), pm.cpu(), npe.cpu(), npm.cpu())\n"
             "ltx.text_encoder = None\n"
             "ltx.tokenizer = None\n"
             "gc.collect()\n"
@@ -767,12 +770,13 @@ class CharacterConsistencyManager:
             "    run_dev = torch.device('cpu')\n"
             "ltx.vae.enable_tiling(); ltx.vae.enable_slicing()\n\n"
             "manifest = []\n"
+            "num_ltx_frames = int(spec.get('num_frames', 113))\n"
             "for sc in spec.get('scenes', []):\n"
             "    idx = int(sc.get('scene_index', 1))\n"
             "    kf = Image.open(OUT_DIR / f'repaired_ref_{idx:02d}.png').convert('RGB')\n"
-            "    pe, npe, pm, npm = [t.to(run_dev) for t in ltx_embeds[idx]]\n"
+            "    pe, pm, npe, npm = [t.to(run_dev) for t in ltx_embeds[idx]]\n"
             "    t0 = time.time()\n"
-            "    frames = ltx(image=kf, prompt_embeds=pe, negative_prompt_embeds=npe, prompt_attention_mask=pm, negative_prompt_attention_mask=npm, width=480, height=832, num_frames=113, num_inference_steps=20, guidance_scale=3.2, generator=torch.Generator('cpu').manual_seed(8100 + idx)).frames[0]\n"
+            "    frames = ltx(image=kf, prompt_embeds=pe, negative_prompt_embeds=npe, prompt_attention_mask=pm, negative_prompt_attention_mask=npm, width=480, height=832, num_frames=num_ltx_frames, num_inference_steps=20, guidance_scale=3.2, generator=torch.Generator('cpu').manual_seed(8100 + idx)).frames[0]\n"
             "    u8 = [((np.clip(np.asarray(f), 0.0, 1.0) * 255.0).round().astype(np.uint8) if np.asarray(f).dtype != np.uint8 else np.asarray(f)) for f in frames]\n"
             "    out_mp4 = OUT_DIR / f'repaired_clip_{idx:02d}.mp4'\n"
             "    imageio.mimsave(str(out_mp4), u8, fps=24, codec='libx264', quality=8)\n"
@@ -780,7 +784,7 @@ class CharacterConsistencyManager:
             "    manifest.append({'scene_index': idx, 'file': out_mp4.name, 'infer_s': round(time.time() - t0, 2), 'adapter': 'h94/IP-Adapter-Plus-SDXL+PrevEndFrame', 'cost_inr': 0})\n"
             "    (OUT_DIR / 'ipadapter_manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')\n"
             "    print(f'Phase 2B clip ready: {out_mp4.name} ({manifest[-1][\"infer_s\"]}s)')\n"
-            "    del frames, u8, pe, npe, pm, npm\n"
+            "    del frames, u8, pe, pm, npe, npm\n"
             "    gc.collect()\n"
             "    if torch.cuda.is_available():\n"
             "        torch.cuda.empty_cache()\n"
@@ -802,9 +806,10 @@ class CharacterConsistencyManager:
         }
         nb_path = package_dir / "nexus_ip_adapter_consistent_v1.ipynb"
         nb_path.write_text(json.dumps(nb, indent=2), encoding="utf-8")
+        slug_final = kernel_slug or f"nexus-ip-adapter-multi-angle-{channel_slug.replace('_', '-')}"
         meta = {
-            "id": f"{kaggle_username}/nexus-ip-adapter-multi-angle-{channel_slug.replace('_', '-')}",
-            "title": f"NEXUS IP-Adapter Multi-Angle ({channel_slug})",
+            "id": f"{kaggle_username}/{slug_final}",
+            "title": slug_final if kernel_slug else f"NEXUS IP-Adapter Multi-Angle ({channel_slug})",
             "code_file": nb_path.name,
             "language": "python",
             "kernel_type": "notebook",

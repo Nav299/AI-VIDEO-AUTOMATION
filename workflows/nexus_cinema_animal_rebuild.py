@@ -154,25 +154,37 @@ def prepare_ep02_animal_repair_package() -> Dict[str, Any]:
     ep2_animal_sp_path = ep2_dir / "ep02_animal_screenplay.json"
     ep2_animal_sp_path.write_text(json.dumps(animal_sp, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    scenes_payload = [
-        {
+    _char_short = {
+        "chintu": "young slim upright brown macaque monkey Chintu, chocolate fur, cream muzzle, faded slate-blue rolled shirt with suspenders over khaki trousers",
+        "amma": "sturdy warm-brown adult female macaque mother Amma, grey-flecked cream muzzle, hair bun, green cotton saree with mustard border",
+        "raja": "sleek dark-grey adult macaque Raja, groomed fur, indigo velvet waistcoat over silk cravat and slate trousers",
+        "sheru": "sturdy upright golden-fawn dog Sheru, slightly tilted left floppy ear, dark nose, cream buttoned shirt with heavy brown leather belt",
+    }
+    scenes_payload = []
+    for idx, sc in enumerate(animal_sp["scenes"]):
+        raw_spk = str((sc.get("active_speakers") or ["chintu"])[0]).lower()
+        ck = raw_spk if raw_spk in _char_short else ("raja" if "raja" in str(sc.get("narration_text", "")).lower() else ("amma" if idx % 3 == 1 else "chintu"))
+        loc_short = str(sc.get("environment_anchor") or "Bhola Bear Lantern Cafe in evening monsoon mist")[:55]
+        shot_t = str(sc.get("shot_type") or "medium_3q")
+        act_short = str(sc.get("action_type") or "conversing and reacting earnestly")[:55]
+        line_short = str(sc.get("narration_text") or sc.get("dialogue") or "")[:65]
+        scenes_payload.append({
             "scene_index": sc["scene_number"],
-            "character_key": "chintu" if idx % 2 == 0 else "sheru",
+            "character_key": ck,
             "narration": sc.get("narration_text") or sc.get("dialogue", ""),
             "prompt": (
-                f"Anthropomorphic animal cinema frame, {sc.get('t2i_prompt') or sc.get('keyframe_prompt') or ''}; "
-                "warm tungsten tea-house glow contrasting blue monsoon drizzle, expressive fur, ears and tail"
+                f"{_char_short[ck]}, {shot_t} at {loc_short}, {act_short}, "
+                "walking upright in tailored wardrobe, detailed fur, ears, eyes and tail, warm amber lantern light, anthropomorphic animal cinema, 9:16"
             ),
             "motion_prompt": (
-                f"Natural fluid anthropomorphic animal acting: bipedal posture shifts, gentle breathing, ear and tail movement, "
-                f"blinking amber eyes, species-appropriate muzzle lip articulation while speaking '{(sc.get('narration_text') or sc.get('dialogue', ''))[:60]}'"
+                f"{_char_short[ck].split(',')[0]} walking naturally and leaning in with expressive body and hand gestures, "
+                f"blinking eyes, subtle ear and tail movement, emotional facial acting and species-appropriate muzzle lip sync while saying '{line_short}', "
+                "smooth cinematic dolly tracking, gentle monsoon rain and warm swaying lantern reflections"
             ),
-            "negative_prompt": "human actor, human face, human skin, animal-human skin hybrid, static freeze frame, cartoon",
+            "negative_prompt": "human actor, human face, human skin, animal-human skin hybrid, static freeze frame, cartoon, anime",
             "continue_from_prev": idx > 0,
-            "continuity_strength": 0.62,
-        }
-        for idx, sc in enumerate(animal_sp["scenes"])
-    ]
+            "continuity_strength": 0.60,
+        })
 
     pkg_files = CharacterConsistencyManager.export_ip_adapter_multi_angle_kaggle_package(
         package_dir=pkg_dir,
@@ -181,12 +193,93 @@ def prepare_ep02_animal_repair_package() -> Dict[str, Any]:
         scenes=scenes_payload,
         kaggle_username="naveen321nrom",
         anchor_images_b64=anchors_b64,
+        num_frames=97,
     )
     return {
         "package_dir": str(pkg_dir),
         "screenplay_path": str(ep2_animal_sp_path),
         "scenes_prepared": len(scenes_payload),
         "embedded_animal_anchors": sorted(anchors_b64.keys()),
+        "files": {k: str(v) for k, v in pkg_files.items()},
+    }
+
+
+def prepare_ep01_animal_repair_package() -> Dict[str, Any]:
+    """Build genuine neural LTX-Video + IP-Adapter Kaggle package for Ep 1 (fixing scenes 4, 5, 9 and replacing animatic preview)."""
+    settings = load_settings()
+    ep1_dir = settings.storage_dir / "multi_channel" / "nexus_cinema" / "ep_01"
+    pkg_dir = ep1_dir / "animal_repair_kaggle"
+    pkg_dir.mkdir(parents=True, exist_ok=True)
+
+    anchors_b64: Dict[str, str] = {}
+    for cid, fname in [
+        ("chintu", "three_quarter.png"),
+        ("amma", "front.png"),
+        ("raja", "three_quarter.png"),
+        ("sheru", "three_quarter.png"),
+    ]:
+        cand = ANIMAL_CHARREF_ROOT / cid / fname
+        if cand.exists():
+            anchors_b64[cid] = _encode_ref_b64(cand, max_side=576)
+
+    prev_end_b64: Dict[int, str] = {}
+    for sc_idx, cid, fname in [
+        (4, "sheru", "three_quarter.png"),
+        (5, "raja", "full_body.png"),
+        (9, "chintu", "side_profile.png"),
+    ]:
+        cand = ANIMAL_CHARREF_ROOT / cid / fname
+        if cand.exists():
+            prev_end_b64[sc_idx] = _encode_ref_b64(cand, max_side=512)
+
+    ep1_shots = [
+        (1, "amma", "Warm mother macaque Amma in green mustard-bordered saree gently handing woven fruit basket to Chintu in sunlit courtyard, medium close-up, warm golden morning light, anthropomorphic animal cinema, 9:16",
+         "Amma nodding lovingly, paws handing basket steadily, blinking gentle eyes, warm mouth lip sync while speaking, soft golden dust motes and subtle dolly push-in"),
+        (2, "chintu", "Young brown macaque Chintu in slate-blue rolled shirt with suspenders over khaki trousers striding briskly down sunlit cobblestone market road carrying fruit basket, full body tracking shot, 9:16",
+         "Chintu walking upright briskly through market crowd, free paw swinging naturally, monkey tail swaying, ears perked, expressive talking muzzle lip sync, smooth lateral camera tracking"),
+        (3, "chintu", "Young brown macaque Chintu turning cautiously beside wooden bazaar archway as golden dog Sheru watches ahead, three-quarter medium shot, warm sunlight and cool shadow contrast, 9:16",
+         "Chintu glancing toward awning, shifting posture attentively, ears twitching, blinking amber eyes, Sheru speaking attentively with muzzle articulation, smooth gimbal arc"),
+        (4, "sheru", "Loyal golden-fawn dog Sheru in cream buttoned shirt with brown belt stepping smoothly beside Chintu in sunlit stone alley, matching warm daylight palette, medium tracking shot, 9:16",
+         "Sheru striding forward with confident chest posture, bushy tail wagging rhythmically, paws gesturing encouragingly, eyes blinking naturally and talking muzzle lip sync, continuous steadicam follow"),
+        (5, "raja", "Sleek dark-grey macaque Raja in indigo velvet waistcoat and silk cravat blocking stone market gate smugly beside sunlit awning, matching warm bazaar light, medium full shot, 9:16",
+         "Raja stepping forward defiantly with chin raised and paw pointing near silk waistcoat cuff, amber eyes narrowing, smooth talking muzzle lip sync and slow intimidating dolly push-in"),
+        (6, "raja", "Sleek dark-grey macaque Raja in indigo velvet waistcoat smirking close at cobblestones market gate, close-up three-quarter portrait, crisp fur detail, warm rim light, 9:16",
+         "Raja tilting head sharply, eyebrow furrowing, hand adjusting silk cravat, fluid canine-like smirk to talking muzzle lip sync, shallow depth rack focus"),
+        (7, "chintu", "Young brown macaque Chintu kneeling inside soft amber interior shadow gathering fallen mangoes back into woven basket, tearful determined eyes, medium close-up, 9:16",
+         "Chintu reaching with both paws carefully picking fruit, chest breathing softly after sigh, blinking determined amber eyes, subtle tail droop and sincere muzzle speech, gentle push-in"),
+        (8, "amma", "Warm mother macaque Amma in green cotton saree sitting close beside Chintu in softly lit courtyard cupping his paw gently, intimate close-up portrait, 9:16",
+         "Amma leaning softly forward, gentle reassuring smile, blinking dark eyes, maternal hand motion, tender emotional lip articulation and soft warm ambient light"),
+        (9, "chintu", "Young brown macaque Chintu at dusk blue hour courtyard lantern step holding sealed cream envelope thoughtfully, side three-quarter portrait, warm glowing lantern key light on fur, 9:16",
+         "Chintu turning head slowly toward glowing lantern envelope, paws holding paper crease steady, wide intrigued amber eyes blinking, tail rising slightly, speaking intently with slow dusk camera pull-back"),
+    ]
+    scenes_payload = [
+        {
+            "scene_index": idx,
+            "character_key": ck,
+            "narration": mp,
+            "prompt": pr,
+            "motion_prompt": mp,
+            "negative_prompt": "human actor, human face, human skin, animal-human skin hybrid, static freeze frame, cartoon, anime",
+            "continue_from_prev": idx > 1,
+            "continuity_strength": 0.58,
+        }
+        for idx, ck, pr, mp in ep1_shots
+    ]
+    pkg_files = CharacterConsistencyManager.export_ip_adapter_multi_angle_kaggle_package(
+        package_dir=pkg_dir,
+        channel_slug="nexus_cinema",
+        character_pack={"name": "The Little Hero Ep 01 Animal Cast"},
+        scenes=scenes_payload,
+        kaggle_username="naveen321nrom",
+        anchor_images_b64=anchors_b64,
+        prev_end_anchors_b64=prev_end_b64,
+        num_frames=121,
+        kernel_slug="nexus-nexus-cinema-ep01-animal",
+    )
+    return {
+        "package_dir": str(pkg_dir),
+        "scenes_prepared": len(scenes_payload),
+        "continuity_seeded_scenes": sorted(prev_end_b64.keys()),
         "files": {k: str(v) for k, v in pkg_files.items()},
     }
 
@@ -427,8 +520,162 @@ def build_little_hero_animal_preview() -> Dict[str, Any]:
     return manifest
 
 
+def compose_nexus_cinema_episode_from_kaggle(episode_number: int, outputs_dir: Path) -> Dict[str, Any]:
+    """Compose a full NEXUS Cinema episode MP4 + EN/TE/HI audio/captions + thumbnails + strict QA audit from real Kaggle GPU clips."""
+    from engines.realism_composer import compose_upgraded_realistic_episode
+    from engines.music_sfx import pick_channel_music_mood
+
+    settings = load_settings()
+    ep_dir = settings.storage_dir / "multi_channel" / "nexus_cinema" / f"ep_{episode_number:02d}"
+    neural_dir = ep_dir / "animal_neural_production"
+    neural_dir.mkdir(parents=True, exist_ok=True)
+
+    search_roots = [outputs_dir / "ipadapter_outputs", outputs_dir]
+    clips: List[Path] = []
+    for root in search_roots:
+        if root.exists():
+            found = sorted(root.glob("repaired_clip_*.mp4")) or sorted(root.glob("clip_*.mp4"))
+            if found:
+                clips = found
+                break
+    if not clips:
+        raise FileNotFoundError(f"No Kaggle MP4 clips found under {outputs_dir}")
+
+    dbm = DatabaseManager(settings.database_url)
+    with dbm.SessionLocal() as db:
+        ch = db.query(ChannelProfile).filter(ChannelProfile.slug == "nexus_cinema").first()
+        sr = db.query(SeriesBible).filter(SeriesBible.channel_id == ch.id).first()
+        ep = db.query(SeriesEpisode).filter(SeriesEpisode.series_id == sr.id, SeriesEpisode.episode_number == episode_number).first()
+        if episode_number == 2 and (ep_dir / "ep02_animal_screenplay.json").exists():
+            sp = json.loads((ep_dir / "ep02_animal_screenplay.json").read_text(encoding="utf-8"))
+        elif episode_number == 1 and (settings.storage_dir / "multi_channel" / "nexus_cinema" / "little_hero_ep01_preview" / "preview_manifest.json").exists():
+            sp = {
+                "channel_slug": "nexus_cinema",
+                "channel_name": "NEXUS Cinema",
+                "visual_style": "anthropomorphic_animals",
+                "episode_number": 1,
+                "episode_title": "A Son's Promise (The Little Hero Ep 01)",
+                "characters": [
+                    {"id": "chintu", "name": "Chintu", "species": "anthropomorphic macaque monkey", "appearance": "young slim upright brown macaque monkey", "clothing": "faded slate-blue rolled-sleeve cotton shirt with suspenders and khaki trousers", "voice_id": "hero_male"},
+                    {"id": "amma", "name": "Amma", "species": "anthropomorphic macaque monkey", "appearance": "adult female macaque with grey-flecked muzzle", "clothing": "green sari with mustard border", "voice_id": "elder_wise"},
+                    {"id": "raja", "name": "Raja", "species": "anthropomorphic macaque monkey", "appearance": "sleek dark-grey adult macaque", "clothing": "indigo velvet waistcoat and silk scarf", "voice_id": "raja"},
+                    {"id": "sheru", "name": "Sheru", "species": "anthropomorphic golden-fawn dog", "appearance": "sturdy golden-fawn dog with floppy ears", "clothing": "cream cotton shirt and brown belt", "voice_id": "host_male"},
+                ],
+                "dialogue_lines": [
+                    {"scene_number": 1, "speaker": "Amma", "voice_id": "amma", "emotion": "warm", "text": "Take this woven basket, Chintu. Keep your promise safe until home.", "sfx_cue": "footsteps"},
+                    {"scene_number": 2, "speaker": "Chintu", "voice_id": "chintu", "emotion": "determined", "text": "Step by steady step, I'll deliver every fruit before noon!", "sfx_cue": "footsteps"},
+                    {"scene_number": 3, "speaker": "Sheru", "voice_id": "sheru", "emotion": "excited", "text": "Watch your basket near the gate, Chintu—Raja is watching from the awning!", "sfx_cue": "cup_clink"},
+                    {"scene_number": 4, "speaker": "Sheru", "voice_id": "sheru", "emotion": "tense", "text": "Stay steady, my friend—golden paws and loyal friends walk right behind you.", "sfx_cue": "footsteps"},
+                    {"scene_number": 5, "speaker": "Raja", "voice_id": "raja", "emotion": "tense", "text": "Out of the lane, kid—look at that faded blue shirt blocking velvet!", "sfx_cue": "door_latch"},
+                    {"scene_number": 6, "speaker": "Raja", "voice_id": "raja", "emotion": "concerned", "text": "Gold cuffs don't share cobblestones with torn sleeves—move aside!", "sfx_cue": "cup_clink"},
+                    {"scene_number": 7, "speaker": "Chintu", "voice_id": "chintu", "emotion": "vulnerable_tense", "text": "Torn sleeve or not, every single fruit still goes back to Amma.", "sfx_cue": "paper_turn"},
+                    {"scene_number": 8, "speaker": "Amma", "voice_id": "amma", "emotion": "empathetic_soft", "text": "Courage shines deeper than fine cloth, Chintu. Promise me you stay brave.", "sfx_cue": "room_tone"},
+                    {"scene_number": 9, "speaker": "Chintu", "voice_id": "chintu", "emotion": "determined", "text": "I promise, Amma! Wait—who left this sealed envelope by our lantern step?", "sfx_cue": "sparkle"},
+                ],
+                "scenes": json.loads((ep_dir / "animal_repair_kaggle" / "ip_adapter_spec.json").read_text(encoding="utf-8")).get("scenes", []),
+            }
+        else:
+            sp = json.loads(ep.screenplay_json or "{}")
+
+        dl_lines = sp.get("dialogue_lines", [])[:len(clips)]
+        clips_use = clips[:len(dl_lines)]
+        ep_title = sp.get("episode_title") or ep.title
+        comp = compose_upgraded_realistic_episode(
+            channel_slug="nexus_cinema",
+            channel_name="NEXUS Cinema",
+            episode_title=ep_title,
+            scene_clips=clips_use,
+            dialogue_lines=dl_lines,
+            music_mood=pick_channel_music_mood("nexus_cinema", "drama"),
+            accent_hex="#F59E0B",
+            out_dir=neural_dir,
+            language="en",
+            width=1080,
+            height=1920,
+        )
+        master_path = Path(comp["master_video_path"])
+        build_scene_contact_sheet(clips_use[:9], neural_dir / "neural_contact_sheet.png")
+        voices_used = sorted({str(d.get("voice_id") or "hero_male") for d in dl_lines})
+        models_used = ["SG161222/RealVisXL_V4.0", "h94/IP-Adapter (ip-adapter-plus_sdxl_vit-h)", "Lightricks/LTX-Video-0.9.5", "hexgrad/Kokoro-82M"]
+        realism = RealismInspector.inspect_episode_realism(
+            channel_slug="nexus_cinema",
+            episode_dir=neural_dir,
+            master_video_path=master_path,
+            screenplay=sp,
+            models_used=models_used,
+            voice_ids_used=voices_used,
+            native_generation_resolution="480x832",
+            lipsync_report=comp.get("lipsync_report"),
+        )
+        cc_detail = realism.get("character_consistency") or {}
+        gate = evaluate_channel_quality_gates(
+            channel_slug="nexus_cinema",
+            made_for_kids=False,
+            screenplay=sp,
+            models_used=models_used,
+            voice_ids_used=voices_used,
+            actual_duration_seconds=comp["duration_seconds"],
+            execution_providers_used=["kaggle_free_t4x2"],
+            scene_clip_paths=[str(c) for c in clips_use],
+            identity_audit=cc_detail if cc_detail.get("checked") else None,
+            lipsync_report=comp.get("lipsync_report"),
+            continuity_audit=realism.get("scene_continuity_audit"),
+        )
+        ep.screenplay_json = json.dumps(sp)
+        ep.pilot_video_path = str(master_path)
+        ep.pilot_video_sha256 = comp["master_sha256"]
+        ep.thumbnail_paths_json = json.dumps(comp["thumbnails"]["alternatives"])
+        ep.quality_report_json = json.dumps(gate)
+        ep.status = "PILOT_READY" if gate.get("overall_passed") else "NEEDS_REVIEW"
+        ep.approval_status = "pending_review"
+        db.commit()
+        from scheduler.daemon import MultiChannelProductionScheduler
+
+        pre_wavs = {"en": [neural_dir / f"upgraded_line_{i + 1:02d}.wav" for i in range(len(dl_lines))]}
+        prep = MultiChannelProductionScheduler(settings)._prepare_publishing_bundle(
+            db, ch, sr, ep, neural_dir, gate, pre_synthesized_turn_wavs=pre_wavs
+        )
+    out_summary = {
+        "channel_slug": "nexus_cinema",
+        "episode_number": episode_number,
+        "title": ep_title,
+        "master_mp4": str(master_path),
+        "master_sha256": comp["master_sha256"],
+        "duration_seconds": comp["duration_seconds"],
+        "clips_used": len(clips_use),
+        "thumbnails": comp.get("thumbnails"),
+        "realism_overall_score": realism.get("overall_realism_score"),
+        "continuity_audit": realism.get("scene_continuity_audit"),
+        "quality_gate": gate,
+        "publishing_preparation": prep,
+        "auto_publish_enabled": False,
+        "approval_status": "pending_review",
+    }
+    (neural_dir / "production_summary.json").write_text(json.dumps(out_summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    return out_summary
+
+
 if __name__ == "__main__":
-    audit = audit_nexus_cinema_episodes_and_sync_db()
-    pkg = prepare_ep02_animal_repair_package()
-    preview = build_little_hero_animal_preview()
-    print(json.dumps({"audit": audit, "ep02_repair_package": pkg, "little_hero_preview": preview}, indent=2, ensure_ascii=False))
+    import argparse
+
+    parser = argparse.ArgumentParser(description="NEXUS Cinema anthropomorphic animal rebuild and Kaggle composer")
+    parser.add_argument("--compose-ep2", action="store_true", help="Compose Ep 2 from Kaggle outputs")
+    parser.add_argument("--compose-ep1", action="store_true", help="Compose Ep 1 from Kaggle outputs")
+    args = parser.parse_args()
+    settings = load_settings()
+    if args.compose_ep2 or args.compose_ep1:
+        res: Dict[str, Any] = {}
+        if args.compose_ep2:
+            res["ep02_neural"] = compose_nexus_cinema_episode_from_kaggle(
+                2, settings.storage_dir / "multi_channel" / "nexus_cinema" / "ep_02" / "kaggle_outputs_animal"
+            )
+        if args.compose_ep1:
+            res["ep01_neural"] = compose_nexus_cinema_episode_from_kaggle(
+                1, settings.storage_dir / "multi_channel" / "nexus_cinema" / "ep_01" / "kaggle_outputs_animal"
+            )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        audit = audit_nexus_cinema_episodes_and_sync_db()
+        pkg2 = prepare_ep02_animal_repair_package()
+        pkg1 = prepare_ep01_animal_repair_package()
+        print(json.dumps({"audit": audit, "ep02_repair_package": pkg2, "ep01_repair_package": pkg1}, indent=2, ensure_ascii=False))

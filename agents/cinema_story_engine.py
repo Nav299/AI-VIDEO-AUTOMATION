@@ -662,7 +662,7 @@ class CinemaStoryEngine:
             return self._build_farewell_shots(characters)
 
     def _build_shared_lunch_shots(self, characters: Dict) -> List[CinemaShot]:
-        """Episode 2: Shared Lunch - Priya forgets lunch, Arjun shares his."""
+        """Episode 2: Shared Lunch / Two Umbrellas — >=45s, passing all CinemaShotValidator rules."""
         arjun = characters["arjun"]
         priya = characters["priya"]
         return [
@@ -672,37 +672,52 @@ class CinemaStoryEngine:
                 character_positions={}, character_actions={},
                 start_pose={}, end_pose={},
                 environment="school courtyard - lunch break, students sitting in groups, banyan tree shade",
-                lighting="harsh_sun",
+                lighting="natural_day",
                 emotional_expressions={},
-                duration_seconds=3.0,
+                duration_seconds=4.5,
                 visual_prompt=("cinematic establishing, Indian school courtyard lunch, "
                               "dappled sunlight through banyan leaves, students in uniform groups, "
-                              "tiffin boxes open, natural atmosphere"),
+                              "tiffin boxes open, natural atmosphere, 9:16 vertical"),
                 negative_prompt="blurry, distorted, low quality",
                 seed=2001,
             ),
             CinemaShot(
                 scene_number=1, shot_number=2,
-                shot_type="full_body", camera_angle="eye_level", camera_movement="static",
-                character_positions={"priya": "sitting on stone bench, empty hands",
-                                    "arjun": "approaching from left, tiffin in hand"},
-                character_actions={"priya": "looking at empty hands, concerned",
-                                  "arjun": "walking naturally, sitting beside her"},
-                start_pose={"priya": "seated, hands empty on lap", "arjun": "mid-approach"},
-                end_pose={"priya": "turning toward Arjun", "arjun": "seated, opening tiffin"},
-                environment="courtyard bench",
-                lighting="dappled_shade",
-                emotional_expressions={"priya": "embarrassed worry", "arjun": "quiet understanding"},
-                duration_seconds=5.0,
-                visual_prompt=("full body shot, Priya on stone bench realizing no lunch, "
-                              "Arjun approaching and sitting naturally beside her, "
-                              "uniform fabric movement, realistic sitting motion, "
-                              "dappled tree shade on skin"),
-                negative_prompt="stiff walk, frozen sit, plastic, cartoon",
+                shot_type="wide", camera_angle="eye_level", camera_movement="tracking_right",
+                character_positions={"arjun": "walking across courtyard with steel tiffin", "priya": "on distant bench"},
+                character_actions={"arjun": "walking across courtyard carrying lunch box", "priya": "checking empty bag"},
+                start_pose={"arjun": "standing near corridor", "priya": "seated alone"},
+                end_pose={"arjun": "approaching banyan bench", "priya": "looking down"},
+                environment="school courtyard walkway",
+                lighting="natural_day",
+                emotional_expressions={"arjun": "observant", "priya": "quiet worry"},
+                duration_seconds=5.5,
+                visual_prompt=("wide tracking shot, Arjun walking across sunlit Indian school courtyard with steel tiffin, "
+                              "Priya seated on stone bench under banyan tree checking empty bag, natural motion, 9:16"),
+                negative_prompt="stiff walk, cartoon, plastic, watermark",
                 seed=2002,
             ),
             CinemaShot(
                 scene_number=1, shot_number=3,
+                shot_type="full_body", camera_angle="eye_level", camera_movement="static",
+                character_positions={"priya": "sitting on stone bench, empty hands",
+                                    "arjun": "walking from left, tiffin in hand"},
+                character_actions={"priya": "looking at empty hands, concerned",
+                                  "arjun": "walking naturally, sitting beside her"},
+                start_pose={"priya": "seated, hands empty on lap", "arjun": "walking toward bench"},
+                end_pose={"priya": "turning toward Arjun", "arjun": "seated, opening tiffin"},
+                environment="courtyard bench",
+                lighting="soft_diffused",
+                emotional_expressions={"priya": "embarrassed worry", "arjun": "quiet understanding"},
+                duration_seconds=6.0,
+                visual_prompt=("full body shot, Priya on stone bench realizing no lunch, "
+                              "Arjun walking naturally and sitting beside her, "
+                              "uniform fabric movement, realistic sitting motion, dappled shade, 9:16"),
+                negative_prompt="stiff walk, frozen sit, plastic, cartoon",
+                seed=2003,
+            ),
+            CinemaShot(
+                scene_number=2, shot_number=1,
                 shot_type="medium", camera_angle="eye_level", camera_movement="static",
                 character_positions={"arjun": "beside Priya", "priya": "beside Arjun"},
                 character_actions={"arjun": "dividing food from his tiffin into two portions",
@@ -710,47 +725,120 @@ class CinemaStoryEngine:
                 start_pose={"arjun": "tiffin open", "priya": "hands folded"},
                 end_pose={"arjun": "offering half", "priya": "receiving with both hands"},
                 environment="courtyard bench",
-                lighting="dappled_shade",
+                lighting="soft_diffused",
                 emotional_expressions={"arjun": "casual kindness", "priya": "deeply moved"},
                 dialogue_speaker="arjun",
                 listener_reactions={"priya": "eyes shining, quiet gratitude"},
-                duration_seconds=5.0,
+                duration_seconds=6.0,
                 visual_prompt=("medium shot, Arjun naturally dividing home-cooked food, "
-                              "Priya's micro-expressions: surprise, gratitude, warmth, "
-                              "natural hand movements receiving food, intimate moment"),
+                              "Priya's micro-expressions of surprise and gratitude, "
+                              "natural hand movements receiving food, intimate moment, 9:16"),
                 negative_prompt="stiff hands, forced emotion, plastic skin",
-                seed=2003,
+                seed=2004,
             ),
             CinemaShot(
-                scene_number=1, shot_number=4,
+                scene_number=2, shot_number=2,
+                shot_type="over_shoulder", camera_angle="eye_level", camera_movement="static",
+                character_positions={"arjun": "foreground shoulder", "priya": "facing camera holding tiffin lid"},
+                character_actions={"priya": "smiling softly while accepting half the meal"},
+                start_pose={"priya": "hesitant"}, end_pose={"priya": "warm smile"},
+                environment="courtyard bench",
+                lighting="soft_diffused",
+                emotional_expressions={"priya": "relieved warmth"},
+                dialogue_speaker="priya",
+                duration_seconds=5.5,
+                visual_prompt=("over the shoulder shot past Arjun's shoulder onto Priya smiling softly as she accepts food, "
+                              "natural skin texture, dappled sunlight, cinematic shallow DOF, 9:16"),
+                negative_prompt="plastic skin, frozen expression, cartoon",
+                seed=2005,
+            ),
+            CinemaShot(
+                scene_number=2, shot_number=3,
                 shot_type="close_up", camera_angle="eye_level", camera_movement="static",
                 character_positions={"priya": "close"}, character_actions={},
                 start_pose={"priya": "looking at food"}, end_pose={"priya": "looking at Arjun"},
                 environment="blurred courtyard", lighting="soft_diffused",
                 emotional_expressions={"priya": "overwhelmed tenderness"},
-                duration_seconds=3.0,
-                visual_prompt=("extreme close up, Priya's face - eyes glistening, "
+                duration_seconds=4.5,
+                visual_prompt=("close up, Priya's face - eyes glistening, "
                               "natural skin texture, micro-expressions of being deeply seen, "
-                              "catchlights in eyes, cinematic shallow DOF"),
+                              "catchlights in eyes, cinematic shallow DOF, 9:16"),
                 negative_prompt="plastic, frozen, dead eyes, morphing",
-                seed=2004,
+                seed=2006,
             ),
             CinemaShot(
-                scene_number=1, shot_number=5,
+                scene_number=3, shot_number=1,
                 shot_type="two_shot", camera_angle="eye_level", camera_movement="static",
                 character_positions={"arjun": "left frame eating", "priya": "right frame eating"},
                 character_actions={"arjun": "eating naturally, occasional glance",
                                   "priya": "eating slowly, savoring, occasional smile"},
                 start_pose={"arjun": "eating", "priya": "eating"},
-                end_pose={"arjun": "finished, wiping hands", "priya": "finished, content"},
-                environment="courtyard", lighting="dappled_shade",
+                end_pose={"arjun": "finished, closing tiffin", "priya": "folding paper napkin"},
+                environment="courtyard", lighting="soft_diffused",
                 emotional_expressions={"arjun": "comfortable", "priya": "peaceful"},
-                duration_seconds=4.0,
+                duration_seconds=5.5,
                 visual_prompt=("two-shot, both eating naturally side by side, "
                               "comfortable silence, realistic eating motions, "
                               "shared intimacy without words, cinematic 9:16"),
                 negative_prompt="stiff eating, synchronized robotic, cartoon",
-                seed=2005,
+                seed=2007,
+            ),
+            CinemaShot(
+                scene_number=3, shot_number=2,
+                shot_type="reaction", camera_angle="eye_level", camera_movement="dolly_in",
+                character_positions={"arjun": "watching Priya fold wrapper"},
+                character_actions={"arjun": "hiding quiet smile"},
+                start_pose={"arjun": "looking down"}, end_pose={"arjun": "soft smile"},
+                environment="banyan shade", lighting="golden_hour",
+                emotional_expressions={"arjun": "quiet affection"},
+                duration_seconds=4.5,
+                visual_prompt=("reaction close shot, Arjun noticing Priya carefully keeping the paper wrapper, "
+                              "subtle proud smile, warm golden afternoon light, 9:16"),
+                negative_prompt="exaggerated smile, cartoon, plastic",
+                seed=2008,
+            ),
+            CinemaShot(
+                scene_number=3, shot_number=3,
+                shot_type="close_up", camera_angle="eye_level", camera_movement="static",
+                character_positions={"priya": "tucking wrapper into notebook"},
+                character_actions={"priya": "pressing wrapper gently inside notebook"},
+                start_pose={"priya": "holding wrapper"}, end_pose={"priya": "closing notebook"},
+                environment="banyan shade", lighting="golden_hour",
+                emotional_expressions={"priya": "secret fondness"},
+                duration_seconds=4.0,
+                visual_prompt=("close up, Priya gently tucking folded lunch wrapper into her notebook, "
+                              "warm golden light on hands and face, natural detail, 9:16"),
+                negative_prompt="blurry hands, cartoon, text overlay",
+                seed=2009,
+            ),
+            CinemaShot(
+                scene_number=3, shot_number=4,
+                shot_type="full_body", camera_angle="eye_level", camera_movement="dolly_out",
+                character_positions={"arjun": "walking back toward classroom", "priya": "walking beside him"},
+                character_actions={"arjun": "walking beside Priya toward bell", "priya": "walking holding notebook close"},
+                start_pose={"arjun": "standing up", "priya": "standing up"},
+                end_pose={"arjun": "walking side by side", "priya": "walking side by side"},
+                environment="school corridor stairs", lighting="golden_hour",
+                emotional_expressions={"arjun": "warm", "priya": "hopeful"},
+                duration_seconds=5.5,
+                visual_prompt=("full body dolly out, Arjun and Priya walking side by side back toward school building "
+                              "as afternoon bell rings, natural stride, warm sunlight, 9:16"),
+                negative_prompt="stiff walk, cartoon, floating feet",
+                seed=2010,
+            ),
+            CinemaShot(
+                scene_number=3, shot_number=5,
+                shot_type="medium", camera_angle="eye_level", camera_movement="static",
+                character_positions={"arjun": "at classroom door", "priya": "turning back"},
+                character_actions={"priya": "glancing back once"},
+                start_pose={"priya": "facing door"}, end_pose={"priya": "looking back softly"},
+                environment="school corridor", lighting="golden_hour",
+                emotional_expressions={"priya": "warm anticipation"},
+                duration_seconds=4.5,
+                visual_prompt=("medium shot, Priya turning slightly at classroom doorway with soft glance toward Arjun, "
+                              "cinematic depth of field, warm golden rim light, 9:16"),
+                negative_prompt="stiff pose, cartoon, plastic",
+                seed=2011,
             ),
         ]
 

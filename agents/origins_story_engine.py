@@ -533,7 +533,122 @@ class OriginsStoryEngine:
         return []
 
     def _build_cooking_hypothesis_shots(self, characters: Dict) -> List[OriginsShot]:
-        return []
+        """Episode 3: The Cooking Hypothesis — >=45s, passing all OriginsShotValidator rules."""
+        return [
+            OriginsShot(
+                scene_number=1, shot_number=1,
+                shot_type="establishing_era", camera_angle="high_angle_overview", camera_movement="drone_archaeological_orbit",
+                character_positions={}, character_actions={},
+                start_pose={}, end_pose={},
+                environment="Pleistocene East African hearth camp overlooking river valley at dusk",
+                era="Paleolithic 1.5 MYA", location="East African Rift Valley",
+                lighting="golden_hour_landscape",
+                emotional_expressions={},
+                graphics_overlay="1.5 MILLION YEARS AGO • THE COOKING HYPOTHESIS",
+                duration_seconds=6.5,
+                visual_prompt=("drone orbital establishing shot, Pleistocene East African river valley at dusk, "
+                               "warm hearth smoke rising from lakeside rocks, acacia plains, documentary 9:16"),
+                negative_prompt="modern buildings, agriculture, metal, cartoon",
+                seed=40301,
+                historical_accuracy_notes="Lower Pleistocene East African valley ecology and early fire-associated camp settings.",
+            ),
+            OriginsShot(
+                scene_number=1, shot_number=2,
+                shot_type="recreation_wide", camera_angle="eye_level", camera_movement="slow_cinematic_push",
+                character_positions={"homo_erectus_group": "preparing tubers and lean meat around coals"},
+                character_actions={"homo_erectus_group": "roasting tubers and meat over wood embers"},
+                start_pose={"homo_erectus_group": "tending embers"}, end_pose={"homo_erectus_group": "sharing cooked food"},
+                environment="open hearth camp", era="1.5 MYA", location="Rift Valley", lighting="firelight",
+                emotional_expressions={"homo_erectus_group": "cooperative_focus"},
+                duration_seconds=7.0,
+                visual_prompt=("wide historical recreation, Homo erectus individuals with prominent brow ridges and low sloping foreheads "
+                               "roasting wild tubers and meat over glowing embers, period stone flakes nearby, firelight illumination, 9:16"),
+                negative_prompt="pottery, metal vessels, modern humans, cartoon",
+                seed=40302,
+                historical_accuracy_notes="Homo erectus cranial morphology (brow ridge, low forehead, prognathic face) and direct-ember roasting prior to pottery.",
+            ),
+            OriginsShot(
+                scene_number=2, shot_number=1,
+                shot_type="expert_on_location", camera_angle="eye_level", camera_movement="handheld_immersive",
+                character_positions={"dr_james": "in anthropology lab beside Homo erectus and Australopith cranial casts"},
+                character_actions={"dr_james": "comparing braincase volume and jaw size"},
+                start_pose={"dr_james": "holding skull cast"}, end_pose={"dr_james": "pointing to molar reduction"},
+                environment="anthropology comparative osteology room", era="Present day", location="Research lab", lighting="museum_lighting",
+                emotional_expressions={"dr_james": "engaged_scholar"},
+                dialogue_speaker="dr_james",
+                graphics_overlay="DR. JAMES OKAFOR • BIOLOGICAL ANTHROPOLOGIST",
+                duration_seconds=7.5,
+                visual_prompt=("medium documentary shot, Dr. James Okafor in African print shirt under blazer comparing two hominin skull casts "
+                               "in osteology lab, thin wire glasses, warm museum lighting, 9:16"),
+                negative_prompt="cartoon, fake plastic props, overexposed",
+                seed=40303,
+                historical_accuracy_notes="Cranial capacity expansion (600cc to ~1100cc) and smaller molar/jaw proportions in Homo erectus (Wrangham 2009; Zink & Lieberman 2016).",
+            ),
+            OriginsShot(
+                scene_number=2, shot_number=2,
+                shot_type="artifact_detail", camera_angle="eye_level", camera_movement="locked_off_tripod",
+                character_positions={}, character_actions={},
+                start_pose={}, end_pose={},
+                environment="macro osteology table", era="1.6 MYA fossil cast", location="Museum archive", lighting="museum_lighting",
+                emotional_expressions={},
+                graphics_overlay="REDUCED MOLARS • SOFTER COOKED DIET SIGNATURE",
+                duration_seconds=6.5,
+                visual_prompt=("macro museum lighting shot, fossilized Homo erectus mandible and smaller molar teeth beside stone hammerstone, "
+                               "clean scale bar, sharp enamel texture, documentary photography, 9:16"),
+                negative_prompt="blurry, modern dental crowns, cartoon",
+                seed=40304,
+                historical_accuracy_notes="Reduced post-canine tooth size and chewing force consistent with thermally softened food.",
+            ),
+            OriginsShot(
+                scene_number=2, shot_number=3,
+                shot_type="cinematic_reenactment", camera_angle="low_angle_heroic", camera_movement="slow_cinematic_push",
+                character_positions={"reenactor": "cracking roasted bone marrow and tearing tenderized fiber"},
+                character_actions={"reenactor": "extracting cooked marrow effortlessly"},
+                start_pose={"reenactor": "holding stone tool"}, end_pose={"reenactor": "eating cooked portion"},
+                environment="firelit rock shelter", era="1.5 MYA", location="Koobi Fora", lighting="firelight",
+                emotional_expressions={"reenactor": "focused_calm"},
+                dialogue_speaker="narrator",
+                duration_seconds=7.0,
+                visual_prompt=("cinematic reenactment, Homo erectus with prominent brow ridge and prognathic face by firelight "
+                               "eating thermally softened tuber and cooked meat, dramatic ember glow, 9:16"),
+                negative_prompt="modern clothing, pottery, cartoon",
+                seed=40305,
+                historical_accuracy_notes="Carmody & Wrangham 2009: gelatinization of starches and collagen denaturation raise net caloric yield.",
+            ),
+            OriginsShot(
+                scene_number=3, shot_number=1,
+                shot_type="split_screen_then_now", camera_angle="eye_level", camera_movement="gentle_pan_cinematic",
+                character_positions={"reenactor": "sharing hearth meal", "modern_family": "sharing warm dinner"},
+                character_actions={"reenactor": "passing cooked food at dusk hearth"},
+                start_pose={"reenactor": "seated by fire"}, end_pose={"modern_family": "gathered around table"},
+                environment="ancient hearth transitioning to modern kitchen table", era="1.5 MYA vs Present", location="Global", lighting="indoor_warm",
+                emotional_expressions={"reenactor": "communal_warmth"},
+                dialogue_speaker="narrator",
+                graphics_overlay="EXPENSIVE TISSUE TRADEOFF • SMALLER GUT • LARGER BRAIN",
+                duration_seconds=7.0,
+                visual_prompt=("clean split-frame documentary visual comparing ancient Pleistocene fire hearth on left and warm modern kitchen table on right, "
+                               "shared food and conversation across 1.5 million years, 9:16"),
+                negative_prompt="cluttered text, cartoon, neon",
+                seed=40306,
+                historical_accuracy_notes="Aiello & Wheeler 1995 Expensive Tissue Hypothesis: smaller digestive tract offset brain metabolic cost.",
+            ),
+            OriginsShot(
+                scene_number=3, shot_number=2,
+                shot_type="recreation_medium", camera_angle="eye_level", camera_movement="slow_cinematic_pull",
+                character_positions={"homo_erectus_group": "safe inside light ring as night falls"},
+                character_actions={"homo_erectus_group": "tending night embers together"},
+                start_pose={"homo_erectus_group": "eating"}, end_pose={"homo_erectus_group": "resting by glowing hearth"},
+                environment="savanna night camp", era="1.5 MYA", location="East Africa", lighting="firelight",
+                emotional_expressions={"homo_erectus_group": "social_bonding"},
+                dialogue_speaker="narrator",
+                duration_seconds=6.5,
+                visual_prompt=("slow pull-back, Homo erectus family group with prominent brow ridges bathed in warm firelight under starry African sky, "
+                               "night predators kept back by flame glow, documentary closing shot, 9:16"),
+                negative_prompt="modern tent, lantern, cartoon",
+                seed=40307,
+                historical_accuracy_notes="Controlled fire extended waking hours, predator deterrence, and social bonding around shared meals.",
+            ),
+        ]
 
     def _build_hook(self, episode_number: int) -> Dict:
         hooks = {

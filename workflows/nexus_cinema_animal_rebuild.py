@@ -156,11 +156,12 @@ def prepare_ep02_animal_repair_package() -> Dict[str, Any]:
 
     _char_short = {
         "chintu": "young slim upright brown macaque monkey Chintu, chocolate fur, cream muzzle, faded slate-blue rolled shirt with suspenders over khaki trousers",
-        "amma": "sturdy warm-brown adult female macaque mother Amma, grey-flecked cream muzzle, hair bun, green cotton saree with mustard border",
+        "amma": "warm-brown adult female macaque mother Amma, grey-flecked cream muzzle, hair bun, fully covered in high-neck green saree blouse and draped green mustard-bordered cotton saree",
         "raja": "sleek dark-grey adult macaque Raja, groomed fur, indigo velvet waistcoat over silk cravat and slate trousers",
         "sheru": "sturdy upright golden-fawn dog Sheru, slightly tilted left floppy ear, dark nose, cream buttoned shirt with heavy brown leather belt",
     }
     scenes_payload = []
+    prev_ck = None
     for idx, sc in enumerate(animal_sp["scenes"]):
         raw_spk = str((sc.get("active_speakers") or ["chintu"])[0]).lower()
         ck = raw_spk if raw_spk in _char_short else ("raja" if "raja" in str(sc.get("narration_text", "")).lower() else ("amma" if idx % 3 == 1 else "chintu"))
@@ -174,17 +175,18 @@ def prepare_ep02_animal_repair_package() -> Dict[str, Any]:
             "narration": sc.get("narration_text") or sc.get("dialogue", ""),
             "prompt": (
                 f"{_char_short[ck]}, {shot_t} at {loc_short}, {act_short}, "
-                "walking upright in tailored wardrobe, detailed fur, ears, eyes and tail, warm amber lantern light, anthropomorphic animal cinema, 9:16"
+                "walking upright in tailored clothing, detailed fur, ears, eyes, warm amber lantern light, anthropomorphic animal cinema, 9:16"
             ),
             "motion_prompt": (
                 f"{_char_short[ck].split(',')[0]} walking naturally and leaning in with expressive body and hand gestures, "
                 f"blinking eyes, subtle ear and tail movement, emotional facial acting and species-appropriate muzzle lip sync while saying '{line_short}', "
                 "smooth cinematic dolly tracking, gentle monsoon rain and warm swaying lantern reflections"
             ),
-            "negative_prompt": "human actor, human face, human skin, animal-human skin hybrid, static freeze frame, cartoon, anime",
-            "continue_from_prev": idx > 0,
-            "continuity_strength": 0.60,
+            "negative_prompt": "human actor, human face, human skin, animal-human skin hybrid, bare torso, shirtless, static freeze frame, cartoon, anime",
+            "continue_from_prev": idx > 0 and ck == prev_ck,
+            "continuity_strength": 0.56,
         })
+        prev_ck = ck
 
     pkg_files = CharacterConsistencyManager.export_ip_adapter_multi_angle_kaggle_package(
         package_dir=pkg_dir,
@@ -233,7 +235,7 @@ def prepare_ep01_animal_repair_package() -> Dict[str, Any]:
             prev_end_b64[sc_idx] = _encode_ref_b64(cand, max_side=512)
 
     ep1_shots = [
-        (1, "amma", "Warm mother macaque Amma in green mustard-bordered saree gently handing woven fruit basket to Chintu in sunlit courtyard, medium close-up, warm golden morning light, anthropomorphic animal cinema, 9:16",
+        (1, "amma", "Warm mother macaque Amma fully covered in high-neck green cotton saree blouse and mustard-bordered saree gently handing woven fruit basket to Chintu in sunlit courtyard, medium close-up, warm golden light, 9:16",
          "Amma nodding lovingly, paws handing basket steadily, blinking gentle eyes, warm mouth lip sync while speaking, soft golden dust motes and subtle dolly push-in"),
         (2, "chintu", "Young brown macaque Chintu in slate-blue rolled shirt with suspenders over khaki trousers striding briskly down sunlit cobblestone market road carrying fruit basket, full body tracking shot, 9:16",
          "Chintu walking upright briskly through market crowd, free paw swinging naturally, monkey tail swaying, ears perked, expressive talking muzzle lip sync, smooth lateral camera tracking"),
@@ -247,7 +249,7 @@ def prepare_ep01_animal_repair_package() -> Dict[str, Any]:
          "Raja tilting head sharply, eyebrow furrowing, hand adjusting silk cravat, fluid canine-like smirk to talking muzzle lip sync, shallow depth rack focus"),
         (7, "chintu", "Young brown macaque Chintu kneeling inside soft amber interior shadow gathering fallen mangoes back into woven basket, tearful determined eyes, medium close-up, 9:16",
          "Chintu reaching with both paws carefully picking fruit, chest breathing softly after sigh, blinking determined amber eyes, subtle tail droop and sincere muzzle speech, gentle push-in"),
-        (8, "amma", "Warm mother macaque Amma in green cotton saree sitting close beside Chintu in softly lit courtyard cupping his paw gently, intimate close-up portrait, 9:16",
+        (8, "amma", "Warm mother macaque Amma fully covered in high-neck green saree blouse and mustard-bordered saree sitting close beside Chintu in softly lit courtyard cupping his paw gently, close-up portrait, 9:16",
          "Amma leaning softly forward, gentle reassuring smile, blinking dark eyes, maternal hand motion, tender emotional lip articulation and soft warm ambient light"),
         (9, "chintu", "Young brown macaque Chintu at dusk blue hour courtyard lantern step holding sealed cream envelope thoughtfully, side three-quarter portrait, warm glowing lantern key light on fur, 9:16",
          "Chintu turning head slowly toward glowing lantern envelope, paws holding paper crease steady, wide intrigued amber eyes blinking, tail rising slightly, speaking intently with slow dusk camera pull-back"),

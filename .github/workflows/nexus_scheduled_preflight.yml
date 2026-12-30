@@ -1,0 +1,47 @@
+name: NEXUS Scheduled Preflight & Regression Guard
+
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-pipeline-and-frontend:
+    runs-on: ubuntu-latest
+    env:
+      NEXUS_AUTO_PUBLISH_ENABLED: "false"
+      NEXUS_REQUIRE_HUMAN_APPROVAL: "true"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg & Python dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run core continuity, multilingual voice, Meta, upload & state-machine tests
+        run: |
+          python -m unittest tests.test_continuity_and_quality_upgrade tests.test_multilingual_voice_acceptance tests.test_meta_social_integration tests.test_resumable_upload_dashboard tests.test_state_machine_and_publishing tests.test_free_neural_workflow tests.test_beyond_reality_ep01 tests.test_cinematic_neural_pipeline -v
+
+      - name: Set up Node.js 20 & verify Next.js Vercel dashboard build
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+        
+      - name: Build Vercel frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build

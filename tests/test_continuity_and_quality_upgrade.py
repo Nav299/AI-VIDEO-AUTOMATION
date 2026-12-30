@@ -56,9 +56,9 @@ class TestContinuityAndQualityUpgrade(unittest.TestCase):
             c2_bad = td_p / "c2_bad.mp4"
             c2_good = td_p / "c2_good.mp4"
             # Generate clips with genuine optical horizontal pan motion (`crop` over smooth gradient) + matching vs contrasting palettes
-            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "gradients=s=480x426:d=2.0:r=24:c0=#061024:c1=#164E63:speed=0.08", "-vf", "crop=240:426:x='round(t*60)':y=0", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(c1)], check=True, capture_output=True)
-            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "gradients=s=480x426:d=2.0:r=24:c0=#FF4500:c1=#FFD700:speed=0.08", "-vf", "crop=240:426:x='round(t*60)':y=0", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(c2_bad)], check=True, capture_output=True)
-            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "gradients=s=480x426:d=2.0:r=24:c0=#08142E:c1=#1E5F74:speed=0.08", "-vf", "crop=240:426:x='round(t*60)':y=0", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(c2_good)], check=True, capture_output=True)
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "gradients=s=480x426:d=2.0:r=24:c0=#061024:c1=#164E63:seed=42:speed=0.08", "-vf", "crop=240:426:x='round(t*60)':y=0", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(c1)], check=True, capture_output=True)
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "gradients=s=480x426:d=2.0:r=24:c0=#FF4500:c1=#FFD700:seed=99:speed=0.08", "-vf", "crop=240:426:x='round(t*60)':y=0", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(c2_bad)], check=True, capture_output=True)
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "gradients=s=480x426:d=2.0:r=24:c0=#08142E:c1=#1E5F74:seed=42:speed=0.08", "-vf", "crop=240:426:x='round(t*60)':y=0", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(c2_good)], check=True, capture_output=True)
 
             bad_rep = CharacterConsistencyManager.audit_scene_continuity_sequence([c1, c2_bad], channel_slug="beyond_reality")
             self.assertFalse(bad_rep["passed"])

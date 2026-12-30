@@ -442,13 +442,16 @@ class MultiChannelProductionScheduler:
         loc_bundles: Dict[str, Any] = {}
         if sr is not None:
             try:
-                langs = json.loads(ch.supported_languages_json or '["en", "te"]')
+                langs = json.loads(ch.supported_languages_json or '["en", "te", "hi"]')
+                for req_lang in ("en", "te", "hi"):
+                    if req_lang not in langs:
+                        langs.append(req_lang)
                 loc_res = export_episode_localization_and_mla(
                     self.settings,
                     ch,
                     sr,
                     ep,
-                    languages=langs or ["en", "te"],
+                    languages=langs or ["en", "te", "hi"],
                     pre_synthesized_turn_wavs=pre_synthesized_turn_wavs,
                 )
                 loc_bundles = {
@@ -539,7 +542,7 @@ class MultiChannelProductionScheduler:
             plan = self.plan_next_batch(db)
             candidates = plan["planned_next"]
             # Allow checking already-active cloud GPU jobs when force_channel_slug or retrieval cycle runs
-            if force_channel_slug and not candidates:
+            if force_channel_slug and not any(c["channel_slug"] == force_channel_slug for c in candidates):
                 active_for_slug = [
                     k for k in st.get("active_gpu_kernels", [])
                     if k.get("channel_slug") == force_channel_slug and str(k.get("status", "")).upper() in {"QUEUED", "RUNNING"}
@@ -837,6 +840,10 @@ class MultiChannelProductionScheduler:
                     self.register_active_kernel(k_id, ch.slug, ep.episode_number, "RUNNING" if "RUNNING" in pre_raw else "QUEUED")
                     return {"status": "deferred_duplicate_gpu", "kernel_id": k_id, "raw_status": pre_raw, "stage": "REMOTE_GPU_SUBMITTED"}
 
+                from engines.character_consistency import get_channel_visual_bible
+
+                bible = get_channel_visual_bible(ch.slug)
+                bible_neg = str(bible.get("negative_additions") or "").strip()
                 pkg_dir = ep_dir / "kaggle_package"
                 _creative_shots = (sp.get("creative_intelligence") or {}).get("shot_plan") or []
                 def _enriched_t2i(sc, _idx):
@@ -856,16 +863,24 @@ class MultiChannelProductionScheduler:
                         "seed": sc.get("seed", 4200 + ep.episode_number * 100 + int(sc["scene_number"])),
                         "t2i_reference_prompt": _enriched_t2i(sc, _pos),
                         "i2v_motion_prompt": sc.get("i2v_prompt") or sc.get("visual_action") or sc.get("action", ""),
-                        "negative_prompt": sc.get("negative_prompt") or "split screen, blurry, distorted anatomy, watermark, text artifact",
+                        "negative_prompt": (
+                            f"{sc.get('negative_prompt') or 'split screen, blurry, distorted anatomy, watermark, text artifact'}, {bible_neg}"
+                            if bible_neg
+                            else (sc.get("negative_prompt") or "split screen, blurry, distorted anatomy, watermark, text artifact")
+                        ),
+                        "continue_from_prev": bool(sc.get("continue_from_prev", _pos > 0)),
+                        "continuity_strength": float(sc.get("continuity_strength", 0.68)),
                     }
                     for _pos, sc in enumerate(sp["scenes"])
                 ]
                 prompt_bundle = {
                     "run_id": ep.id,
                     "project_id": ep.id,
+                    "channel_slug": ch.slug,
                     "title": ep.title,
                     "premise": ep.summary or "",
                     "model_id": policy["model"],
+                    "visual_bible": bible,
                     "shots": shots_payload,
                     "scenes": shots_payload,
                 }
@@ -961,6 +976,7 @@ class MultiChannelProductionScheduler:
 
         cc_detail = realism_rep.get("character_consistency") or {}
         id_audit_for_gate = cc_detail if cc_detail.get("checked") else None
+        cont_audit_for_gate = realism_rep.get("scene_continuity_audit")
         gate_sources = sp.get("sources") or (
             ["NEXUS verified telemetry / local repository execution"] if ch.slug in {"knowledgestream_ai", "origins_uncovered", "beyond_reality"} else []
         )
@@ -976,11 +992,13 @@ class MultiChannelProductionScheduler:
             scene_clip_paths=[str(cp) for cp in clips],
             identity_audit=id_audit_for_gate,
             lipsync_report=comp.get("lipsync_report"),
+            continuity_audit=cont_audit_for_gate,
         )
         gate["models_used"] = models_used
         gate["voice_ids_used"] = voices_used
         gate["realism_overall_score"] = realism_rep.get("overall_realism_score")
         gate["realism_check_statuses"] = realism_rep.get("check_statuses")
+        gate["scene_continuity_audit"] = cont_audit_for_gate
         _creative_pre = sp.get("creative_intelligence") or {}
         gate["creative_intelligence_preflight"] = {
             "ready_for_generation": _creative_pre.get("ready_for_generation"),
@@ -1217,6 +1235,7 @@ class MultiChannelProductionScheduler:
         # Combine gates
         cc_detail = realism_rep.get("character_consistency") or {}
         id_audit_for_gate = cc_detail if cc_detail.get("checked") else None
+        cont_audit_for_gate = realism_rep.get("scene_continuity_audit")
         gate_sources = sp.get("sources") or (
             ["NEXUS verified telemetry / local repository execution"] if ch.slug in {"knowledgestream_ai", "origins_uncovered", "beyond_reality"} else []
         )
@@ -1232,11 +1251,13 @@ class MultiChannelProductionScheduler:
             scene_clip_paths=[str(cp) for cp in clips],
             identity_audit=id_audit_for_gate,
             lipsync_report=comp.get("lipsync_report"),
+            continuity_audit=cont_audit_for_gate,
         )
         gate["models_used"] = models_used
         gate["voice_ids_used"] = voices_used
         gate["realism_overall_score"] = realism_rep.get("overall_realism_score")
         gate["realism_check_statuses"] = realism_rep.get("check_statuses")
+        gate["scene_continuity_audit"] = cont_audit_for_gate
         gate["pre_generation_gates"] = pre_gates
         gate["post_generation_gates"] = post_gates
 

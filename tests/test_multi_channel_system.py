@@ -459,13 +459,13 @@ class MultiChannelSystemTests(unittest.TestCase):
                     out.append(mp4)
                     continue
                 rendered_indices.append(sj["scene_index"])
-                png = clips_dir / f"test_clip_{sj['scene_index']:02d}.png"
                 sidx = int(sj["scene_index"])
-                Image.new("RGB", (1080, 1920), (15 + sidx * 22, 40 + sidx * 18, 80)).save(png)
                 subprocess.run(
                     [
-                        "ffmpeg", "-y", "-loop", "1", "-i", str(png),
-                        "-t", "5.04", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4),
+                        "ffmpeg", "-y", "-f", "lavfi",
+                        "-i", "gradients=s=1080x960:d=5.04:r=24:c0=#0B1528:c1=#1E3A5F:seed=42:speed=0.01",
+                        "-vf", f"crop=540:960:x='round({(sidx - 1) * 28}+t*55)':y=0,scale=1080:1920:flags=lanczos",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4),
                     ],
                     capture_output=True, check=True, timeout=60,
                 )
@@ -478,11 +478,14 @@ class MultiChannelSystemTests(unittest.TestCase):
             for idx in range(1, 10)
         ]
         for idx in (1, 2, 3):
-            png = clips_dir / f"test_clip_{idx:02d}.png"
             mp4 = clips_dir / f"test_clip_{idx:02d}.mp4"
-            Image.new("RGB", (1080, 1920), (20 + idx * 25, 50 + idx * 15, 90)).save(png)
             subprocess.run(
-                ["ffmpeg", "-y", "-loop", "1", "-i", str(png), "-t", "5.04", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4)],
+                [
+                    "ffmpeg", "-y", "-f", "lavfi",
+                    "-i", "gradients=s=1080x960:d=5.04:r=24:c0=#0B1528:c1=#1E3A5F:seed=42:speed=0.01",
+                    "-vf", f"crop=540:960:x='round({(idx - 1) * 28}+t*55)':y=0,scale=1080:1920:flags=lanczos",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4),
+                ],
                 capture_output=True, check=True, timeout=60,
             )
         (ep_dir / "scene_jobs.json").write_text(json.dumps(pre_jobs), encoding="utf-8")
@@ -535,11 +538,14 @@ class MultiChannelSystemTests(unittest.TestCase):
         sample_dir = self.storage_dir / "mock_kaggle_clips"
         sample_dir.mkdir(parents=True, exist_ok=True)
         for i in range(1, 10):
-            png = sample_dir / f"s_{i:02d}.png"
             mp4 = sample_dir / f"clip_scene_{i:02d}.mp4"
-            Image.new("RGB", (540, 960), (25, 40 + i * 10, 90)).save(png)
             subprocess.run(
-                ["ffmpeg", "-y", "-loop", "1", "-i", str(png), "-t", "5.04", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4)],
+                [
+                    "ffmpeg", "-y", "-f", "lavfi",
+                    "-i", "gradients=s=1080x960:d=5.04:r=24:c0=#101A2F:c1=#26466D:seed=42:speed=0.01",
+                    "-vf", f"crop=540:960:x='round({(i - 1) * 28}+t*55)':y=0",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(mp4),
+                ],
                 capture_output=True, check=True, timeout=60,
             )
 

@@ -423,15 +423,16 @@ def compose_upgraded_realistic_episode(
         dissolve_pad = 0.24 if trans_out == "soft_dissolve" else 0.0
         clip_render_dur = round(scene_dur + dissolve_pad, 3)
 
-        # Calibrate exposure & channel color temperature toward unified palette without crushing shadows
+        # Smooth continuous exposure & palette calibration (avoids hard luma step discontinuities across scenes)
         cur_luma = clip_lumas[idx - 1]
         gamma_adj = 1.03
         bright_adj = float(ch_gr.get("brightness", 0.005))
-        if cur_luma < 42.0:
-            gamma_adj = 1.15
+        if cur_luma < 45.0:
+            gamma_adj = round(1.03 + min(1.0, max(0.0, (45.0 - cur_luma) / 25.0)) * 0.12, 3)
         elif cur_luma > 105.0 and median_luma < 85.0:
-            gamma_adj = 0.88
-            bright_adj = -0.025
+            t_hi = min(1.0, max(0.0, (cur_luma - 105.0) / 30.0))
+            gamma_adj = round(1.03 - t_hi * 0.15, 3)
+            bright_adj = round(bright_adj - t_hi * 0.03, 4)
 
         norm_c = out_dir / f"norm_{idx:02d}_{width}x{height}.mp4"
         base_vf = (

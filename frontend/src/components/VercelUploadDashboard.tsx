@@ -72,6 +72,8 @@ export default function VercelUploadDashboard() {
   const [thumbFile, setThumbFile] = useState<File | null>(null);
   const [thumbPreviewUrl, setThumbPreviewUrl] = useState<string>("");
   const [thumbDims, setThumbDims] = useState<string>("");
+  const [captionFile, setCaptionFile] = useState<File | null>(null);
+  const [captionLang, setCaptionLang] = useState<string>("en");
 
   // Metadata form
   const [title, setTitle] = useState<string>("");
@@ -496,6 +498,24 @@ export default function VercelUploadDashboard() {
         }
       }
 
+      // Step 4: Optional SRT caption track upload (requires youtube.force-ssl)
+      if (captionFile && externalVideoId) {
+        setStatusMsg(`Uploading SRT captions (${captionLang.toUpperCase()}) for video ${externalVideoId}...`);
+        const capEndpoint =
+          backendMode === "backend"
+            ? `${API_BASE}/api/publish-jobs/${activeJobId}/captions?language=${encodeURIComponent(captionLang)}`
+            : `/api/studio/captions?channel_slug=${encodeURIComponent(selectedChannel.slug)}&video_id=${encodeURIComponent(externalVideoId)}&language=${encodeURIComponent(captionLang)}`;
+        const cRes = await fetch(capEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-subrip", ...adminHdrs },
+          body: captionFile,
+        });
+        if (!cRes.ok) {
+          const cd = await cRes.json().catch(() => ({}));
+          setErrorMsg(`Video uploaded (${externalVideoId}), but caption upload failed: ${cd.detail || cRes.status}`);
+        }
+      }
+
       if (backendMode === "vercel" && externalVideoId) {
         const nextHist = loadLocalHistory().map((h) =>
           h.id === activeJobId ? { ...h, status: "UPLOADED_PRIVATE", external_video_id: externalVideoId } : h
@@ -748,6 +768,32 @@ export default function VercelUploadDashboard() {
                   style={{ width: "100%", maxHeight: 190, objectFit: "contain", borderRadius: 8, marginTop: 8, border: "1px solid var(--panel-border)" }}
                 />
               )}
+            </div>
+          )}
+
+          <label htmlFor="caption-picker" style={{ marginTop: 12 }}>Optional Subtitles (.srt, requires youtube.force-ssl)</label>
+          <div className="row" style={{ gap: 8 }}>
+            <input
+              id="caption-picker"
+              type="file"
+              accept=".srt,text/plain,application/x-subrip"
+              onChange={(e) => setCaptionFile(e.target.files?.[0] || null)}
+              style={{ flex: 2 }}
+            />
+            <select
+              aria-label="Caption Language"
+              value={captionLang}
+              onChange={(e) => setCaptionLang(e.target.value)}
+              style={{ flex: 1 }}
+            >
+              <option value="en">EN</option>
+              <option value="te">TE</option>
+              <option value="hi">HI</option>
+            </select>
+          </div>
+          {captionFile && (
+            <div style={{ fontSize: "0.76rem", color: "var(--muted)" }}>
+              <strong>Captions:</strong> {captionFile.name} ({formatBytes(captionFile.size)}, {captionLang.toUpperCase()})
             </div>
           )}
         </section>

@@ -391,9 +391,8 @@ class MultiChannelYouTubeService:
                     token_uri="https://oauth2.googleapis.com/token",
                     client_id=loaded["client_id"],
                     client_secret=loaded["client_secret"],
-                    scopes=[
-                        "https://www.googleapis.com/auth/youtube.upload",
-                        "https://www.googleapis.com/auth/youtube.readonly",
+                    scopes=loaded.get("scopes") or [
+                        "https://www.googleapis.com/auth/youtube.force-ssl",
                     ],
                 )
                 youtube = build("youtube", "v3", credentials=creds)
@@ -971,7 +970,6 @@ class MultiChannelYouTubeService:
                 client_secret=loaded["client_secret"],
                 scopes=[
                     "https://www.googleapis.com/auth/youtube.force-ssl",
-                    "https://www.googleapis.com/auth/youtube.upload",
                 ],
             )
             yt = build("youtube", "v3", credentials=creds)

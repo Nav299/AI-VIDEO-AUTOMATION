@@ -705,6 +705,46 @@ async def upload_publish_job_thumbnail(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.post("/publish-jobs/{job_id}/captions")
+async def upload_publish_job_captions(
+    job_id: str,
+    request: Request,
+    language: str = Query(default="en"),
+    name: Optional[str] = Query(default=None),
+    _: None = Depends(require_studio_admin),
+) -> Dict[str, Any]:
+    import tempfile
+
+    raw = await request.body()
+    if not raw:
+        raise HTTPException(status_code=400, detail="SRT subtitle payload is empty.")
+    with _db(request) as db:
+        job = db.get(ChannelPublishJob, job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Publish job not found.")
+        ch = db.get(ChannelProfile, job.channel_id)
+        if not ch:
+            raise HTTPException(status_code=404, detail="Parent channel not found.")
+        svc = MultiChannelYouTubeService(_settings(request))
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".srt", delete=False) as tf:
+                tf.write(raw)
+                tmp_srt = Path(tf.name)
+            try:
+                return svc.upload_video_captions(
+                    db=db,
+                    channel=ch,
+                    job=job,
+                    language=language,
+                    srt_path=tmp_srt,
+                    name=name,
+                )
+            finally:
+                tmp_srt.unlink(missing_ok=True)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.patch("/publish-jobs/{job_id}/metadata")
 def patch_publish_job_metadata(
     job_id: str,

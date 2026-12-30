@@ -163,12 +163,54 @@ def build_single_founder_review_dashboard() -> Dict[str, Any]:
             "notes": notes,
         })
 
-    # 1. NEXUS Cinema Ep 1 Animal Preview + Neural Queue
+    # 1. NEXUS Cinema Ep 2 Neural Animal Production (Dec 31 Priority)
+    ep2_dir = mc_dir / "nexus_cinema" / "ep_02"
+    ep2_neural = ep2_dir / "animal_neural_production"
+    _collect_item(
+        channel="NEXUS Cinema (`nexus_cinema`) — Ep 02 (Neural LTX Animal Master)",
+        title="Two Umbrellas at Bhola Cafe (12-Scene Neural Animal Master)",
+        badge="HOLD (pending_review) / Auto checks PASSED, awaiting founder visual + audio approval",
+        video_p=ep2_neural / "pilot_master_1080x1920.mp4",
+        loc_dir=ep2_dir / "localization",
+        thumb_paths=[
+            ep2_neural / "thumbnails" / "thumb_A_cinematic_clean.png",
+            ep2_neural / "thumbnails" / "thumb_B_high_contrast_hook.png",
+            ep2_neural / "neural_contact_sheet.png",
+        ],
+        report_paths=[
+            ep2_neural / "production_summary.json",
+            ep2_neural / "publish_preparation.json",
+        ],
+        notes="Generated from 12 Kaggle LTX-Video-0.9.5 + IP-Adapter animal clips (61.1s, 11/11 transitions continuous, min_sim 0.498). Note: no MuseTalk/LatentSync animal lip-sync pass run yet.",
+    )
+
+    # 2. NEXUS Cinema Ep 1 Neural Animal Production (Scenes 1-9 incl. repaired 4, 5, 9)
+    ep1_dir = mc_dir / "nexus_cinema" / "ep_01"
+    ep1_neural = ep1_dir / "animal_neural_production"
+    _collect_item(
+        channel="NEXUS Cinema (`nexus_cinema`) — Ep 01 (Neural LTX Animal Master)",
+        title="A Son's Promise (The Little Hero Ep 01 — 9-Scene Neural Master)",
+        badge="NEEDS_REVIEW / Scenes [4, 5] held honestly by continuity gate (min_sim 0.344)",
+        video_p=ep1_neural / "pilot_master_1080x1920.mp4",
+        loc_dir=ep1_dir / "localization",
+        thumb_paths=[
+            ep1_neural / "thumbnails" / "thumb_A_cinematic_clean.png",
+            ep1_neural / "thumbnails" / "thumb_B_high_contrast_hook.png",
+            ep1_neural / "neural_contact_sheet.png",
+        ],
+        report_paths=[
+            ep1_neural / "production_summary.json",
+            ep1_neural / "publish_preparation.json",
+        ],
+        notes="Scene 9 continuity repaired cleanly; scenes 4 & 5 transition (Sheru white-bg charref -> Raja exterior) flagged honestly at 0.344. Kept held pending repair/approval.",
+    )
+
+    # 2b. NEXUS Cinema Ep 1 Charref Preview Baseline (side-by-side reference)
     lh_dir = mc_dir / "nexus_cinema" / "little_hero_ep01_preview"
     _collect_item(
-        channel="NEXUS Cinema (`nexus_cinema`) — Ep 01",
-        title="A Son's Promise (The Little Hero Ep 01 — Animal Preview)",
-        badge="HOLD / Awaiting Kaggle Ep 01 Neural LTX (`nexus-nexus-cinema-ep01-animal` QUEUED)",
+        channel="NEXUS Cinema (`nexus_cinema`) — Ep 01 Baseline Preview",
+        title="A Son's Promise (Charref Baseline Preview)",
+        badge="REFERENCE PREVIEW (Superseded by Neural Master above)",
         video_p=lh_dir / "THE_LITTLE_HERO_EP01_ANIMAL_PREVIEW_1080x1920.mp4",
         loc_dir=lh_dir / "localization",
         thumb_paths=[
@@ -177,26 +219,7 @@ def build_single_founder_review_dashboard() -> Dict[str, Any]:
             lh_dir / "little_hero_contact_sheet.png",
         ],
         report_paths=[lh_dir / "preview_manifest.json"],
-        notes="Anthropomorphic animal charref preview (Chintu, Amma, Sheru, Raja). Full neural LTX scenes 1-9 (incl. 4,5,9 repair) queued on Kaggle.",
-    )
-
-    # 2. NEXUS Cinema Ep 2 Audit & Repair Queue
-    ep2_dir = mc_dir / "nexus_cinema" / "ep_02"
-    _collect_item(
-        channel="NEXUS Cinema (`nexus_cinema`) — Ep 02 (Dec 31)",
-        title="Two Umbrellas at Bhola Cafe (Animal Regeneration Queued)",
-        badge="HOLD / Human scenes blocked -> Animal LTX (`nexus-ip-adapter-multi-angle-nexus-cinema` QUEUED)",
-        video_p=ep2_dir / "animal_neural_production" / "pilot_master_1080x1920.mp4",
-        loc_dir=ep2_dir / "localization",
-        thumb_paths=[
-            ep2_dir / "thumbnails" / "thumb_A_cinematic_clean.png",
-            ep2_dir / "pilot_contact_sheet.png",
-        ],
-        report_paths=[
-            ep2_dir / "ep02_animal_screenplay.json",
-            ep2_dir / "animal_repair_kaggle" / "ip_adapter_spec.json",
-        ],
-        notes="Legacy human-actor Ep 2 MP4 held by NEXUS_CINEMA_HUMAN_CHARACTER_BLOCKED. 12-scene animal regeneration queued on Kaggle GPU.",
+        notes="Baseline charref animatic preview preserved for founder side-by-side comparison against the neural LTX-Video master.",
     )
 
     # 3. Origins Uncovered Ep 3

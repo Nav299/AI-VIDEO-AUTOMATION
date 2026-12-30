@@ -525,7 +525,6 @@ def build_little_hero_animal_preview() -> Dict[str, Any]:
 def compose_nexus_cinema_episode_from_kaggle(episode_number: int, outputs_dir: Path) -> Dict[str, Any]:
     """Compose a full NEXUS Cinema episode MP4 + EN/TE/HI audio/captions + thumbnails + strict QA audit from real Kaggle GPU clips."""
     from engines.realism_composer import compose_upgraded_realistic_episode
-    from engines.music_sfx import pick_channel_music_mood
 
     settings = load_settings()
     ep_dir = settings.storage_dir / "multi_channel" / "nexus_cinema" / f"ep_{episode_number:02d}"
@@ -574,7 +573,15 @@ def compose_nexus_cinema_episode_from_kaggle(episode_number: int, outputs_dir: P
                     {"scene_number": 8, "speaker": "Amma", "voice_id": "amma", "emotion": "empathetic_soft", "text": "Courage shines deeper than fine cloth, Chintu. Promise me you stay brave.", "sfx_cue": "room_tone"},
                     {"scene_number": 9, "speaker": "Chintu", "voice_id": "chintu", "emotion": "determined", "text": "I promise, Amma! Wait—who left this sealed envelope by our lantern step?", "sfx_cue": "sparkle"},
                 ],
-                "scenes": json.loads((ep_dir / "animal_repair_kaggle" / "ip_adapter_spec.json").read_text(encoding="utf-8")).get("scenes", []),
+                "scenes": [
+                    {
+                        "scene_number": s["scene_index"],
+                        "t2i_prompt": s["prompt"],
+                        "visual_action": s["motion_prompt"],
+                        "narration_text": s["narration"],
+                    }
+                    for s in json.loads((ep_dir / "animal_repair_kaggle" / "ip_adapter_spec.json").read_text(encoding="utf-8")).get("scenes", [])
+                ],
             }
         else:
             sp = json.loads(ep.screenplay_json or "{}")
@@ -588,7 +595,7 @@ def compose_nexus_cinema_episode_from_kaggle(episode_number: int, outputs_dir: P
             episode_title=ep_title,
             scene_clips=clips_use,
             dialogue_lines=dl_lines,
-            music_mood=pick_channel_music_mood("nexus_cinema", "drama"),
+            music_mood=ch.music_style_default or "emotional_strings_piano",
             accent_hex="#F59E0B",
             out_dir=neural_dir,
             language="en",

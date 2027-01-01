@@ -162,6 +162,16 @@ MODEL_LICENSE_MATRIX: Dict[str, Dict[str, Any]] = {
         "commercial_ok": True,
         "notes": "Permitted for lawful commercial content with MediaPipe face alignment (InsightFace excluded).",
     },
+    "NEXUS-Software3DRasterizer-Physics-v2": {
+        "license": "MIT / Apache-2.0 (First-party CPU 3D + OpenCV + NumPy)",
+        "commercial_ok": True,
+        "notes": "100% local commercial-clean mathematical physics solver & CPU 3D mesh rasterizer (zero non-commercial weights).",
+    },
+    "Blender-Cycles-CPU": {
+        "license": "GPL-3.0 (Blender Foundation — rendered outputs permitted commercially)",
+        "commercial_ok": True,
+        "notes": "Open-source Cycles/Eevee 3D renderer; Blender's GPL applies to binary, not rendered videos/artwork.",
+    },
 }
 
 
@@ -239,11 +249,11 @@ class MusicDirectorAgent:
                 blockers.append(
                     f"Hosted execution provider '{prov}' is experimental fair-use demo only; re-render scenes on Kaggle/user GPU before commercial publishing."
                 )
-            elif any(tok in low_p for tok in ("kaggle", "colab", "local_cuda", "procedural")):
+            elif any(tok in low_p for tok in ("kaggle", "colab", "local_cuda", "procedural", "software_3d", "blender")):
                 provider_audit.append({
                     "provider": prov,
                     "commercial_ok": True,
-                    "notes": "User-authorized GPU/local runtime running Apache-2.0 / MIT / Open RAIL-M open weights.",
+                    "notes": "User-authorized GPU/local CPU 3D runtime running Apache-2.0 / MIT / Open RAIL-M / GPL-output-clean open tools.",
                 })
             else:
                 provider_audit.append({"provider": prov, "commercial_ok": False, "notes": "Unverified execution provider terms."})

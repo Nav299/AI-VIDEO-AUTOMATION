@@ -29,9 +29,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run core continuity, multilingual voice, Meta, upload & state-machine tests
+      - name: Run core continuity, physics, multilingual voice, Meta, upload & state-machine tests
         run: |
-          python -m unittest tests.test_continuity_and_quality_upgrade tests.test_multilingual_voice_acceptance tests.test_meta_social_integration tests.test_resumable_upload_dashboard tests.test_state_machine_and_publishing tests.test_free_neural_workflow tests.test_beyond_reality_ep01 tests.test_cinematic_neural_pipeline -v
+          python -m unittest tests.test_continuity_and_quality_upgrade tests.test_multilingual_voice_acceptance tests.test_meta_social_integration tests.test_resumable_upload_dashboard tests.test_state_machine_and_publishing tests.test_free_neural_workflow tests.test_beyond_reality_ep01 tests.test_cinematic_neural_pipeline tests.test_cinematic_physics_and_four_channels -v
+
+      - name: Verify laptop-independent 4-channel quota-aware scheduler plan
+        run: |
+          python -m scheduler.run_cycle_once --plan-only
 
       - name: Set up Node.js 20 & verify Next.js Vercel dashboard build
         uses: actions/setup-node@v4

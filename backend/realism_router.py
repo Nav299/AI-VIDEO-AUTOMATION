@@ -108,7 +108,7 @@ def get_realism_lab_overview(db: Session = Depends(_get_db)) -> Dict[str, Any]:
     ls_proof_mp4 = _resolve_proof_asset(up_dir, "lipsync_proof/nexus_2speaker_neural_lipsync_proof.mp4")
     ls_proof_grid = _resolve_proof_asset(up_dir, "lipsync_proof/musetalk_4turn_mouth_grid.png")
 
-    channels = db.query(ChannelProfile).filter(ChannelProfile.slug != "beyond_reality").order_by(ChannelProfile.name).all()
+    channels = db.query(ChannelProfile).filter(ChannelProfile.slug != "nexus_cinema").order_by(ChannelProfile.name).all()
     channel_pilots: List[Dict[str, Any]] = []
     for ch in channels:
         ep1 = (
@@ -175,7 +175,9 @@ def get_realism_lab_overview(db: Session = Depends(_get_db)) -> Dict[str, Any]:
             ),
         },
         "channel_pilots": channel_pilots,
-        "beyond_reality_paused": True,
+        "beyond_reality_paused": False,
+        "nexus_cinema_paused": True,
+        "active_channels": ["knowledgestream_ai", "origins_uncovered", "wildheart_stories", "beyond_reality"],
         "auto_publish_enabled": settings.auto_publish_enabled,
         "expenditure_inr": 0,
     }

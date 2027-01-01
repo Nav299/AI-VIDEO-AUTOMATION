@@ -803,7 +803,7 @@ export default function MultiChannelMasterHub() {
               <div className="row" style={{ justifyContent: "space-between", marginBottom: 4 }}>
                 <strong style={{ fontSize: "0.88rem" }}>{ch.name}</strong>
                 <span className={`badge ${pausedFifth ? "warn" : ch.emergency_stopped ? "err" : ch.episodes_ready > 0 ? "ok" : "warn"}`}>
-                  {pausedFifth ? "PAUSED (5TH)" : ch.emergency_stopped ? "STOPPED" : ch.episodes_ready > 0 ? "PILOT READY" : `${ch.episodes_planned} OUTLINES`}
+                  {pausedFifth ? "PAUSED (PRESERVED)" : ch.emergency_stopped ? "STOPPED" : ch.episodes_ready > 0 ? "PILOT READY" : `${ch.episodes_planned} OUTLINES`}
                 </span>
               </div>
               {handleLabel && (

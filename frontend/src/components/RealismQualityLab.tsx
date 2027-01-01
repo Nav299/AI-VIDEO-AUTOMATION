@@ -53,14 +53,15 @@ interface RealismOverview {
     honest_capability: Record<string, unknown>;
   };
   channel_pilots: ChannelPilotSummary[];
-  beyond_reality_paused: boolean;
+  beyond_reality_paused?: boolean;
+  nexus_cinema_paused?: boolean;
   auto_publish_enabled: boolean;
   expenditure_inr: number;
 }
 
 export default function RealismQualityLab({ onStatusUpdate }: { onStatusUpdate?: (msg: string) => void }) {
   const [data, setData] = useState<RealismOverview | null>(null);
-  const [selectedSlug, setSelectedSlug] = useState<string>("nexus_cinema");
+  const [selectedSlug, setSelectedSlug] = useState<string>("origins_uncovered");
   const [kabirLine, setKabirLine] = useState<string>("[sigh] Wait... why is your coffee still warm on this table, Meera?");
   const [meeraLine, setMeeraLine] = useState<string>("Because... I came back ten minutes after you walked out.");
   const [retryScenesInput, setRetryScenesInput] = useState<string>("1");
@@ -222,7 +223,7 @@ export default function RealismQualityLab({ onStatusUpdate }: { onStatusUpdate?:
           <div>
             <h3 style={{ margin: 0 }}>8. Realism &amp; Quality Lab (Voice A/B, Neural Lip-Sync, 12-Dim Inspector)</h3>
             <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: 3 }}>
-              Total Spend: <strong>₹{data.expenditure_inr}</strong> • Beyond Reality: <strong>{data.beyond_reality_paused ? "PAUSED" : "ACTIVE"}</strong> • Auto-Publish: <strong>{data.auto_publish_enabled ? "ON" : "DISABLED"}</strong>
+              Total Spend: <strong>₹{data.expenditure_inr}</strong> • NEXUS Cinema: <strong>{data.nexus_cinema_paused ?? true ? "PAUSED (Preserved)" : "ACTIVE"}</strong> • Beyond Reality: <strong>{data.beyond_reality_paused ? "PAUSED" : "ACTIVE"}</strong> • Auto-Publish: <strong>{data.auto_publish_enabled ? "ON" : "DISABLED"}</strong>
             </div>
           </div>
           <button type="button" onClick={loadOverview} disabled={busy}>Refresh Lab Metrics</button>

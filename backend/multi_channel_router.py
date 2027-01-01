@@ -1270,11 +1270,11 @@ def get_production_capacity_estimate() -> Dict[str, Any]:
         "sustainable_weekly_initial_queue": {
             "total_episodes_per_week": 14,
             "breakdown": {
-                "knowledgestream_ai": "4/week (local FFmpeg/UI, 0 GPU hrs)",
-                "nexus_cinema": "3/week (LTX-Video-0.9.5, ~1.2 GPU hrs/week)",
-                "origins_uncovered": "3/week (LTX-Video-0.9.5, ~1.2 GPU hrs/week)",
-                "beyond_reality": "0/week (scheduling temporarily paused — 5th channel deferred; existing pilot preserved)",
-                "wildheart_stories": "2/week (Wan2.2-TI2V-5B INT8, ~3.1 GPU hrs/week)",
+                "knowledgestream_ai": "4/week (local 3D + FFmpeg/UI, 0 GPU hrs)",
+                "nexus_cinema": "0/week (TEMPORARILY PAUSED — animal canon & existing assets preserved)",
+                "origins_uncovered": "3/week (LTX-Video-0.9.5 / hybrid 3D, ~1.2 GPU hrs/week)",
+                "beyond_reality": "3/week (LTX-Video-0.9.5 / hybrid 3D, ~1.2 GPU hrs/week)",
+                "wildheart_stories": "2/week (Wan2.2-TI2V-5B INT8 / hybrid 3D, ~3.1 GPU hrs/week)",
             },
             "total_weekly_kaggle_gpu_hours_estimated": 6.3,
             "safety_margin_within_30h_quota_hours": 23.7,
@@ -1563,7 +1563,7 @@ def get_four_channel_pilot_review_wall(request: Request) -> HTMLResponse:
   <div class="topbar">
     <div>
       <h1>NEXUS AI Studio — 4-Channel Episode 1 Review &amp; YouTube Setup Wall</h1>
-      <div class="sub">Global Auto-Publish: <strong>DISABLED (Private Test Only)</strong> • Beyond Reality: <strong>PAUSED</strong> • Strict ₹0 Policy</div>
+      <div class="sub">Global Auto-Publish: <strong>DISABLED (Private Test Only)</strong> • Active Channels: <strong>4 (KnowledgeStream AI, Origins Uncovered, WildHeart Tales, Beyond Reality Studio)</strong> • NEXUS Cinema: <strong>PAUSED (Assets Preserved)</strong> • Strict ₹0 Policy</div>
     </div>
     <div class="actions">
       <a class="btn alt" href="http://127.0.0.1:3000" target="_blank" rel="noopener">Open Full NEXUS Dashboard</a>

@@ -87,7 +87,9 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "visual_style_default": "anthropomorphic_animals",
         "voice_preferences": {"primary": "hero_male", "secondary": "hero_female", "elder": "elder_wise"},
         "music_style_default": "emotional_strings_piano",
-        "publishing_schedule": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "time_ist": "20:00", "cadence": "7x/week", "weekly_target_videos": 7, "ready_buffer_target": 5, "supported_weekly_targets": [3, 5, 7, 10, 14]},
+        "publishing_schedule": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "time_ist": "20:00", "cadence": "Temporarily Paused (Quality Review)", "weekly_target_videos": 0, "ready_buffer_target": 5, "supported_weekly_targets": [3, 5, 7, 10, 14], "scheduling_enabled": False},
+        "is_active": False,
+        "emergency_stopped": True,
         "metadata_defaults": {
             "youtube_handle": "@NEXUSCinema-i4h",
             "handle_verified": True,
@@ -224,7 +226,7 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
     },
     {
         "slug": "beyond_reality",
-        "name": "Beyond Reality",
+        "name": "Beyond Reality Studio",
         "niche": "What-if scenarios, speculative science, future technology, astrophysics, and fictional worlds",
         "tagline": "Exploring the edge of known physics and imagined worlds.",
         "branding": {
@@ -241,7 +243,9 @@ DEFAULT_FIVE_CHANNELS: List[Dict[str, Any]] = [
         "visual_style_default": "sci_fi_speculative",
         "voice_preferences": {"primary": "scientist_female", "secondary": "host_male", "narrator": "host_male"},
         "music_style_default": "deep_synth_cosmic",
-        "publishing_schedule": {"days": ["Mon", "Wed", "Fri", "Sat", "Sun"], "time_ist": "21:00", "cadence": "Paused (5th channel deferred)", "weekly_target_videos": 5, "ready_buffer_target": 4, "supported_weekly_targets": [3, 5, 7, 10, 14], "scheduling_enabled": False},
+        "publishing_schedule": {"days": ["Tue", "Fri", "Sun"], "time_ist": "21:00", "cadence": "3x/week", "weekly_target_videos": 3, "ready_buffer_target": 3, "supported_weekly_targets": [3, 5, 7, 10, 14], "scheduling_enabled": True},
+        "is_active": True,
+        "emergency_stopped": False,
         "metadata_defaults": {
             "category_id": "28",
             "tags": ["what if", "future tech", "science fiction", "cosmos"],
@@ -990,6 +994,8 @@ class MultiChannelSeriesManager:
                     youtube_channel_ref=f"UNBOUND_{ch_cfg['credential_env_prefix']}",
                     credential_env_prefix=ch_cfg["credential_env_prefix"],
                     daily_quota_limit=ch_cfg["daily_quota_limit"],
+                    is_active=bool(ch_cfg.get("is_active", True)),
+                    emergency_stopped=bool(ch_cfg.get("emergency_stopped", False)),
                 )
                 db.add(ch)
                 db.flush()

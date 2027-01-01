@@ -599,6 +599,7 @@ def _sample_clip_motion_and_sharpness(clip_path: Path) -> Dict[str, Any]:
     frames: List[np.ndarray] = []
     lumas: List[float] = []
     lap_vars: List[float] = []
+    center_laps: List[float] = []
 
     for frac in (0.12, 0.32, 0.52, 0.72, 0.88):
         ts = max(0.05, dur * frac)
@@ -611,7 +612,7 @@ def _sample_clip_motion_and_sharpness(clip_path: Path) -> Dict[str, Any]:
             arr = np.asarray(im, dtype=np.float32)
             frames.append(arr)
             lumas.append(float(ImageStat.Stat(im.convert("L")).mean[0]))
-            # 2D discrete Laplacian proxy for crispness
+            # 2D discrete Laplacian proxy for crispness (full + center ROI excluding top/bottom overlay banners)
             gray = np.asarray(im.convert("L"), dtype=np.float32)
             lap = (
                 -4.0 * gray[1:-1, 1:-1]
@@ -619,11 +620,18 @@ def _sample_clip_motion_and_sharpness(clip_path: Path) -> Dict[str, Any]:
                 + gray[1:-1, :-2] + gray[1:-1, 2:]
             )
             lap_vars.append(float(np.var(lap)))
+            c_gray = gray[70:250, 30:150]
+            c_lap = (
+                -4.0 * c_gray[1:-1, 1:-1]
+                + c_gray[:-2, 1:-1] + c_gray[2:, 1:-1]
+                + c_gray[1:-1, :-2] + c_gray[1:-1, 2:]
+            )
+            center_laps.append(float(np.var(c_lap)))
         except Exception:
             continue
 
     if len(frames) < 2:
-        return {"clip": clip_path.name, "frames_sampled": len(frames), "motion_delta": 0.0, "temporal_jitter": 0.0, "sharpness": 0.0, "mean_luma": 0.0}
+        return {"clip": clip_path.name, "frames_sampled": len(frames), "motion_delta": 0.0, "temporal_jitter": 0.0, "sharpness": 0.0, "center_sharpness_lap_var": 0.0, "mean_luma": 0.0}
 
     diffs = [float(np.mean(np.abs(frames[i] - frames[i - 1]))) for i in range(1, len(frames))]
     return {
@@ -633,6 +641,7 @@ def _sample_clip_motion_and_sharpness(clip_path: Path) -> Dict[str, Any]:
         "motion_delta_max": round(float(np.max(diffs)), 3),
         "temporal_luma_std": round(float(np.std(lumas)), 2),
         "sharpness_lap_var": round(float(np.mean(lap_vars)), 2),
+        "center_sharpness_lap_var": round(float(np.mean(center_laps)), 2) if center_laps else 0.0,
         "mean_luma": round(float(np.mean(lumas)), 2),
     }
 
@@ -732,7 +741,7 @@ class RealismInspector:
                 flags.append("near_static_slideshow")
             if cs["motion_delta_max"] > 38.0 or (cs["motion_delta_max"] > 28.0 and cs["temporal_luma_std"] > 5.0):
                 flags.append("temporal_flicker_or_morph_jump")
-            if cs["sharpness_lap_var"] < 45.0:
+            if cs["sharpness_lap_var"] < 45.0 or (cs.get("center_sharpness_lap_var", 999.0) < 35.0 and cs["sharpness_lap_var"] < 320.0):
                 flags.append("soft_blurry_frames")
             if cs["temporal_luma_std"] > 22.0:
                 flags.append("exposure_flicker")

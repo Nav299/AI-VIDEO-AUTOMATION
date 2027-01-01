@@ -191,7 +191,7 @@ export function getStudioChannelsSafeStatus(): StudioChannelSpec[] {
     ...ch,
     oauth_configured: getIsolatedChannelCredentialsServer(ch.credential_env_prefix) !== null,
     ...getIsolatedMetaStatusServer(ch.credential_env_prefix),
-    is_active: true,
+    is_active: ch.slug !== "nexus_cinema",
   }));
 }
 

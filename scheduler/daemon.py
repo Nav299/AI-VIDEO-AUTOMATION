@@ -235,10 +235,22 @@ class MultiChannelProductionScheduler:
         self._save_state(st)
         return st
 
+    def _paused_channel_slugs(self, db: Session) -> set[str]:
+        paused: set[str] = set()
+        for ch in db.query(ChannelProfile).all():
+            sched_cfg = json.loads(ch.publishing_schedule_json or "{}")
+            if ch.emergency_stopped or not ch.is_active or sched_cfg.get("scheduling_enabled") is False:
+                paused.add(ch.slug)
+        return paused
+
     def plan_next_batch(self, db: Session) -> Dict[str, Any]:
         """Select at most 1 next incomplete episode per eligible channel cleanly respecting GPU slot limits."""
         st = self._load_state()
-        active_gpu = [k for k in st.get("active_gpu_kernels", []) if str(k.get("status", "")).upper() in {"QUEUED", "RUNNING"}]
+        paused_slugs = self._paused_channel_slugs(db)
+        active_gpu = [
+            k for k in st.get("active_gpu_kernels", [])
+            if str(k.get("status", "")).upper() in {"QUEUED", "RUNNING"} and k.get("channel_slug") not in paused_slugs
+        ]
         active_targets = {(k.get("channel_slug"), int(k.get("episode_number", 0))) for k in active_gpu}
         free_gpu_slots = max(0, self.MAX_CONCURRENT_KAGGLE_GPU - len(active_gpu))
 
@@ -526,6 +538,7 @@ class MultiChannelProductionScheduler:
         from engines.pro_video_editor import ProVideoEditor
 
         st = self._load_state()
+        paused_slugs = self._paused_channel_slugs(db)
         resume = st.get("in_flight_episode")
         ep: Optional[SeriesEpisode] = None
         ch: Optional[ChannelProfile] = None
@@ -534,18 +547,34 @@ class MultiChannelProductionScheduler:
             ep = db.get(SeriesEpisode, resume["episode_id"])
             if ep:
                 ch = db.get(ChannelProfile, ep.channel_id)
-                if force_channel_slug and ch and ch.slug != force_channel_slug:
+                if ch and ch.slug in paused_slugs:
+                    # Park paused channel's in-flight work so it never blocks the active channels
+                    paused_map = st.setdefault("paused_in_flight_episodes", {})
+                    paused_map[ch.slug] = resume
+                    st["in_flight_episode"] = None
+                    self._save_state(st)
+                    ep = None
+                    ch = None
+                elif force_channel_slug and ch and ch.slug != force_channel_slug:
                     ep = None
                     ch = None
 
         if ep is None:
+            if force_channel_slug and force_channel_slug in paused_slugs:
+                return {
+                    "status": "skipped_channel_paused",
+                    "channel_slug": force_channel_slug,
+                    "reason": f"Channel '{force_channel_slug}' is temporarily paused; existing assets preserved and new GPU jobs disabled.",
+                }
             plan = self.plan_next_batch(db)
             candidates = plan["planned_next"]
             # Allow checking already-active cloud GPU jobs when force_channel_slug or retrieval cycle runs
             if force_channel_slug and not any(c["channel_slug"] == force_channel_slug for c in candidates):
                 active_for_slug = [
                     k for k in st.get("active_gpu_kernels", [])
-                    if k.get("channel_slug") == force_channel_slug and str(k.get("status", "")).upper() in {"QUEUED", "RUNNING"}
+                    if k.get("channel_slug") == force_channel_slug
+                    and k.get("channel_slug") not in paused_slugs
+                    and str(k.get("status", "")).upper() in {"QUEUED", "RUNNING"}
                 ]
                 if active_for_slug:
                     ch_match = db.query(ChannelProfile).filter(ChannelProfile.slug == force_channel_slug).first()
@@ -576,7 +605,10 @@ class MultiChannelProductionScheduler:
                     candidates = [c for c in candidates if c["channel_slug"] == force_channel_slug]
                 if not candidates:
                     # Also check if any active remote kernel completed before picking new work
-                    active_gpu = [k for k in st.get("active_gpu_kernels", []) if str(k.get("status", "")).upper() in {"QUEUED", "RUNNING"}]
+                    active_gpu = [
+                        k for k in st.get("active_gpu_kernels", [])
+                        if str(k.get("status", "")).upper() in {"QUEUED", "RUNNING"} and k.get("channel_slug") not in paused_slugs
+                    ]
                     if len(active_gpu) >= self.MAX_CONCURRENT_KAGGLE_GPU and (
                         not force_channel_slug or force_channel_slug != "knowledgestream_ai"
                     ):
@@ -826,7 +858,10 @@ class MultiChannelProductionScheduler:
                         "stage": "REMOTE_GPU_SUBMITTED",
                     }
             else:
-                active_gpu = [k for k in st.get("active_gpu_kernels", []) if str(k.get("status", "")).upper() in {"QUEUED", "RUNNING"}]
+                active_gpu = [
+                    k for k in st.get("active_gpu_kernels", [])
+                    if str(k.get("status", "")).upper() in {"QUEUED", "RUNNING"} and k.get("channel_slug") not in paused_slugs
+                ]
                 if len(active_gpu) >= self.MAX_CONCURRENT_KAGGLE_GPU:
                     return {
                         "status": "deferred_quota_exhausted",
@@ -1527,8 +1562,54 @@ class MultiChannelProductionScheduler:
             },
             "characters": _characters,
             "storyboard": [{"scene_number": s.scene_number, "shot_number": s.shot_number, "shot_type": s.shot_type, "camera_angle": s.camera_angle, "camera_movement": s.camera_movement, "character_actions": s.character_actions} for s in plan.shots],
-            "shot_plan": [{"scene_number": s.scene_number, "shot_number": s.shot_number, "shot_type": s.shot_type, "camera_angle": s.camera_angle, "camera_movement": s.camera_movement, "character_positions": s.character_positions, "character_actions": s.character_actions, "environment": s.environment, "lighting": s.lighting, "visual_prompt": s.visual_prompt, "negative_prompt": s.negative_prompt, "duration_seconds": s.duration_seconds} for s in plan.shots],
+            "shot_plan": self._attach_shot_physics_directions(ch.slug, plan.shots),
         }
+
+    @staticmethod
+    def _attach_shot_physics_directions(channel_slug: str, shots: List[Any]) -> List[Dict[str, Any]]:
+        from engines.cinematic_physics_director import (
+            classify_techniques_by_execution_layer,
+            select_rendering_backend,
+            select_shot_cinematic_techniques,
+        )
+        from engines.hardware_profiler import profile_hardware
+
+        hw = profile_hardware()
+        out: List[Dict[str, Any]] = []
+        for s in shots:
+            actions_txt = " ".join(str(v) for v in (s.character_actions or {}).values())
+            tech = select_shot_cinematic_techniques(
+                channel_slug=channel_slug,
+                scene_context=str(getattr(s, "visual_prompt", "") or ""),
+                subject_movement=actions_txt,
+                environment=str(getattr(s, "environment", "") or ""),
+                camera_distance=str(getattr(s, "shot_type", "medium") or "medium"),
+                narrative_requirements=str(getattr(s, "lighting", "") or ""),
+            )
+            backend = select_rendering_backend(
+                channel_slug=channel_slug,
+                shot_requirements={"needs_3d_physics": channel_slug == "knowledgestream_ai"},
+                hardware_profile=hw,
+            )
+            layers = classify_techniques_by_execution_layer(tech["selected_techniques"], backend["rendering_backend"])
+            out.append({
+                "scene_number": s.scene_number,
+                "shot_number": s.shot_number,
+                "shot_type": s.shot_type,
+                "camera_angle": s.camera_angle,
+                "camera_movement": s.camera_movement,
+                "character_positions": s.character_positions,
+                "character_actions": s.character_actions,
+                "environment": s.environment,
+                "lighting": s.lighting,
+                "visual_prompt": s.visual_prompt,
+                "negative_prompt": s.negative_prompt,
+                "duration_seconds": s.duration_seconds,
+                "selected_techniques": tech["selected_techniques"],
+                "rendering_backend": backend["rendering_backend"],
+                "execution_layers": layers["layers"],
+            })
+        return out
 
     def _render_local_knowledgestream_clips(
         self,

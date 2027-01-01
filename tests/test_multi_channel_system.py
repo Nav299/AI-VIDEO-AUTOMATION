@@ -563,7 +563,7 @@ class MultiChannelSystemTests(unittest.TestCase):
             def push_kernel(self, _pkg_dir):
                 self.push_calls += 1
                 self.phase = "QUEUED"
-                return {"submitted": True, "status": "SUBMITTED", "kernel_id": "mockuser/nexus-nexus-cinema-ep01"}
+                return {"submitted": True, "status": "SUBMITTED", "kernel_id": "mockuser/nexus-beyond-reality-ep01"}
 
             def download_kernel_output(self, kernel_id: str, output_dir: Path):
                 output_dir.mkdir(parents=True, exist_ok=True)
@@ -577,38 +577,38 @@ class MultiChannelSystemTests(unittest.TestCase):
         kr = MockKaggleRunner()
         sched = MultiChannelProductionScheduler(settings)
         with self.app.state.db_manager.SessionLocal() as db:
-            # 1. Submit cloud GPU episode
-            r1 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            # 1. Submit cloud GPU episode (use active channel beyond_reality; nexus_cinema is paused)
+            r1 = sched.execute_cycle(db, force_channel_slug="beyond_reality", gpu_runner=kr)
             self.assertEqual(r1["status"], "remote_gpu_submitted")
             self.assertEqual(kr.push_calls, 1)
 
             # 2. Duplicate prevention while QUEUED
-            r2 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            r2 = sched.execute_cycle(db, force_channel_slug="beyond_reality", gpu_runner=kr)
             self.assertEqual(r2["status"], "deferred_duplicate_gpu")
             self.assertEqual(kr.push_calls, 1)
 
             # 3. Failed GPU job recovery clears active lock cleanly
             kr.phase = "ERROR"
-            r3 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            r3 = sched.execute_cycle(db, force_channel_slug="beyond_reality", gpu_runner=kr)
             self.assertEqual(r3["status"], "recovered_from_failed_gpu_job")
             self.assertTrue(r3["retry_eligible"])
 
             # 4. Concurrent execution safety lock check
             self.assertTrue(MultiChannelProductionScheduler._EXECUTION_LOCK.acquire(blocking=False))
             try:
-                r_conc = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+                r_conc = sched.execute_cycle(db, force_channel_slug="beyond_reality", gpu_runner=kr)
                 self.assertEqual(r_conc["status"], "skipped_concurrent_execution")
             finally:
                 MultiChannelProductionScheduler._EXECUTION_LOCK.release()
 
             # 5. Retry submit -> COMPLETE -> pull outputs -> compose >=45s -> pending_review
             kr.phase = "NONE"
-            r4 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            r4 = sched.execute_cycle(db, force_channel_slug="beyond_reality", gpu_runner=kr)
             self.assertEqual(r4["status"], "remote_gpu_submitted")
             self.assertEqual(kr.push_calls, 2)
 
             kr.phase = "COMPLETE"
-            r5 = sched.execute_cycle(db, force_channel_slug="nexus_cinema", gpu_runner=kr)
+            r5 = sched.execute_cycle(db, force_channel_slug="beyond_reality", gpu_runner=kr)
             self.assertEqual(r5["status"], "completed_for_human_review")
             self.assertEqual(r5["episode_status"], "PILOT_READY")
             self.assertEqual(r5["approval_status"], "pending_review")
@@ -1200,11 +1200,16 @@ class MultiChannelSystemTests(unittest.TestCase):
                 )
             self.assertIn("CHANNEL_HANDLE_MISMATCH", str(ctx_wh.exception))
 
-        # Verify Beyond Reality scheduling is paused cleanly by default without deleting its episodes
+        # Verify NEXUS Cinema is paused cleanly by default while Beyond Reality is active without deleting any episodes
+        nc = next(c for c in chans if c["slug"] == "nexus_cinema")
         br = next(c for c in chans if c["slug"] == "beyond_reality")
-        self.assertFalse(br["publishing_schedule"].get("scheduling_enabled", True))
+        self.assertFalse(nc["is_active"])
+        self.assertTrue(nc["emergency_stopped"])
+        self.assertFalse(nc["publishing_schedule"].get("scheduling_enabled", True))
+        self.assertTrue(br["is_active"])
+        self.assertTrue(br["publishing_schedule"].get("scheduling_enabled", False))
         plan_res = self.client.get("/api/scheduler/multi-channel/plan").json()
-        self.assertTrue(any(d["channel_slug"] == "beyond_reality" for d in plan_res["deferred_or_skipped"]))
+        self.assertTrue(any(d["channel_slug"] == "nexus_cinema" for d in plan_res["deferred_or_skipped"]))
 
         # 3. Testing-mode invalid_grant marks channel clearly without wiping client config
         def _expired_post(*_a, **_k):

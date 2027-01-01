@@ -6,6 +6,13 @@ import uuid
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
+from engines.cinematic_physics_director import (
+    classify_techniques_by_execution_layer,
+    select_rendering_backend,
+    select_shot_cinematic_techniques,
+)
+from engines.hardware_profiler import profile_hardware
+
 
 class CinematicCharacterSpec(BaseModel):
     character_id: str
@@ -39,6 +46,9 @@ class CinematicShotPrompt(BaseModel):
     i2v_motion_prompt: str
     narration_text: str
     audio_cues: List[str] = Field(default_factory=list)
+    selected_techniques: List[str] = Field(default_factory=list)
+    rendering_backend: str = "hybrid_software_3d_plus_opencv_ffmpeg"
+    execution_layers: Dict[str, List[str]] = Field(default_factory=dict)
 
 
 class CinematicStoryPackage(BaseModel):
@@ -114,6 +124,23 @@ class CinematicPromptDirector:
                 "Both characters share the exact sunlit mossy woodland clearing with dappled golden-hour shafts, "
                 "ferns, and dirt footpath; Tiki always wears the oatmeal-linen shirt; Leo always has faint tawny cub spots."
             )
+            tech_sel = select_shot_cinematic_techniques(
+                channel_slug="wildheart_stories" if "lion" in clean_premise.lower() else "origins_uncovered",
+                scene_context=clean_premise,
+                subject_movement="slow gentle steps, natural ear twitches, breathing",
+                environment="sunlit mossy forest clearing",
+                camera_distance="medium close-up",
+                narrative_requirements="emotional discovery",
+            )
+            backend_sel = select_rendering_backend(
+                channel_slug="wildheart_stories",
+                shot_requirements={"needs_3d_physics": False},
+                hardware_profile=profile_hardware(),
+            )
+            layer_sel = classify_techniques_by_execution_layer(
+                tech_sel["selected_techniques"],
+                backend_sel["rendering_backend"],
+            )
             shot1 = CinematicShotPrompt(
                 scene_number=1,
                 title="Gentle Discovery on the Forest Path",
@@ -154,6 +181,9 @@ class CinematicPromptDirector:
                     "and stepped softly forward to offer comfort."
                 ),
                 audio_cues=["soft_forest_breeze", "gentle_footstep_leaves", "warm_piano_pad"],
+                selected_techniques=tech_sel["selected_techniques"],
+                rendering_backend=backend_sel["rendering_backend"],
+                execution_layers=layer_sel["layers"],
             )
             shots = [shot1]
             title = "The Little Monkey and the Frightened Lion Cub"
